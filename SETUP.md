@@ -186,7 +186,15 @@ cd backend
 .venv/bin/python manage.py sync_mail
 ```
 
-Send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
+To show the app without sending anything, deliver the practice guide's 18 emails as if they'd been emailed. `--emails waiting` leaves them in the inbox with the AI's suggestions, ready to sort in front of someone. `--emails filed` also files each one where the guide says, so every event has its history. `--reset` replaces your existing practice project:
+
+```bash
+.venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting
+```
+
+With `OPENAI_API_KEY` set, each email is sorted by the AI, so this makes about 20 AI calls (more with `filed`, which also looks for due dates).
+
+Otherwise, send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
 
 ### Measure how well emails are sorted
 
