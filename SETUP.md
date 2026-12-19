@@ -146,9 +146,9 @@ This only runs with `DJANGO_DEBUG=true`, and running it again adds nothing new. 
 
 ### Real emails, through forwarding
 
-An inbound email service gives you an address. Every email sent to it is posted to the project's secret forwarding URL. These steps use Postmark, but any service that posts the raw email works.
+Each member forwards their own mailbox, so every email has an owner and stays in that person's inbox until they file it. An inbound email service gives you an address. Every email sent to it is posted to your secret forwarding URL. These steps use Postmark, but any service that posts the raw email works.
 
-1. In Threadline, open **Settings → Email forwarding**. Enter the project's email address and select **Turn on forwarding**. Copy the URL, which is only shown once.
+1. In Threadline, open **Settings → Your email forwarding**. Enter your email address and select **Turn on forwarding**. Copy the URL, which is only shown once. Each colleague does the same for their own mailbox.
 2. In Postmark, create a server and open its **Default Inbound Stream**. Paste the URL as the webhook URL, and turn on **Include raw email content in JSON payload**.
 3. In Outlook, add a rule that **redirects** project emails to the Postmark inbound address. Redirect, unlike forward, keeps the original sender. To record sent emails, BCC the inbound address.
 

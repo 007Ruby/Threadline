@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from django.db import IntegrityError
 from django.utils import timezone
@@ -55,3 +57,12 @@ def test_item_cannot_link_to_another_projects_event(item, other_project, user):
     foreign = Event.objects.create(project=other_project, title="Foreign")
     with pytest.raises(ValueError):
         ItemEventLink.objects.create(item=item, event=foreign, linked_by=user)
+
+
+def test_records_typed_into_the_app_belong_to_whoever_recorded_them(user, project):
+    from records import services
+
+    manual = services.create_manual_item(user, project, "Site diary", "Rain all day.", date(2026, 12, 1))
+    event = services.create_event(user, project, title="Weather")
+    action = services.record_action(user, event, "Notice sent", "", date(2026, 12, 2))
+    assert manual.owner == action.owner == user

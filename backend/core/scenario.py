@@ -65,7 +65,7 @@ class Scenario:
         you = self.mailbox.address
         for spec in self.data.EMAILS:
             item = Item.objects.create(
-                project=self.project, type=Item.Type.EMAIL, title=spec["subject"], body=spec["body"],
+                project=self.project, owner=self.mailbox.user, type=Item.Type.EMAIL, title=spec["subject"], body=spec["body"],
                 occurred_at=datetime.combine(self.day(spec["days_ago"]), time(9), tzinfo=dt_timezone.utc),
                 responds_to=self.items.get(spec.get("responds_to")),
             )

@@ -1,4 +1,4 @@
-"""Email forwarding: each project gets a secret URL that an inbound email service posts emails to."""
+"""Email forwarding: each member's mailbox gets its own secret URL that an inbound email service posts emails to."""
 import hashlib
 import secrets
 
@@ -15,11 +15,9 @@ def _hash(token):
 
 @transaction.atomic
 def issue_forwarding_token(actor, project, address):
-    """Create a new secret for the project. Any earlier secret stops working."""
+    """Create a new secret for the actor's own mailbox in the project. Any earlier secret stops working."""
     token = secrets.token_urlsafe(32)
-    mailbox, _ = MailboxConnection.objects.get_or_create(
-        project=project, defaults={"user": actor, "connected_at": timezone.now()}
-    )
+    mailbox, _ = MailboxConnection.objects.get_or_create(project=project, user=actor, defaults={"connected_at": timezone.now()})
     mailbox.address = address
     mailbox.inbound_token_hash = _hash(token)
     mailbox.status = MailboxConnection.Status.ACTIVE
@@ -30,7 +28,7 @@ def issue_forwarding_token(actor, project, address):
 
 @transaction.atomic
 def stop_forwarding(actor, project):
-    mailbox = MailboxConnection.objects.filter(project=project).first()
+    mailbox = MailboxConnection.objects.filter(project=project, user=actor).first()
     if mailbox:
         mailbox.inbound_token_hash = None
         mailbox.status = MailboxConnection.Status.DISCONNECTED

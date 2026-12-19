@@ -1,8 +1,7 @@
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from projects.access import ProjectAPIView, can_manage
+from projects.access import ProjectAPIView
 from projects.forwarding import issue_forwarding_token, stop_forwarding
 from projects.models import MailboxConnection
 
@@ -12,23 +11,16 @@ class ForwardingSerializer(serializers.Serializer):
 
 
 class ForwardingView(ProjectAPIView):
-    def state(self):
-        mailbox = MailboxConnection.objects.filter(project=self.project).first()
-        return {
-            "active": bool(mailbox and mailbox.inbound_token_hash),
-            "address": mailbox.address if mailbox else "",
-            "can_manage": can_manage(self.request.user, self.project),
-        }
+    """Each member sets up forwarding for their own mailbox, and sees only their own."""
 
-    def check_manager(self):
-        if not can_manage(self.request.user, self.project):
-            raise PermissionDenied
+    def state(self):
+        mailbox = MailboxConnection.objects.filter(project=self.project, user=self.request.user).first()
+        return {"active": bool(mailbox and mailbox.inbound_token_hash), "address": mailbox.address if mailbox else ""}
 
     def get(self, request, project_id):
         return Response(self.state())
 
     def post(self, request, project_id):
-        self.check_manager()
         serializer = ForwardingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         token = issue_forwarding_token(request.user, self.project, serializer.validated_data["address"].lower())
@@ -37,6 +29,5 @@ class ForwardingView(ProjectAPIView):
         return Response({**self.state(), "url": url}, status=201)
 
     def delete(self, request, project_id):
-        self.check_manager()
         stop_forwarding(request.user, self.project)
         return Response(self.state())

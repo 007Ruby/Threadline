@@ -33,7 +33,7 @@ def receive_email(mailbox, raw):
     try:
         with transaction.atomic():
             item = Item.objects.create(
-                project=project, type=Item.Type.EMAIL, title=parsed.subject, body=parsed.body,
+                project=project, owner=mailbox.user, type=Item.Type.EMAIL, title=parsed.subject, body=parsed.body,
                 occurred_at=parsed.sent_at, responds_to=_parent(project, parsed.replies_to),
             )
             EmailDetail.objects.create(

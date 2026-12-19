@@ -42,8 +42,9 @@ class Command(BaseCommand):
         return found
 
     def mailbox(self, project):
+        # The emails go to the project owner's own mailbox.
         mailbox, _ = MailboxConnection.objects.get_or_create(
-            project=project, defaults={"user": project.owner, "connected_at": timezone.now()}
+            project=project, user=project.owner, defaults={"connected_at": timezone.now()}
         )
         return mailbox
 

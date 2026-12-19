@@ -108,7 +108,7 @@ def update_event(actor, event, **fields):
 def create_manual_item(actor, project, title, body, occurred_on):
     item = Item.objects.create(
         project=project, type=Item.Type.MANUAL, title=title, body=body,
-        occurred_at=_noon_utc(occurred_on), created_by=actor,
+        occurred_at=_noon_utc(occurred_on), created_by=actor, owner=actor,
     )
     refresh_references(item)
     record_audit(actor, "item.created", item)
@@ -120,7 +120,7 @@ def record_action(actor, event, title, body, occurred_on):
     """Record something that really happened, such as a notice being sent."""
     item = Item.objects.create(
         project=event.project, type=Item.Type.ACTION, title=title, body=body,
-        occurred_at=_noon_utc(occurred_on), created_by=actor,
+        occurred_at=_noon_utc(occurred_on), created_by=actor, owner=actor,
     )
     ItemEventLink.objects.create(item=item, event=event, linked_by=actor)
     record_audit(actor, "action.recorded", item, event=str(event.pk))

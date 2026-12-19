@@ -92,7 +92,8 @@ Reporting AI mistakes
 Settings
 - Project details: the project's name and its employer, contractor and engineer.
 - Project members: managers add people by username, from any company.
-- Email forwarding: managers turn it on to get a secret URL for an inbound email service such as Postmark.
+- Your email forwarding: each member turns it on for their own mailbox, to get a secret URL for an inbound email
+  service such as Postmark. Emails belong to the person whose mailbox they arrive in.
 - Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
 - Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
 

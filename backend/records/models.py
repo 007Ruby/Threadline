@@ -57,6 +57,8 @@ class Item(ProjectOwnedModel):
     binned_at = models.DateTimeField(null=True, blank=True)
     binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # Whose item it is: the person whose mailbox an email arrived in, or who recorded it.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="owned_items")
 
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]

@@ -20,17 +20,17 @@ class Project(CompanyOwnedModel):
 
 
 class MailboxConnection(ProjectOwnedModel):
-    """Version 1 allows one mailbox per project and one project per mailbox."""
+    """One member's personal mailbox, connected to a project. Each member has at most one per project."""
 
     class Status(models.TextChoices):
         ACTIVE = "active", "Connected"
         EXPIRED = "expired", "Needs reconnecting"
         DISCONNECTED = "disconnected", "Disconnected"
 
-    project = models.OneToOneField(Project, on_delete=models.CASCADE, related_name="mailbox")
-    # Who set the mailbox up. One person can set up forwarding for several projects.
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="mailboxes")
+    # Whose mailbox it is. Every email that arrives in it belongs to this person.
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mailboxes")
-    # The project's own address. Emails sent from it are recorded as sent rather than received.
+    # The person's address. Emails sent from it are recorded as sent rather than received.
     address = models.EmailField(blank=True)
     # SHA-256 of the secret in the forwarding URL. The secret itself is never stored.
     inbound_token_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
@@ -41,6 +41,9 @@ class MailboxConnection(ProjectOwnedModel):
     # Where sync_mail got to in each IMAP folder: {"INBOX": {"uidvalidity": 1, "last_uid": 42}}.
     sync_state = models.JSONField(default=dict, blank=True)
     token_ref = models.CharField(max_length=500, blank=True, help_text="Reference to the encrypted Outlook token.")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project", "user"], name="one_mailbox_per_member")]
 
 
 class ProjectMembership(CompanyOwnedModel):
