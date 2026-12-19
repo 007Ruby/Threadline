@@ -1,6 +1,6 @@
 import re
 
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status as http
@@ -12,6 +12,7 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
+from records.claim_pack import build_claim_pack
 from records.evidence import check_evidence, latest_check
 from records.facts import decide_fact, find_facts, refresh_facts
 from records.models import AISuggestion, Attachment, Deadline, Event, Fact, Item, ItemEventLink
@@ -157,6 +158,17 @@ class EventEvidenceCheckView(EventDetailView):
         except AIServiceError:
             return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
         return Response(latest_check(event))
+
+
+class EventClaimPackView(EventDetailView):
+    """Download the event's claim pack: a Word claim and its appendices, in one zip."""
+
+    def post(self, request, project_id, event_id):
+        content, filename = build_claim_pack(request.user, self.get_event(event_id))
+        response = HttpResponse(content, content_type="application/zip")
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class FactDecisionView(ProjectAPIView):
