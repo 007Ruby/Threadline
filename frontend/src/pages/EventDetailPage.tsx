@@ -9,6 +9,7 @@ import { Breadcrumbs } from "../app/Breadcrumbs";
 import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
+import { ClaimPackButton } from "./event/ClaimPackButton";
 import { EvidencePanel } from "./event/EvidencePanel";
 import { FactSheet } from "./event/FactSheet";
 import { useToast } from "../app/Toast";
@@ -392,6 +393,7 @@ export function EventDetailPage() {
           {!binned && (
             <div className="event-actions">
               <DueDateCheck eventId={event.id} />
+              <ClaimPackButton eventId={event.id} />
               <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
                 {event.status === "open" ? "Close event" : "Reopen event"}
               </button>
