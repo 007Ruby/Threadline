@@ -48,6 +48,8 @@ class Item(ProjectOwnedModel):
     responds_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="responses")
     body = models.TextField(blank=True)
     not_relevant = models.BooleanField(default=False)
+    # Why the email looks like phishing, when it does. Shown as a warning wherever the email appears.
+    suspicious_reason = models.TextField(blank=True)
     # Set when an unfiled item is moved to the Bin. Kept, so a synced email isn't imported again.
     binned_at = models.DateTimeField(null=True, blank=True)
     binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

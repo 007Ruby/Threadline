@@ -17,6 +17,9 @@ Inbox
 - The list sits beside the open item, like a mail app. Selecting an item shows its sender, recipients, attachments
   and text. On a phone the list comes first, and "All items" goes back to it.
 - The line under the title counts items to sort, items received today, and due dates in the next 7 days.
+- An email that looks like phishing gets a red "Looks like phishing" warning with the reason, and goes to Not
+  relevant. Don't follow its links or sign in through it. Threadline checks the sender against the services it
+  claims to be from, and links that ask you to sign in under pressure, as well as asking the AI.
 - Attachments download as they arrived. "Read" shows the text Threadline read from a PDF, and the AI uses that text
   when sorting, finding due dates and drafting. Scanned pages are read by the AI, with a note to check figures.
 - "Add a record" records something that wasn't an email, such as a phone call or a site observation.
