@@ -1,5 +1,4 @@
 .env
-.env.local
 .venv/
 __pycache__/
 *.pyc
@@ -8,5 +7,4 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
-after.json
-before.json
+backend/private_media/

@@ -493,3 +493,10 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
 a.bin-title:hover { color: var(--line); }
 .bin-empty { padding: 2rem 0; }
 .bin-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0.65rem 0.9rem; border-radius: var(--radius-control); background: var(--attention-tint); color: var(--attention); font-weight: 550; }
+
+/* Attachments: download as they arrived, or read their text in place. */
+.attachment-block { display: grid; gap: 8px; }
+.attachment-chip { padding-right: 4px; }
+.attachment-chip button { width: auto; height: auto; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: var(--line); }
+.attachment-text { max-height: 18rem; overflow-y: auto; padding: 10px 12px; border-radius: var(--radius-control); background: var(--paper); border: 1px solid var(--rule); }
+.attachment-note { margin-bottom: 6px; color: var(--attention); font-weight: 550; }

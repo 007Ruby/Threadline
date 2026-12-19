@@ -44,8 +44,19 @@ def receive_email(mailbox, raw):
     except IntegrityError:
         # The same email arrived twice at once. The unique constraint kept one copy.
         return EmailDetail.objects.get(mailbox=mailbox, graph_message_id=parsed.message_id).item, False
+    _keep_attachments(item, parsed.attachment_files)
     _suggest(item)
     return item, True
+
+
+def _keep_attachments(item, files):
+    """Kept after the email is saved, so a file that can't be read or stored never loses the email itself."""
+    from records.attachments import store_attachments
+
+    try:
+        store_attachments(item, files)
+    except Exception:
+        logger.exception("Couldn't keep the attachments of item %s", item.pk)
 
 
 def _suggest(item):

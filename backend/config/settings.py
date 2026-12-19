@@ -121,6 +121,14 @@ CONTRACT_CONTEXT_MODE = os.environ.get("CONTRACT_CONTEXT_MODE", "hybrid")
 
 INSTALLED_APPS += ["reports"]
 
+# Email attachments are kept here, outside anything the web server serves. They're downloaded only through the
+# API, by project members. Never commit this folder.
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "private_media"))
+# Attachments larger than this are kept but not read.
+ATTACHMENT_READ_MAX_BYTES = int(os.environ.get("ATTACHMENT_READ_MAX_BYTES", 15 * 1024 * 1024))
+# Scanned pages are read with the AI, page by page; this caps the pages read per attachment.
+OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", 10))
+
 # Reading a mailbox over IMAP, for sync_mail. See records/mail_sync.py. The password stays in .env.
 IMAP_HOST = os.environ.get("IMAP_HOST", "imap.gmail.com")
 IMAP_USERNAME = os.environ.get("IMAP_USERNAME", "")

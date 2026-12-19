@@ -29,6 +29,8 @@ class ParsedEmail:
     # Message IDs this email replies to, nearest first.
     replies_to: list[str] = field(default_factory=list)
     attachments: list[str] = field(default_factory=list)
+    # The attachments themselves: (file name, content type, bytes).
+    attachment_files: list[tuple[str, str, bytes]] = field(default_factory=list)
 
 
 class _TextFromHtml(HTMLParser):
@@ -113,4 +115,8 @@ def parse_email(raw):
         body=_body(message),
         replies_to=list(dict.fromkeys(replies_to)),
         attachments=[part.get_filename() for part in message.iter_attachments() if part.get_filename()],
+        attachment_files=[
+            (part.get_filename(), part.get_content_type(), part.get_payload(decode=True) or b"")
+            for part in message.iter_attachments() if part.get_filename()
+        ],
     )

@@ -207,6 +207,10 @@ cd backend
 
 Each wrong answer shows what was expected, what the AI chose and its reason. The AI doesn't answer the same way every time, so run it more than once. Save a baseline with `--json`, change the instructions in `records/triage.py`, then run it again and compare.
 
+### Attachments
+
+Every email attachment is kept as it arrived in `backend/private_media/`, which is never committed and never served directly. Members download attachments through the app. The text of PDFs is read when the email arrives: from the PDF's text layer where there is one, and by the AI for scanned pages (up to `OCR_MAX_PAGES`, 10 by default). After pulling this change, install the new package with `.venv/bin/pip install -r requirements-dev.txt`.
+
 ## How emails are sorted
 
 When an email arrives, Threadline suggests where it belongs:

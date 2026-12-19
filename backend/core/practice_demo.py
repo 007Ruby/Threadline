@@ -11,6 +11,7 @@ from email.utils import format_datetime
 from django.utils import timezone
 
 from core.practice_emails import EMAILS
+from core.simple_pdf import simple_pdf
 from records import services
 from records.due_dates import refresh_due_dates
 from records.intake import receive_email
@@ -27,6 +28,24 @@ SENDERS = {
     "E12": "Parcel delivery <noreply@parcels.example>",
     "E13": "BuildCo HR <hr@buildco.example>",
     "E14": "DocuSign <dse@docusign-secure-review.example>",
+}
+
+# Letters that arrive as PDF attachments, so the demo shows Threadline reading them.
+ATTACHED = {
+    "E5": ("EI-047 Lobby floor finish.pdf", [
+        "AECOM Middle East Ltd. - Engineer's Instruction No. EI-047", "Project: Reem Gardens - Package 3",
+        "To: BuildCo Contracting LLC", "",
+        "Under Clause 13 of the Conditions of Contract you are instructed to replace the specified",
+        "600 x 600 porcelain tiles in the ground-floor lobbies of Towers A and B with 20 mm honed",
+        "Omani marble, as shown on drawing ID-410 rev B.", "",
+        "Submit your proposal under Sub-Clause 13.3, including programme effect and price.",
+        "Layla Nasser, Engineer's Representative",
+    ]),
+    "E9": ("INV-2291 AquaMove.pdf", [
+        "AquaMove Pump Hire LLC - Tax Invoice INV-2291", "Customer: BuildCo Contracting LLC, Building D site", "",
+        "2 x 6-inch submersible pumps and 1 x settlement tank", "Hire period: 21 days at AED 2,400 per day",
+        "Subtotal: AED 50,400.00", "VAT 5%: AED 2,520.00", "Total due: AED 52,920.00", "Payment terms: 30 days",
+    ]),
 }
 
 SIGN = "\n\nContracts Manager, BuildCo Contracting LLC"
@@ -66,6 +85,9 @@ def _raw(project, address, spec, sent_at, sent):
         message["In-Reply-To"] = _message_id(project, spec["replies_to"])
     message["Date"] = format_datetime(sent_at)
     message.set_content(spec["body"])
+    if spec["key"] in ATTACHED:
+        name, lines = ATTACHED[spec["key"]]
+        message.add_attachment(simple_pdf([lines]), maintype="application", subtype="pdf", filename=name)
     return message.as_bytes()
 
 

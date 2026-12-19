@@ -9,6 +9,7 @@ from django.utils import timezone
 from assistant.models import Note
 from contracts.models import ContractPart
 from contracts.search import contract_strategy
+from records.attachments import item_text
 from records.event_search import similar_events
 from records.models import AISuggestion, Event, Item, ItemEventLink
 from records.selectors import events_with_summary
@@ -121,7 +122,8 @@ class ContextBuilder:
         links = event.item_links.filter(unlinked_at__isnull=True).select_related("item").order_by("item__occurred_at")
         for link in links[:MAX_RECORDS_PER_EVENT]:
             item = link.item
-            body = item.body[:MAX_RECORD_CHARS] + ("…" if len(item.body) > MAX_RECORD_CHARS else "")
+            full = item_text(item)  # The email and the text of its attachments.
+            body = full[:MAX_RECORD_CHARS] + ("…" if len(full) > MAX_RECORD_CHARS else "")
             item_key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk))
             lines.append(f"[{item_key}] {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
         for deadline in event.deadlines.order_by("due_date"):

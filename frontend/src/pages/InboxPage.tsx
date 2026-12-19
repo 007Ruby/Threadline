@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
+import { Attachments } from "./inbox/Attachments";
 import { ItemPlacement, filedEvents, suggestedEvents, type PlacementCommands } from "./inbox/ItemPlacement";
 import type { InboxTab, Item } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -48,18 +49,13 @@ function isTyping(event: KeyboardEvent) {
 
 function EmailMeta({ item }: { item: Item }) {
   if (!item.email) return <p className="quiet small">Manual record · {formatDate(item.occurred_on)}</p>;
-  const { direction, from, to, cc, attachments } = item.email;
+  const { direction, from, to, cc } = item.email;
   return (
     <div className="reader-meta">
       <p className="quiet small">
         {direction === "sent" ? "Sent" : "Received"} from {from} to {[...to, ...cc].join(", ") || "no listed recipients"} · {formatDate(item.occurred_on)}
       </p>
-      {attachments.length > 0 && (
-        <p className="attachments">
-          <span className="quiet small">Attachments</span>
-          {attachments.map((name) => <span key={name} className="chip">{name}</span>)}
-        </p>
-      )}
+      <Attachments item={item} />
     </div>
   );
 }

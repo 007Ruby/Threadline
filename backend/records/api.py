@@ -1,5 +1,6 @@
 import re
 
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status as http
@@ -11,7 +12,7 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
-from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
+from records.models import AISuggestion, Attachment, Deadline, Event, Item, ItemEventLink
 from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
@@ -201,6 +202,18 @@ class ItemDetailView(ItemActionView):
         except services.StillFiled as error:
             raise ValidationError({"detail": str(error)}) from error
         return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class AttachmentDownloadView(ItemActionView):
+    """Download an attachment as it arrived. Always as a download, never shown in the page, so a file can't run code."""
+
+    def get(self, request, project_id, item_id, attachment_id):
+        item = self.get_item(item_id)
+        attachment = get_object_or_404(Attachment, pk=attachment_id, item=item)
+        response = FileResponse(attachment.file.open("rb"), as_attachment=True, filename=attachment.filename)
+        response["Content-Type"] = "application/octet-stream"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class ItemRestoreView(ItemActionView):

@@ -17,6 +17,7 @@ urlpatterns = [
     path("items/<uuid:item_id>/", api.ItemDetailView.as_view()),
     path("items/<uuid:item_id>/link/", api.ItemLinkView.as_view()),
     path("items/<uuid:item_id>/restore/", api.ItemRestoreView.as_view()),
+    path("items/<uuid:item_id>/attachments/<uuid:attachment_id>/", api.AttachmentDownloadView.as_view()),
     path("bin/", api.BinView.as_view()),
     path("items/<uuid:item_id>/relevant/", api.ItemRelevantView.as_view()),
     path("items/<uuid:item_id>/unlink/", api.ItemUnlinkView.as_view()),

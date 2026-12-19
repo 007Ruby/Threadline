@@ -26,6 +26,8 @@ class AIProvider(Protocol):
 
     def complete(self, instructions: str, input: str) -> str: ...
 
+    def read_image(self, image: bytes, instructions: str, mime: str = "image/png") -> str: ...
+
 
 class OpenAIProvider:
     BATCH_SIZE = 64
@@ -63,6 +65,20 @@ class OpenAIProvider:
             raise AIServiceError(str(error)) from error
         return response.output_text
 
+    def read_image(self, image, instructions, mime="image/png"):
+        """Read the text in a page image, for scanned letters with no text layer."""
+        import base64
+
+        from openai import OpenAIError
+
+        url = f"data:{mime};base64," + base64.b64encode(image).decode()
+        content = [{"type": "input_text", "text": instructions}, {"type": "input_image", "image_url": url}]
+        try:
+            response = self.client.responses.create(model=self.chat_model, input=[{"role": "user", "content": content}])
+        except OpenAIError as error:
+            raise AIServiceError(str(error)) from error
+        return response.output_text
+
 
 class FakeProvider:
     """Offline stand-in for tests. Embeddings reflect shared words, so similarity still works."""
@@ -75,6 +91,9 @@ class FakeProvider:
     def complete(self, instructions, input):
         FakeProvider.last_call = {"instructions": instructions, "input": input}
         return "Fake answer."
+
+    def read_image(self, image, instructions, mime="image/png"):
+        return "Fake text read from a scanned page."
 
     @staticmethod
     def _vector(text):
