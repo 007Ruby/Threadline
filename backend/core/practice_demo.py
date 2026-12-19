@@ -14,6 +14,7 @@ from core.practice_emails import EMAILS
 from core.simple_pdf import simple_pdf
 from records import services
 from records.due_dates import refresh_due_dates
+from records.facts import refresh_facts
 from records.intake import receive_email
 
 ENGINEER = "Layla Nasser <l.nasser@engineer.example>"
@@ -108,11 +109,16 @@ def deliver(user, project, mailbox, events, mode):
     """Receive every practice email, oldest first over the last two days. In "filed" mode, file each one too."""
     specs = [(spec, False) for spec in EMAILS] + [(spec, True) for spec in REPLIES]
     start = timezone.now() - timedelta(hours=2 * len(specs))
-    touched = []
+    touched, read = [], []
     for number, (spec, sent) in enumerate(specs):
         item, _ = receive_email(mailbox, _raw(project, mailbox.address, spec, start + timedelta(hours=2 * number), sent))
         if mode == "filed":
-            touched += _file(user, project, item, spec["expect"], events)
+            added = _file(user, project, item, spec["expect"], events)
+            touched += added
+            read += [(event, item) for event in added]
+    # Read each filed email for facts, as filing in the app would, so the fact sheets are ready to review.
+    for event, item in read:
+        refresh_facts(str(event.pk), str(item.pk))
     # Look for contract due dates in the events that gained records, as filing in the app would.
     for event in {event.pk: event for event in touched}.values():
         refresh_due_dates(str(event.pk))
