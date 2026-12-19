@@ -11,14 +11,18 @@ from records.references import refresh_references
 logger = logging.getLogger(__name__)
 
 
-def _parent(project, message_ids):
-    """The project's email this one replies to, if Threadline has it."""
+def _parent(mailbox, message_ids):
+    """The email this one replies to, if its owner can see it: their own, or one a colleague shared."""
+    from records.visibility import visible_items
+
     if not message_ids:
         return None
-    found = {
-        detail.internet_message_id: detail.item
-        for detail in EmailDetail.objects.filter(item__project=project, internet_message_id__in=message_ids).select_related("item")
-    }
+    seen = visible_items(mailbox.user, mailbox.project).values("pk")
+    details = EmailDetail.objects.filter(item__in=seen, internet_message_id__in=message_ids).select_related("item")
+    # A copy in the owner's own mailbox comes first, so a reply threads with what they can act on.
+    found = {}
+    for detail in sorted(details, key=lambda d: d.item.owner_id != mailbox.user_id):
+        found.setdefault(detail.internet_message_id, detail.item)
     return next((found[message_id] for message_id in message_ids if message_id in found), None)
 
 
@@ -34,7 +38,7 @@ def receive_email(mailbox, raw):
         with transaction.atomic():
             item = Item.objects.create(
                 project=project, owner=mailbox.user, type=Item.Type.EMAIL, title=parsed.subject, body=parsed.body,
-                occurred_at=parsed.sent_at, responds_to=_parent(project, parsed.replies_to),
+                occurred_at=parsed.sent_at, responds_to=_parent(mailbox, parsed.replies_to),
             )
             EmailDetail.objects.create(
                 item=item, mailbox=mailbox, graph_message_id=parsed.message_id, internet_message_id=parsed.message_id,

@@ -31,13 +31,14 @@ def _clause_text(chunk):
     return _clip(chunk.text) if chunk else ""
 
 
-def deadline_snapshot(deadline):
-    source = deadline_source(deadline)
+def deadline_snapshot(deadline, user):
+    """The due date as the reporting person sees it. A start record they can't see is left out."""
+    source = deadline_source(deadline, user)
     return _plain({
         "type": "due_date", "captured_at": timezone.now(), "ai": _ai_setup(), "project": deadline.event.project.name,
         "due_date": source, "status_reason": deadline.status_reason,
         "clause_text": _clause_text(deadline.source_chunk),
-        "start_record_text": _clip(deadline.source_item.body) if deadline.source_item else "",
+        "start_record_text": _clip(deadline.source_item.body) if source["start_record"] else "",
     })
 
 

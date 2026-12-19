@@ -11,7 +11,7 @@ def report(user, kind, *, deadline=None, suggestion=None, chat_message=None, com
     """Save a report, or update the person's earlier report on the same thing."""
     target = deadline or suggestion or chat_message
     if deadline:
-        snapshot, project = deadline_snapshot(deadline), deadline.event.project
+        snapshot, project = deadline_snapshot(deadline, user), deadline.event.project
     elif suggestion:
         snapshot, project = suggestion_snapshot(suggestion), suggestion.project
     else:

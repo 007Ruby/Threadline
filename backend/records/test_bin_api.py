@@ -55,9 +55,10 @@ def test_a_manager_bins_an_unfiled_item_but_not_a_filed_one(manager_api, base, p
     assert manager_api.post(f"{base}/items/{loose.pk}/restore/").json()["tab"] == "action"
 
 
-def test_members_who_are_not_managers_cannot_bin_or_restore(manager_api, member_api, base, project, event, loose):
+def test_members_who_are_not_managers_cannot_bin_or_restore_events(manager_api, member_api, base, project, event, loose):
     assert member_api.delete(f"{base}/events/{event.pk}/").status_code == 403
-    assert member_api.delete(f"{base}/items/{loose.pk}/").status_code == 403
+    # An unfiled item is private to its owner, so a colleague can't even find it to bin it.
+    assert member_api.delete(f"{base}/items/{loose.pk}/").status_code == 404
     manager_api.delete(f"{base}/events/{event.pk}/")
     assert member_api.post(f"{base}/events/{event.pk}/restore/").status_code == 403
     assert member_api.get(f"{base}/bin/").json()["can_restore"] is False

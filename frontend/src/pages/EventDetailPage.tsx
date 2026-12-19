@@ -12,6 +12,7 @@ import { References } from "../app/References";
 import { ClaimPackButton } from "./event/ClaimPackButton";
 import { EvidencePanel } from "./event/EvidencePanel";
 import { FactSheet } from "./event/FactSheet";
+import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
@@ -341,6 +342,7 @@ export function EventDetailPage() {
             <span className="timeline-title">
               <span className={`kind kind-${isDue ? "due" : entry.direction ?? entry.kind}`}>{kindLabel(entry)}</span>{" "}
               <span>{isDue ? `Due: ${entry.title}` : entry.title}</span>
+              {entry.private && <>{" "}<PrivateTag entry={entry} /></>}
               {late && <>{" "}<span className={`next-due-${late.urgency} small`}>{late.text}</span></>}
               {isDue && entry.status !== "open" && <>{" "}<span className="small quiet">{entry.status === "done" ? "Done" : "Not applicable"}</span></>}
             </span>
@@ -363,6 +365,7 @@ export function EventDetailPage() {
             )}
             {entry.body && <p className="prewrap">{entry.body}</p>}
             {isDue && !binned && <DeadlineActions entry={entry} />}
+            <RecordPrivacy entry={entry} readOnly={binned} />
           </div>
         )}
       </li>

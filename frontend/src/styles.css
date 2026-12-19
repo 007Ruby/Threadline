@@ -532,3 +532,8 @@ a.bin-title:hover { color: var(--line); }
 .evidence-missing { box-shadow: inset 3px 0 0 var(--due), var(--shadow-card); }
 .evidence-partial { box-shadow: inset 3px 0 0 var(--attention), var(--shadow-card); }
 .tag-warn { background: var(--attention-tint); color: var(--attention); }
+
+/* Private records: visible to their owner only, so the lock reads as "just you", never as a warning. */
+.tag-private { background: var(--hover); color: var(--ink-soft); }
+.keep-private { display: flex; gap: 8px; align-items: flex-start; }
+.record-privacy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

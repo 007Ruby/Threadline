@@ -60,7 +60,7 @@ export function BinPage() {
       )}
       {items.length > 0 && (
         <section className="bin-section" aria-label="Binned records">
-          <h2>Records</h2>
+          <h2>Your records</h2>
           <ul className="bin-list">
             {items.map((item) => (
               <li key={item.id} className="bin-row">
@@ -70,22 +70,21 @@ export function BinPage() {
                     {item.kind === "email" ? "Email" : "Record"} from {formatDate(item.occurred_on)} · {binnedOn(item.binned_at, item.binned_by)}
                   </p>
                 </div>
-                {canRestore && (
-                  <LoadingButton
-                    type="button"
-                    pending={restoreItem.isPending && restoreItem.variables === item.id}
-                    onClick={() => restoreItem.mutate(item.id, { onSuccess: () => toast({ message: `Restored “${item.title}” to the inbox.` }) })}
-                  >
-                    Restore
-                  </LoadingButton>
-                )}
+                {/* Binned records are your own unfiled ones, so you restore them yourself. */}
+                <LoadingButton
+                  type="button"
+                  pending={restoreItem.isPending && restoreItem.variables === item.id}
+                  onClick={() => restoreItem.mutate(item.id, { onSuccess: () => toast({ message: `Restored “${item.title}” to the inbox.` }) })}
+                >
+                  Restore
+                </LoadingButton>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {!canRestore && (events.length > 0 || items.length > 0) && (
-        <p className="quiet small">Only project managers can restore things from the Bin.</p>
+      {!canRestore && events.length > 0 && (
+        <p className="quiet small">Only project managers can restore events from the Bin.</p>
       )}
     </>
   );

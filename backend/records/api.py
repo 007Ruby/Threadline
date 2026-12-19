@@ -1,6 +1,6 @@
 import re
 
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status as http
@@ -27,13 +27,13 @@ from records.serializers import (
     EventSummarySerializer,
     ItemSerializer,
     ItemWriteSerializer,
-    LinkSerializer, UnlinkSerializer,
+    LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
 
 
 class EventListView(ProjectAPIView):
     def get(self, request, project_id):
-        events = selectors.events_with_summary(self.project).order_by("-created_at")
+        events = selectors.events_with_summary(self.project, request.user).order_by("-created_at")
         return Response(EventSummarySerializer(events, many=True).data)
 
     def post(self, request, project_id):
@@ -70,10 +70,10 @@ class EventDetailView(ProjectAPIView):
         event = self.get_event(event_id, include_binned=True)
         return Response({
             **EventSerializer(event).data,
-            "timeline": selectors.build_timeline(event),
-            "suggested_due_dates": selectors.due_date_suggestions(event),
-            "references": selectors.event_references(event),
-            "facts": selectors.event_facts(event),
+            "timeline": selectors.build_timeline(event, request.user),
+            "suggested_due_dates": selectors.due_date_suggestions(event, request.user),
+            "references": selectors.event_references(event, request.user),
+            "facts": selectors.event_facts(event, request.user),
             "evidence_check": latest_check(event),
         })
 
@@ -115,8 +115,9 @@ class EventDeadlineView(EventDetailView):
         data = dict(serializer.validated_data)
         if "source_item_id" in data:
             item_id = data.pop("source_item_id")
-            if not ItemEventLink.objects.filter(event=event, item_id=item_id, unlinked_at__isnull=True).exists():
-                raise ValidationError({"source_item_id": "Choose a record filed under this event."})
+            # A due date is shared with the project, so it can only start from a shared record.
+            if not ItemEventLink.objects.filter(event=event, item_id=item_id, unlinked_at__isnull=True, item__private=False).exists():
+                raise ValidationError({"source_item_id": "Choose a shared record filed under this event."})
             data["source_item"] = Item.objects.get(pk=item_id)
         deadline = services.add_deadline(request.user, event, **data)
         return Response(DeadlineSerializer(deadline).data, status=201)
@@ -174,9 +175,14 @@ class EventClaimPackView(EventDetailView):
 class FactDecisionView(ProjectAPIView):
     def post(self, request, project_id, fact_id):
         fact = get_object_or_404(Fact, pk=fact_id, project=self.project, event__binned_at__isnull=True)
+        # A fact from a private record is the owner's alone, and joins the shared sheet only once the record is shared.
+        if fact.item.private and fact.item.owner_id != request.user.pk:
+            raise Http404
         status = request.data.get("status")
         if status not in Fact.Status.values:
             raise ValidationError({"status": "Choose confirmed, dismissed or suggested."})
+        if fact.item.private and status == Fact.Status.CONFIRMED:
+            raise ValidationError({"status": "Share the record first. Confirmed facts are shared with the project."})
         return Response(selectors.fact_data(decide_fact(request.user, fact, status)))
 
 
@@ -209,7 +215,7 @@ class DeadlineSourceView(ProjectAPIView):
             Deadline.objects.select_related("event", "confirmed_by", "suggestion", "source_item"),
             pk=deadline_id, event__project=self.project,
         )
-        return Response(selectors.deadline_source(deadline))
+        return Response(selectors.deadline_source(deadline, request.user))
 
 
 class DeadlineDetailView(ProjectAPIView):
@@ -222,24 +228,36 @@ class DeadlineDetailView(ProjectAPIView):
 
 
 class ItemListView(ProjectAPIView):
+    """The person's own inbox. Colleagues' items never appear here, shared or not."""
+
     def get(self, request, project_id):
-        return Response(ItemSerializer(selectors.inbox_items(self.project), many=True).data)
+        items = selectors.inbox_items(self.project, request.user)
+        return Response(ItemSerializer(items, many=True, context={"request": request}).data)
 
     def post(self, request, project_id):
         serializer = ItemWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         item = services.create_manual_item(request.user, self.project, **serializer.validated_data)
-        return Response(ItemSerializer(selectors.inbox_items(self.project).get(pk=item.pk)).data, status=201)
+        found = selectors.inbox_items(self.project, request.user).get(pk=item.pk)
+        return Response(ItemSerializer(found, context={"request": request}).data, status=201)
 
 
 class ItemActionView(ProjectAPIView):
-    """Base for item actions: finds the item in this project and returns its new state."""
+    """Base for item actions. Anyone who can see an item can open it; only its owner can change it."""
 
     def respond(self, item):
-        return Response(ItemSerializer(selectors.inbox_items(self.project).get(pk=item.pk)).data)
+        found = selectors.seen_items(self.project, self.request.user).get(pk=item.pk)
+        return Response(ItemSerializer(found, context={"request": self.request}).data)
 
     def get_item(self, item_id):
-        return get_object_or_404(selectors.inbox_items(self.project), pk=item_id)
+        """An item the person can see. One they can't see is \"not found\", so it can't be shown to exist."""
+        return get_object_or_404(selectors.seen_items(self.project, self.request.user), pk=item_id)
+
+    def get_own_item(self, item_id):
+        item = self.get_item(item_id)
+        if item.owner_id != self.request.user.pk:
+            raise PermissionDenied("Only the person it belongs to can change where it's filed or who sees it.")
+        return item
 
 
 class ItemDetailView(ItemActionView):
@@ -247,9 +265,9 @@ class ItemDetailView(ItemActionView):
         return self.respond(self.get_item(item_id))
 
     def delete(self, request, project_id, item_id):
-        require_manager(self)
+        # Only unfiled items are binned, and those are private, so only their owner can bin them.
         try:
-            services.bin_item(request.user, self.get_item(item_id))
+            services.bin_item(request.user, self.get_own_item(item_id))
         except services.StillFiled as error:
             raise ValidationError({"detail": str(error)}) from error
         return Response(status=http.HTTP_204_NO_CONTENT)
@@ -269,24 +287,23 @@ class AttachmentDownloadView(ItemActionView):
 
 class ItemRestoreView(ItemActionView):
     def post(self, request, project_id, item_id):
-        require_manager(self)
-        item = get_object_or_404(Item, pk=item_id, project=self.project, binned_at__isnull=False)
+        item = get_object_or_404(Item, pk=item_id, project=self.project, owner=request.user, binned_at__isnull=False)
         return self.respond(services.restore_item(request.user, item))
 
 
 class BinView(ProjectAPIView):
-    """Everything in the project's Bin, newest first. Any member can look; managers restore."""
+    """Binned events, which managers restore, and the person's own binned items, which they restore themselves."""
 
     def get(self, request, project_id):
         return Response({
             "can_restore": can_manage(request.user, self.project),
-            **selectors.bin_contents(self.project),
+            **selectors.bin_contents(self.project, request.user),
         })
 
 
 class ItemRelevantView(ItemActionView):
     def post(self, request, project_id, item_id):
-        item = services.mark_relevant(request.user, self.get_item(item_id))
+        item = services.mark_relevant(request.user, self.get_own_item(item_id))
         # Back in Action required, it gets a fresh event suggestion. Not relevant is off the table.
         suggest_placement(item, relevant_only=True)
         return self.respond(item)
@@ -296,8 +313,11 @@ class ItemLinkView(ItemActionView):
     def post(self, request, project_id, item_id):
         serializer = LinkSerializer(data=request.data, context={"project": self.project})
         serializer.is_valid(raise_exception=True)
-        item = self.get_item(item_id)
-        added = services.file_item(request.user, item, serializer.validated_data["events"])
+        item = self.get_own_item(item_id)
+        try:
+            added = services.file_item(request.user, item, serializer.validated_data["events"], serializer.validated_data["private"])
+        except services.CitedByPublished as error:
+            raise ValidationError({"detail": str(error)}) from error
         # A newly filed record may start a contract period, and holds facts about the event, so read it for both.
         for event in added:
             run_after_commit(refresh_due_dates, str(event.pk))
@@ -310,17 +330,36 @@ class ItemUnlinkView(ItemActionView):
         serializer = UnlinkSerializer(data=request.data, context={"project": self.project})
         serializer.is_valid(raise_exception=True)
         event = serializer.validated_data.get("event_id")
-        return self.respond(services.unlink_item(request.user, self.get_item(item_id), event))
+        try:
+            return self.respond(services.unlink_item(request.user, self.get_own_item(item_id), event))
+        except services.CitedByPublished as error:
+            raise ValidationError({"detail": str(error)}) from error
 
 
 class ItemNotRelevantView(ItemActionView):
     def post(self, request, project_id, item_id):
-        return self.respond(services.mark_not_relevant(request.user, self.get_item(item_id)))
+        try:
+            return self.respond(services.mark_not_relevant(request.user, self.get_own_item(item_id)))
+        except services.CitedByPublished as error:
+            raise ValidationError({"detail": str(error)}) from error
+
+
+class ItemPrivacyView(ItemActionView):
+    """Keep a filed item private to its owner, or share it with the project."""
+
+    def post(self, request, project_id, item_id):
+        serializer = PrivacySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = services.set_private(request.user, self.get_own_item(item_id), serializer.validated_data["private"])
+        except services.CitedByPublished as error:
+            raise ValidationError({"detail": str(error)}) from error
+        return self.respond(item)
 
 
 class BriefView(ProjectAPIView):
     def get(self, request, project_id):
-        return Response(selectors.morning_brief(self.project, timezone.now().date()))
+        return Response(selectors.morning_brief(self.project, timezone.now().date(), request.user))
 
 
 class CalendarView(ProjectAPIView):
@@ -328,4 +367,4 @@ class CalendarView(ProjectAPIView):
         match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", request.query_params.get("month", ""))
         if not match:
             raise ValidationError({"month": "Use the format YYYY-MM."})
-        return Response(selectors.calendar_month(self.project, int(match[1]), int(match[2])))
+        return Response(selectors.calendar_month(self.project, int(match[1]), int(match[2]), request.user))

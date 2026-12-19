@@ -25,7 +25,7 @@ def project(user):
 
 
 def tabs(user):
-    return {item.title: item_tab(item) for item in inbox_items(project(user))}
+    return {item.title: item_tab(item) for item in inbox_items(project(user), user)}
 
 
 def test_waiting_emails_arrive_in_the_inbox_as_if_emailed(user):

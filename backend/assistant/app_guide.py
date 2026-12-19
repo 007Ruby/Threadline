@@ -11,8 +11,18 @@ The menu
 - A count beside Inbox shows how many items wait to be sorted, and a count beside Events shows how many suggested due
   dates wait for review.
 
+Who sees what
+- A project is shared by its team, but each person's mailbox stays personal. Events, the contract, due dates,
+  confirmed facts and published documents belong to the project.
+- Your inbox holds only your own emails and records. An email nobody has filed is never visible to colleagues.
+- Filing an email shares it with the project on its events. Tick "Keep private" when filing and only you see it on
+  those events, marked "Only you"; colleagues see no sign of it, not even a count. "Make private" and "Share with
+  the project" switch it later. Only the owner changes where their item is filed or who sees it.
+- Facts from a private record are shown only to its owner and can't be confirmed until the record is shared.
+- Only unfiled items go to the Bin, and each person bins and restores their own. Managers bin and restore events.
+
 Inbox
-- Every email and manual record for the project, in four tabs. Action required holds items that need a decision.
+- Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.
   Filed holds items linked to an event. Not relevant holds items set aside as noise. You holds emails the user sent.
 - The list sits beside the open item, like a mail app. Selecting an item shows its sender, recipients, attachments
   and text. On a phone the list comes first, and "All items" goes back to it.

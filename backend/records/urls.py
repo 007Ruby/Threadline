@@ -26,6 +26,7 @@ urlpatterns = [
     path("items/<uuid:item_id>/relevant/", api.ItemRelevantView.as_view()),
     path("items/<uuid:item_id>/unlink/", api.ItemUnlinkView.as_view()),
     path("items/<uuid:item_id>/not-relevant/", api.ItemNotRelevantView.as_view()),
+    path("items/<uuid:item_id>/privacy/", api.ItemPrivacyView.as_view()),
     path("brief/", api.BriefView.as_view()),
     path("calendar/", api.CalendarView.as_view()),
 ]

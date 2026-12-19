@@ -77,8 +77,20 @@ class ItemSerializer(serializers.ModelSerializer):
         model = Item
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
-            "not_relevant", "events", "files", "suspicious_reason", "references",
+            "not_relevant", "events", "files", "suspicious_reason", "references", "private", "owner", "mine",
         ]
+
+    owner = serializers.SerializerMethodField()
+    mine = serializers.SerializerMethodField()
+
+    def get_owner(self, item):
+        user = item.owner
+        return (user.display_name or user.username) if user else ""
+
+    def get_mine(self, item):
+        """Whether the person asking owns it. Only the owner changes where it's filed or who sees it."""
+        request = self.context.get("request")
+        return bool(request and item.owner_id == request.user.pk)
 
     files = serializers.SerializerMethodField()
 
@@ -137,12 +149,18 @@ class LinkSerializer(serializers.Serializer):
 
     event_id = ProjectEventField(required=False)
     event_ids = serializers.ListField(child=ProjectEventField(), required=False, max_length=20)
+    # "Keep private". Left out, the item keeps its current setting; a newly filed item is shared.
+    private = serializers.BooleanField(required=False)
 
     def validate(self, data):
         events = data.get("event_ids") or ([data["event_id"]] if "event_id" in data else [])
         if not events:
             raise serializers.ValidationError("Choose at least one event.")
-        return {"events": list({event.pk: event for event in events}.values())}
+        return {"events": list({event.pk: event for event in events}.values()), "private": data.get("private")}
+
+
+class PrivacySerializer(serializers.Serializer):
+    private = serializers.BooleanField()
 
 
 class UnlinkSerializer(serializers.Serializer):

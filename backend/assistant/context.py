@@ -95,7 +95,7 @@ class ContextBuilder:
         return "<contract_passages>\n" + "\n\n".join(blocks) + "\n</contract_passages>"
 
     def _events_overview(self):
-        events = events_with_summary(self.project).order_by("-created_at")[:MAX_EVENTS_LISTED]
+        events = events_with_summary(self.project, self.user).order_by("-created_at")[:MAX_EVENTS_LISTED]
         if not events:
             return "<events>\nNo events yet.\n</events>"
         lines = []

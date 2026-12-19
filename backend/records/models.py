@@ -59,6 +59,8 @@ class Item(ProjectOwnedModel):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     # Whose item it is: the person whose mailbox an email arrived in, or who recorded it.
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="owned_items")
+    # "Keep private": once filed, only the owner sees it. Unfiled items are private anyway. See records/visibility.py.
+    private = models.BooleanField(default=False)
 
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]

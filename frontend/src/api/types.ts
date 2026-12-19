@@ -77,6 +77,10 @@ export interface TimelineEntry {
   direction?: "received" | "sent" | null;
   // Other events this record is also filed under.
   also_in?: EventRef[];
+  // Records only: who it belongs to, whether it's yours to change, and whether only you can see it.
+  owner?: string;
+  mine?: boolean;
+  private?: boolean;
 }
 
 export type ReportKind = "due_date_not_applicable" | "due_date_dismissed" | "wrong_source" | "chat_answer";
@@ -147,6 +151,8 @@ export interface Fact {
   status: "suggested" | "confirmed" | "dismissed";
   item_id: string;
   item_title: string;
+  // From a private record: shown only to its owner, and can't be confirmed until the record is shared.
+  private?: boolean;
   date: string | null;
   number: string | null;
   currency: string;
@@ -224,6 +230,10 @@ export interface Item {
   suspicious_reason?: string;
   // Document references found in it, such as "EI-047" or "IPC 7".
   references?: string[];
+  // Filed with "Keep private": only its owner sees it. Unfiled items are private anyway.
+  private?: boolean;
+  owner?: string;
+  mine?: boolean;
 }
 
 export interface AttachmentFile {
