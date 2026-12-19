@@ -159,6 +159,20 @@ def test_a_claim_pack_never_contains_them(team, user, monkeypatch):
     assert not provider.leaked()
 
 
+def test_drafts_read_shared_records_only_even_for_the_owner_of_private_ones(team, colleague):
+    from records.drafts import write_draft
+
+    provider = Recorder('{"title": "Claim", "body": "x"}')
+    write_draft(colleague, team.event, "claim", provider)
+    assert provider.prompts and not provider.leaked()
+
+
+def test_a_chat_skill_reads_shared_records_only_even_in_the_owners_chat(team, project, colleague):
+    provider = Recorder("Draft RFI [I1].")
+    chat.ask(colleague, project, provider, "Draft an RFI", skill_key="rfi", event_ids=[team.event.pk])
+    assert not provider.leaked()
+
+
 def test_find_facts_reads_only_what_the_asker_can_see(team, user):
     provider = Recorder('{"facts": []}')
     find_facts(team.event, provider, user)
