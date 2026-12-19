@@ -49,3 +49,11 @@ test("a binned event can't be exported", async () => {
   expect(await screen.findByRole("heading", { name: "Groundwater" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Export claim pack" })).not.toBeInTheDocument();
 });
+
+test("the export waits until a claim is published", async () => {
+  serve(false, false);
+  renderInProject(<Routes><Route path="/events/:eventId" element={<EventDetailPage />} /></Routes>, "/events/e1");
+  const button = await screen.findByRole("button", { name: "Export claim pack" });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("title", "Publish a claim to this event first");
+});
