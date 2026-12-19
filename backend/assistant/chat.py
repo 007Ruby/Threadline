@@ -37,7 +37,8 @@ def ask(user, project, provider, message, thread=None, skill_key=None, event_ids
 
     # Slow AI calls happen outside the transaction, so the database isn't held open.
     history = _history(thread)
-    context = ContextBuilder(project, user, provider).build(message, focus)
+    # A skill writes a claim, RFI or letter meant to be shared, so it reads shared records only, even in a private chat.
+    context = ContextBuilder(project, user, provider, shared_only=skill is not None).build(message, focus)
     conversation = "\n".join(f"{m.get_role_display()}: {m.content}" for m in history)
     prompt = f"{context.text}\n\n<conversation>\n{conversation}\n</conversation>\n\nQuestion: {message}"
     answer = provider.complete(build_instructions(skill, context.preferences), prompt)

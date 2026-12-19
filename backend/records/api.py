@@ -12,10 +12,12 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
-from records.claim_pack import build_claim_pack
+from records.claim_pack import NoPublishedClaim, build_claim_pack
+from records.visibility import visible_items
+from records.drafts import PublishRefused, create_draft, latest_claim, publish, publish_problems, published_for, write_draft
 from records.evidence import check_evidence, latest_check, nudges_for
 from records.facts import decide_fact, find_facts, refresh_facts
-from records.models import AISuggestion, Attachment, Deadline, Event, EvidenceNudge, Fact, Item, ItemEventLink
+from records.models import AISuggestion, Attachment, Deadline, Draft, Event, EvidenceNudge, Fact, Item, ItemEventLink
 from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
@@ -27,7 +29,7 @@ from records.serializers import (
     EventSummarySerializer,
     ItemSerializer,
     ItemWriteSerializer,
-    DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
+    DraftCreateSerializer, DraftUpdateSerializer, DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
 
 
@@ -77,6 +79,8 @@ class EventDetailView(ProjectAPIView):
             "evidence_check": latest_check(event),
             # Hints only this person sees: their private records that may fill a gap in the shared check.
             "evidence_nudges": nudges_for(event, request.user),
+            "published": published_for(event),
+            "has_published_claim": latest_claim(event) is not None,
         })
 
     def patch(self, request, project_id, event_id):
@@ -164,14 +168,90 @@ class EventEvidenceCheckView(EventDetailView):
 
 
 class EventClaimPackView(EventDetailView):
-    """Download the event's claim pack: a Word claim and its appendices, in one zip."""
+    """Download the event's latest published claim as a Word document and its appendices, in one zip."""
 
     def post(self, request, project_id, event_id):
-        content, filename = build_claim_pack(request.user, self.get_event(event_id))
+        try:
+            content, filename = build_claim_pack(request.user, self.get_event(event_id))
+        except NoPublishedClaim as error:
+            raise ValidationError({"detail": str(error)}) from error
         response = HttpResponse(content, content_type="application/zip")
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+def draft_data(draft, problems=None):
+    """A draft for its author. Cited records are named only if they're still shared or the author's own."""
+    seen = visible_items(draft.author, draft.project).filter(pk__in=list(draft.sources.values()))
+    titles = {str(pk): title for pk, title in seen.values_list("pk", "title")}
+    data = {
+        "id": str(draft.pk), "kind": draft.kind, "title": draft.title, "body": draft.body, "updated_at": draft.updated_at,
+        "sources": {key: {"id": item_id, "title": titles.get(item_id, "")} for key, item_id in draft.sources.items()},
+        "document_id": str(draft.document_id) if draft.document_id else None,
+        "versions": draft.document.versions.count() if draft.document_id else 0,
+    }
+    if problems is not None:
+        data["problems"] = problems
+    return data
+
+
+class EventDraftsView(EventDetailView):
+    """Your own drafts on this event. Nobody else sees them until you publish."""
+
+    def get(self, request, project_id, event_id):
+        event = self.get_event(event_id)
+        drafts = event.drafts.filter(author=request.user).order_by("-updated_at")
+        return Response([draft_data(draft) for draft in drafts])
+
+    def post(self, request, project_id, event_id):
+        serializer = DraftCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        event = self.get_event(event_id)
+        if data["write"]:
+            try:
+                draft = write_draft(request.user, event, data["kind"], get_provider(), data.get("note", ""))
+            except AINotConfigured as error:
+                return Response({"detail": str(error)}, status=503)
+            except AIServiceError:
+                return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
+        else:
+            draft = create_draft(request.user, event, data["kind"], data.get("title") or f"{data['kind'].upper()}: {event.title}")
+        return Response(draft_data(draft), status=201)
+
+
+class DraftDetailView(ProjectAPIView):
+    def get_draft(self, draft_id):
+        # Another person's draft is "not found", so drafts stay private to their author.
+        return get_object_or_404(Draft, pk=draft_id, project=self.project, author=self.request.user, event__binned_at__isnull=True)
+
+    def get(self, request, project_id, draft_id):
+        draft = self.get_draft(draft_id)
+        return Response(draft_data(draft, publish_problems(draft)))
+
+    def patch(self, request, project_id, draft_id):
+        serializer = DraftUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        draft = self.get_draft(draft_id)
+        for field, value in serializer.validated_data.items():
+            setattr(draft, field, value)
+        draft.save()
+        return Response(draft_data(draft))
+
+    def delete(self, request, project_id, draft_id):
+        self.get_draft(draft_id).delete()
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class DraftPublishView(DraftDetailView):
+    def post(self, request, project_id, draft_id):
+        draft = self.get_draft(draft_id)
+        try:
+            version = publish(request.user, draft)
+        except PublishRefused as error:
+            raise ValidationError({"detail": str(error)}) from error
+        return Response({**draft_data(draft), "published_version": version.version}, status=201)
 
 
 class EvidenceNudgeDismissView(ProjectAPIView):

@@ -217,7 +217,7 @@ Every email attachment is kept as it arrived in `backend/private_media/`, which 
 
 ### Claim packs
 
-**Export claim pack** on an event downloads a zip with `claim.docx` and an `appendices` folder. Each record filed under the event becomes a numbered appendix in date order, with its attachments as they arrived (`Appendix 02a - …`). The claim holds a narrative the AI drafts from the records, citing appendices, the relevant contract clauses, a chronology, the confirmed facts, any gaps from the last evidence check and an appendix index. Only confirmed facts are used, and citations to appendices that don't exist are removed. If the AI can't be reached, the pack still exports with a marked place for the narrative. Word files are written with `python-docx`, so install it after pulling: `.venv/bin/pip install -r requirements-dev.txt`.
+Claims and RFIs are drafted privately on an event (**Draft a claim**, **Draft an RFI**) from shared records only, and **Publish to the event** issues a fixed version everyone sees. Publishing is refused if a cited record isn't shared or the text copies eight or more words in a row from the author's private or unfiled records. **Export claim pack** then downloads a zip with `claim.docx` and an `appendices` folder: the latest published claim with its [S1]-style citations turned into appendix numbers, the relevant contract clauses, a chronology, the confirmed facts, any gaps from the last evidence check and an appendix index. Each cited record becomes a numbered appendix in date order, with its attachments as they arrived (`Appendix 02a - …`). Word files are written with `python-docx`, so install it after pulling: `.venv/bin/pip install -r requirements-dev.txt`.
 
 ## How emails are sorted
 

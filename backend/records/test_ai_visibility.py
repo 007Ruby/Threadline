@@ -141,7 +141,14 @@ def test_sorting_a_colleagues_email_never_uses_them(team, project, user):
 
 
 def test_a_claim_pack_never_contains_them(team, user, monkeypatch):
-    provider = Recorder('{"sections": [{"heading": "Background", "paragraphs": ["Water was found."]}]}')
+    from records.drafts import publish, write_draft
+
+    # Noor writes and publishes the claim: even her draft reads shared records only.
+    draft = write_draft(team.secret.owner, team.event, "claim", Recorder(lambda p: json.dumps(
+        {"title": "Groundwater claim", "body": "Water was found [S1]."}
+    )))
+    publish(team.secret.owner, draft)
+    provider = Recorder()
     monkeypatch.setattr(claim_pack, "get_provider", lambda: provider)
     content, _ = claim_pack.build_claim_pack(user, team.event)
     pack = zipfile.ZipFile(io.BytesIO(content))

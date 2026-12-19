@@ -272,6 +272,10 @@ class DocumentVersion(CompanyOwnedModel):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     issued_at = models.DateTimeField(null=True, blank=True)
     sent_email_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # The records an issued version cites. While any issued version cites a record, it can't be hidden or unfiled.
+    sources = models.ManyToManyField(Item, blank=True, related_name="cited_by_versions")
+    source_keys = models.JSONField(default=dict, blank=True)  # {"S1": "<item id>"}, as cited in the body.
+    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["item", "version"], name="unique_version_per_item")]
@@ -355,3 +359,24 @@ class DuplicateCheck(ProjectOwnedModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["item", "candidate"], name="one_duplicate_check_per_pair")]
+
+
+class Draft(ProjectOwnedModel):
+    """A claim or RFI being written. Private to its author until published to the event.
+
+    The body cites records as [S1], [S2]... and sources maps each key to a record's ID. Publishing checks every cited
+    record is shared, and that no text was copied from the author's private records, then issues a fixed version.
+    """
+
+    class Kind(models.TextChoices):
+        CLAIM = "claim", "Claim"
+        RFI = "rfi", "RFI"
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="drafts")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    title = models.CharField(max_length=300)
+    body = models.TextField(blank=True)
+    sources = models.JSONField(default=dict, blank=True)  # {"S1": "<item id>", ...}
+    # The shared document this draft publishes to. Set on first publish, so later publishes add versions.
+    document = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

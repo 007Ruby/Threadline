@@ -190,6 +190,19 @@ class DuplicateSerializer(serializers.Serializer):
     of = serializers.UUIDField()
 
 
+class DraftCreateSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["claim", "rfi"])
+    # True asks the AI to write it from the event's shared records; False starts a blank draft.
+    write = serializers.BooleanField(default=True)
+    title = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    note = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+
+
+class DraftUpdateSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=300)
+    body = serializers.CharField(allow_blank=True, max_length=100_000)
+
+
 class UnlinkSerializer(serializers.Serializer):
     # Optional: remove from this event only. Without it, the record leaves every event.
     event_id = ProjectEventField(required=False)
