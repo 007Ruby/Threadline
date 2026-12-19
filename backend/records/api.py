@@ -12,6 +12,7 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
+from records.evidence import check_evidence, latest_check
 from records.facts import decide_fact, find_facts, refresh_facts
 from records.models import AISuggestion, Attachment, Deadline, Event, Fact, Item, ItemEventLink
 from records.triage import suggest_placement
@@ -72,6 +73,7 @@ class EventDetailView(ProjectAPIView):
             "suggested_due_dates": selectors.due_date_suggestions(event),
             "references": selectors.event_references(event),
             "facts": selectors.event_facts(event),
+            "evidence_check": latest_check(event),
         })
 
     def patch(self, request, project_id, event_id):
@@ -141,6 +143,20 @@ class EventFactFindView(EventDetailView):
         except AINotConfigured as error:
             return Response({"detail": str(error)}, status=503)
         return Response({"found": found})
+
+
+class EventEvidenceCheckView(EventDetailView):
+    """Ask the AI what a claim on this event still needs."""
+
+    def post(self, request, project_id, event_id):
+        event = self.get_event(event_id)
+        try:
+            check_evidence(request.user, event, get_provider())
+        except AINotConfigured as error:
+            return Response({"detail": str(error)}, status=503)
+        except AIServiceError:
+            return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
+        return Response(latest_check(event))
 
 
 class FactDecisionView(ProjectAPIView):

@@ -121,6 +121,21 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   // Every reference in the event's records.
   references?: string[];
   facts?: Fact[];
+  evidence_check?: EvidenceCheck | null;
+}
+
+export interface EvidenceNeed {
+  need: string;
+  status: "on_file" | "partial" | "missing";
+  why: string;
+  clause: string;
+  records: { id: string; title: string }[];
+}
+
+export interface EvidenceCheck {
+  checked_at: string;
+  summary: string;
+  needs: EvidenceNeed[];
 }
 
 export interface Fact {

@@ -315,3 +315,13 @@ class FactScan(ProjectOwnedModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["event", "item"], name="one_fact_scan_per_record_event")]
+
+
+class EvidenceCheck(ProjectOwnedModel):
+    """The AI's latest review of what a claim on this event would need, and what's already on file."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="evidence_checks")
+    # [{"need", "status": "on_file" | "partial" | "missing", "why", "record_ids": [...], "clause"}]
+    needs = models.JSONField(default=list)
+    summary = models.TextField(blank=True)
+    checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")

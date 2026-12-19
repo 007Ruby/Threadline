@@ -9,6 +9,7 @@ import { Breadcrumbs } from "../app/Breadcrumbs";
 import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
+import { EvidencePanel } from "./event/EvidencePanel";
 import { FactSheet } from "./event/FactSheet";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
@@ -422,6 +423,7 @@ export function EventDetailPage() {
           </div>
         </dl>
         <FactSheet eventId={event.id} facts={event.facts ?? []} readOnly={binned} onShowRecord={reveal} />
+        <EvidencePanel eventId={event.id} check={event.evidence_check ?? null} readOnly={binned} onShowRecord={reveal} />
         {!binned && (event.suggested_due_dates ?? []).length > 0 && (
           <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
             <h2>Suggested due dates</h2>
