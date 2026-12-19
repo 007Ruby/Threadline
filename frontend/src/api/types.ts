@@ -328,10 +328,10 @@ export interface AskResponse {
   draft: DraftState | null;
 }
 
+// Forwarding for the signed-in person's own mailbox. Nobody sees a colleague's.
 export interface Forwarding {
   active: boolean;
   address: string;
-  can_manage: boolean;
   url?: string;
 }
 

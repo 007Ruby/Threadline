@@ -4,7 +4,7 @@ import type { Forwarding } from "../api/types";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
 
-/** Turn email forwarding on or off. The secret URL is shown once, straight after it's made. */
+/** Turn forwarding on or off for your own mailbox. The secret URL is shown once, straight after it's made. */
 export function EmailForwarding({ projectId }: { projectId: string }) {
   const state = useForwarding(projectId);
   const [address, setAddress] = useState("");
@@ -15,15 +15,15 @@ export function EmailForwarding({ projectId }: { projectId: string }) {
 
   return (
     <section className="panel" aria-label="Email forwarding">
-      <h2>Email forwarding</h2>
+      <h2>Your email forwarding</h2>
       <p className="quiet small">
-        Emails reach this project through an inbound email service, such as Postmark, that posts them to a secret URL.
-        See SETUP.md for the steps.
+        Each member forwards their own mailbox. Emails reach your inbox in this project through an inbound email service,
+        such as Postmark, that posts them to a secret URL. Your emails stay private until you file them. See SETUP.md for the steps.
       </p>
       {state.isError && <Failed error={state.error} />}
       {data && (
         <p className="small" role="status">
-          {data.active ? `On. Emails from ${data.address} are recorded as sent.` : "Off. No emails are being received."}
+          {data.active ? `On. Emails from ${data.address} are recorded as sent.` : "Off. None of your emails are being received."}
         </p>
       )}
       {url && (
@@ -35,7 +35,7 @@ export function EmailForwarding({ projectId }: { projectId: string }) {
           <p className="quiet small">Paste it into your email service as the inbound webhook URL. If it's lost, make a new one.</p>
         </div>
       )}
-      {data?.can_manage && (
+      {data && (
         <form
           className="row"
           onSubmit={(event) => {
@@ -44,7 +44,7 @@ export function EmailForwarding({ projectId }: { projectId: string }) {
           }}
         >
           <label className="field">
-            The project's email address
+            Your email address
             <input type="email" value={address} placeholder={data.address} onChange={(event) => setAddress(event.target.value)} />
           </label>
           <button type="submit" className="btn btn-primary" disabled={!address.trim()}>
