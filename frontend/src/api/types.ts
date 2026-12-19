@@ -243,6 +243,17 @@ export interface Item {
   private?: boolean;
   owner?: string;
   mine?: boolean;
+  // A visible item this unfiled email copies, and what it was marked a copy of.
+  duplicate?: DuplicateMatch | null;
+  duplicate_of?: { item_id: string; title: string } | null;
+}
+
+export interface DuplicateMatch {
+  item_id: string;
+  title: string;
+  how: "exact" | "forwarded";
+  owner: string;
+  events: EventRef[];
 }
 
 export interface AttachmentFile {

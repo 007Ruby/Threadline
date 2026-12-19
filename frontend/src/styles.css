@@ -542,3 +542,7 @@ a.bin-title:hover { color: var(--line); }
 .private-sources { padding: 0.5rem 0.75rem; border-radius: var(--radius-control); background: var(--hover); font-size: 0.8125rem; }
 .cite-private { background: var(--hover); }
 .nudge { display: grid; gap: 6px; padding: 0.6rem 0.75rem; border-radius: var(--radius-control); background: var(--line-tint); }
+
+/* A copy of something already in Threadline: informative, with the decision left to the person. */
+.duplicate-note { display: grid; gap: 6px; padding: 0.6rem 0.75rem; border-radius: var(--radius-control); background: var(--attention-tint); }
+.duplicate-note p { margin: 0; }
