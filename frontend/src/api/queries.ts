@@ -8,6 +8,7 @@ import type {
   ChatThreadSummary,
   ContractPartText,
   ContractSummary,
+  Draft,
   DueDateSource,
   EventDetail,
   EventSummary,
@@ -75,6 +76,9 @@ export function useStaffReport(reportId: string | null) {
   });
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
+// Your own drafts on an event. Nobody else sees them until they're published.
+export const useDrafts = (projectId: string, eventId: string) => useProjectQuery<Draft[]>(projectId, `events/${eventId}/drafts/`);
+export const useDraft = (projectId: string, draftId: string) => useProjectQuery<Draft>(projectId, `drafts/${draftId}/`);
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
 
 /** Runs a change, then refreshes every page's data for the project. */

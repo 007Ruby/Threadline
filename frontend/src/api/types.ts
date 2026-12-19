@@ -128,6 +128,9 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   evidence_check?: EvidenceCheck | null;
   // Hints only you see: your private records that may fill a gap in the shared check.
   evidence_nudges?: EvidenceNudge[];
+  // Claims and RFIs published to the event, each with its fixed versions, newest first.
+  published?: PublishedDocument[];
+  has_published_claim?: boolean;
 }
 
 export interface EvidenceNeed {
@@ -136,6 +139,39 @@ export interface EvidenceNeed {
   why: string;
   clause: string;
   records: { id: string; title: string }[];
+}
+
+export interface SourceRef {
+  id: string;
+  title: string;
+}
+
+export interface Draft {
+  id: string;
+  kind: "claim" | "rfi";
+  title: string;
+  body: string;
+  updated_at: string;
+  sources: Record<string, SourceRef>;
+  document_id: string | null;
+  versions: number;
+  // Why it can't be published yet, from the server's checks. Only sent when one draft is opened.
+  problems?: string[];
+}
+
+export interface PublishedVersion {
+  version: number;
+  kind: "claim" | "rfi";
+  body: string;
+  published_at: string;
+  published_by: string;
+  sources: Record<string, SourceRef>;
+}
+
+export interface PublishedDocument {
+  id: string;
+  title: string;
+  versions: PublishedVersion[];
 }
 
 export interface EvidenceNudge {

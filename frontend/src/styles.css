@@ -546,3 +546,6 @@ a.bin-title:hover { color: var(--line); }
 /* A copy of something already in Threadline: informative, with the decision left to the person. */
 .duplicate-note { display: grid; gap: 6px; padding: 0.6rem 0.75rem; border-radius: var(--radius-control); background: var(--attention-tint); }
 .duplicate-note p { margin: 0; }
+
+.draft-editor { display: grid; gap: 8px; }
+.draft-editor textarea { width: 100%; font: inherit; }
