@@ -83,3 +83,8 @@ def test_each_member_forwards_their_own_mailbox(client, forwarding, project, use
     # Turning theirs off leaves the manager's working.
     member.delete(f"/api/projects/{project.pk}/forwarding/")
     assert post(client, theirs).status_code == 404
+
+
+def test_an_email_belongs_to_the_person_whose_mailbox_it_arrived_in(client, forwarding, project, user):
+    post(client, forwarding)
+    assert Item.objects.get(project=project).owner == user
