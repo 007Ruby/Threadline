@@ -43,7 +43,7 @@ test("your email's suggested event is ticked and filed like any other", async ()
   renderInProject(<InboxPage />, "/?item=a");
   expect(await screen.findByText("It replies to their letter.")).toBeInTheDocument();
   await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"], private: false }]);
 });
 
 test("a filed email of yours can be removed from its event or set aside", async () => {

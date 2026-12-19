@@ -47,7 +47,7 @@ test("ticking an event files nothing until File is selected", async () => {
   await userEvent.click(within(reader()).getByRole("checkbox", { name: "Drawings delay" }));
   expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([]);
   await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"], private: false }]);
 });
 
 test("a new event is made on its own page for this item", async () => {
@@ -65,7 +65,7 @@ test("a suggested event is ticked and filed with one click", async () => {
   expect(screen.getByText("Same drawings.")).toBeInTheDocument();
   expect(within(reader()).getByRole("checkbox", { name: /Drawings delay/ })).toBeChecked();
   await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"], private: false }]);
 });
 
 test("after filing, a toast confirms it and the next item opens", async () => {
@@ -104,7 +104,7 @@ test("returning from a new event ticks it, ready to file", async () => {
   expect(await screen.findByText(/Event created and ticked below/)).toBeInTheDocument();
   expect(within(reader()).getByRole("checkbox", { name: "Crane breakdown" })).toBeChecked();
   await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e2"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e2"], private: false }]);
 });
 
 test("an email the AI filed as not relevant shows why and can be moved back", async () => {

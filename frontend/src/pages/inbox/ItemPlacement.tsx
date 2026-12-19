@@ -35,8 +35,8 @@ const names = (events: EventRef[]) =>
 function useItemActions(projectId: string) {
   const path = (itemId: string, action: string) => projectPath(projectId, `items/${itemId}/${action}/`);
   return {
-    file: useProjectMutation(projectId, ({ itemId, eventIds }: { itemId: string; eventIds: string[] }) =>
-      sendJson(path(itemId, "link"), "POST", { event_ids: eventIds }),
+    file: useProjectMutation(projectId, ({ itemId, eventIds, keepPrivate }: { itemId: string; eventIds: string[]; keepPrivate: boolean }) =>
+      sendJson(path(itemId, "link"), "POST", { event_ids: eventIds, private: keepPrivate }),
     ),
     unlink: useProjectMutation(projectId, ({ itemId, eventId }: { itemId: string; eventId?: string }) =>
       sendJson(path(itemId, "unlink"), "POST", eventId ? { event_id: eventId } : {}),
@@ -86,6 +86,8 @@ export function ItemPlacement(props: {
     if (presetEventId) return [...new Set([presetEventId, ...filed.map((event) => event.id)])];
     return (unfiled ? suggested : filed).map((event) => event.id);
   });
+  // Filing shares with the project unless this is ticked. Already-filed items start with their current setting.
+  const [keepPrivate, setKeepPrivate] = useState(Boolean(item.private));
   const [query, setQuery] = useState("");
   const failure = Object.values(actions).find((action) => action.isError);
   const yours = item.tab === "you";
@@ -99,20 +101,20 @@ export function ItemPlacement(props: {
   );
   const shown = choices.filter((event) => event.title.toLowerCase().includes(query.trim().toLowerCase()));
   const unchanged = ticked.length === filed.length && ticked.every((id) => filed.some((event) => event.id === id));
-  const canFile = ticked.length > 0 && !unchanged && !actions.file.isPending;
+  const canFile = ticked.length > 0 && (!unchanged || keepPrivate !== Boolean(item.private)) && !actions.file.isPending;
   const filing = actions.file.isPending;
   const previous = filed.map((event) => event.id);
 
   // Put things back as they were before this change.
   const restore = () =>
     previous.length > 0
-      ? actions.file.mutate({ itemId: item.id, eventIds: previous })
+      ? actions.file.mutate({ itemId: item.id, eventIds: previous, keepPrivate: Boolean(item.private) })
       : actions.unlink.mutate({ itemId: item.id });
 
   const file = () => {
     const chosen = choices.filter((event) => ticked.includes(event.id));
-    actions.file.mutateAsync({ itemId: item.id, eventIds: ticked }).then(() => {
-      toast({ message: `Filed under ${names(chosen)}.`, onAction: restore });
+    actions.file.mutateAsync({ itemId: item.id, eventIds: ticked, keepPrivate }).then(() => {
+      toast({ message: `Filed under ${names(chosen)}${keepPrivate ? ", kept private" : ""}.`, onAction: restore });
       onDone();
     }, () => undefined);
   };
@@ -126,8 +128,8 @@ export function ItemPlacement(props: {
     }, () => undefined);
   };
 
-  // Only unfiled items go to the Bin, and only managers move them. A filed one is removed from its events first.
-  const binButton = unfiled && project.can_manage && (
+  // Only unfiled items go to the Bin. They're private to their owner, so the owner moves them.
+  const binButton = unfiled && (
     <HoldButton
       label="move this item to the Bin"
       onConfirm={() =>
@@ -215,6 +217,13 @@ export function ItemPlacement(props: {
           ))}
         </div>
       </fieldset>
+      <label className="keep-private">
+        <input type="checkbox" checked={keepPrivate} onChange={(change) => setKeepPrivate(change.target.checked)} />
+        <span>
+          Keep private
+          <span className="quiet small"> Only you will see it on {ticked.length > 1 ? "these events" : "this event"}. Colleagues see no sign of it.</span>
+        </span>
+      </label>
       <div className="row">
         <LoadingButton type="button" className="btn btn-primary" pending={filing} disabled={!canFile && !filing} onClick={file}>
           {ticked.length > 1 ? `File under ${ticked.length} events` : "File"}

@@ -110,11 +110,14 @@ test("the Bin lists events and records, and restores them", async () => {
   expect(api.sent(`POST ${P}/items/i1/restore/`)).toHaveLength(1);
 });
 
-test("members see the Bin but can't restore", async () => {
+test("members restore their own records but not events", async () => {
   stubApi({ [`GET ${P}/bin/`]: { ...BIN, can_restore: false } });
   renderInProject(<BinPage />, "/bin", MEMBER);
-  expect(await screen.findByText("Only project managers can restore things from the Bin.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
+  expect(await screen.findByText("Only project managers can restore events from the Bin.")).toBeInTheDocument();
+  const events = screen.getByRole("region", { name: "Binned events" });
+  expect(within(events).queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
+  const records = screen.getByRole("region", { name: "Binned records" });
+  expect(within(records).getByRole("button", { name: "Restore" })).toBeInTheDocument();
 });
 
 test("an empty Bin says so", async () => {

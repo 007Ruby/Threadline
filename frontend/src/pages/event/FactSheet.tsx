@@ -32,6 +32,7 @@ function FactRow({ fact, readOnly, onShowRecord }: { fact: Fact; readOnly: boole
     <li className={`fact fact-${fact.status}`}>
       <div className="fact-main">
         <span className="fact-label">{fact.label}</span>
+        {fact.private && <span className="tag tag-private" title="From a record only you can see">🔒 Only you</span>}
         <span className="fact-value">{fact.value}</span>
         <button type="button" className="linklike small" onClick={() => onShowRecord(fact.item_id)}>{fact.item_title}</button>
         <button type="button" className="linklike small" aria-expanded={showQuote} onClick={() => setShowQuote(!showQuote)}>
@@ -44,7 +45,11 @@ function FactRow({ fact, readOnly, onShowRecord }: { fact: Fact; readOnly: boole
         <div className="fact-actions">
           {fact.status === "suggested" ? (
             <>
-              <LoadingButton type="button" className="btn btn-primary" pending={decide.isPending && decide.variables === "confirmed"} onClick={() => decide.mutate("confirmed")}>Confirm</LoadingButton>
+              {fact.private ? (
+                <span className="small quiet">Share the record to confirm this. Confirmed facts are shared with the project.</span>
+              ) : (
+                <LoadingButton type="button" className="btn btn-primary" pending={decide.isPending && decide.variables === "confirmed"} onClick={() => decide.mutate("confirmed")}>Confirm</LoadingButton>
+              )}
               <button type="button" className="btn btn-quiet" onClick={() => decide.mutate("dismissed")}>Dismiss</button>
             </>
           ) : (

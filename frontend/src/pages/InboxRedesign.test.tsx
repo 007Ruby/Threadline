@@ -43,7 +43,7 @@ test("a summary's suggested events are all ticked and filed together", async () 
   expect(within(reader()).getByRole("checkbox", { name: /EI-044/ })).toBeChecked();
   await userEvent.click(within(reader()).getByRole("checkbox", { name: /IPC 7/ }));
   await userEvent.click(within(reader()).getByRole("button", { name: "File under 3 events" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2", "e3"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2", "e3"], private: false }]);
   expect(await screen.findByText("Filed under Groundwater and 2 more.")).toBeInTheDocument();
 });
 
@@ -66,7 +66,7 @@ test("removing one event keeps the others, and undo refiles it", async () => {
   await userEvent.click(chip);
   expect(api.sent(`POST ${P}/items/a/unlink/`)).toEqual([{ event_id: "e1" }]);
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2"], private: false }]);
 });
 
 test("J and K move through the list, N sets the open item aside and Enter files it", async () => {
@@ -78,7 +78,7 @@ test("J and K move through the list, N sets the open item aside and Enter files 
   await userEvent.keyboard("k");
   expect(screen.getByRole("button", { name: /Record a/ })).toHaveAttribute("aria-current", "true");
   await userEvent.keyboard("{Enter}");
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2"] }]);
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2"], private: false }]);
   await userEvent.click(screen.getByRole("button", { name: /Record a/ }));
   await userEvent.keyboard("n");
   expect(api.sent(`POST ${P}/items/a/not-relevant/`)).toHaveLength(1);
@@ -90,10 +90,11 @@ test("typing in a field never triggers a shortcut", async () => {
   await screen.findByText("Body a");
   await userEvent.type(within(reader()).getByRole("searchbox", { name: "Find an event" }), "n8");
   expect(api.sent(`POST ${P}/items/a/not-relevant/`)).toEqual([]);
-  expect(within(reader()).queryAllByRole("checkbox")).toHaveLength(0);
+  const picker = () => within(within(reader()).getByRole("group", { name: "File under" }));
+  expect(picker().queryAllByRole("checkbox")).toHaveLength(0);
   await userEvent.clear(within(reader()).getByRole("searchbox"));
   await userEvent.type(within(reader()).getByRole("searchbox"), "8");
-  expect(within(reader()).getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual(["Event 8"]);
+  expect(picker().getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual(["Event 8"]);
 });
 
 test("on a narrow screen the list comes first and the item has a way back", async () => {
