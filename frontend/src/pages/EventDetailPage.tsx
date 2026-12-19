@@ -8,6 +8,7 @@ import { formatDate, monthLabel, timeLeft, toIso } from "../data/dates";
 import { Breadcrumbs } from "../app/Breadcrumbs";
 import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
+import { References } from "../app/References";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
@@ -384,6 +385,7 @@ export function EventDetailPage() {
           <div className="event-heading">
             <h1>{event.title}</h1>
             <p className="quiet">{event.description || "No description yet."}</p>
+            <References references={event.references} />
           </div>
           {!binned && (
             <div className="event-actions">

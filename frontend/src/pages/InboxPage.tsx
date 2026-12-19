@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
 import { Attachments } from "./inbox/Attachments";
+import { References } from "../app/References";
 import { ItemPlacement, filedEvents, suggestedEvents, type PlacementCommands } from "./inbox/ItemPlacement";
 import type { InboxTab, Item } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -210,6 +211,7 @@ export function InboxPage() {
                 </div>
               )}
               <EmailMeta item={selected} />
+              <References references={selected.references} />
               <p className="prewrap reader-text">{selected.body || "No details were added."}</p>
               <ItemPlacement
                 item={selected}

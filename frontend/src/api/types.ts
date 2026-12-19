@@ -118,6 +118,8 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   suggested_due_dates?: DueDateSource[];
   // Set while the event is in the Bin: it can be read, but nothing can be added until it's restored.
   binned_at?: string | null;
+  // Every reference in the event's records.
+  references?: string[];
 }
 
 export interface BinnedEvent {
@@ -190,6 +192,8 @@ export interface Item {
   files?: AttachmentFile[];
   // Why the email looks like phishing, when it does.
   suspicious_reason?: string;
+  // Document references found in it, such as "EI-047" or "IPC 7".
+  references?: string[];
 }
 
 export interface AttachmentFile {
