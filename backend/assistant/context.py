@@ -151,7 +151,8 @@ class ContextBuilder:
                 source = f"email you sent to {', '.join(sender.from_to_cc.get('to', []))}"
             else:
                 source = f"email from {sender.from_to_cc.get('from', '')}"
-            lines.append(f"[{key}] {item.occurred_at.date()} {source}: {item.title}{self._suggested(item)}\n{body}")
+            warning = f" (flagged as possible phishing: {item.suspicious_reason})" if item.suspicious_reason else ""
+            lines.append(f"[{key}] {item.occurred_at.date()} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
         if not lines:
             return ""
         return "<inbox>\nItems in Action required, waiting for an event decision:\n" + "\n\n".join(lines) + "\n</inbox>"

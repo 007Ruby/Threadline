@@ -21,7 +21,8 @@ const TABS: { id: InboxTab; label: string }[] = [
 // Waiting for a decision: not filed and not set aside. In the You tab this applies to your own emails too.
 const undecided = (item: Item) => !item.event_id && !item.not_relevant && item.tab !== "not_relevant";
 
-function rowTag(item: Item): { text: string; suggested: boolean } {
+function rowTag(item: Item): { text: string; suggested: boolean; danger?: boolean } {
+  if (item.suspicious_reason) return { text: "Looks like phishing", suggested: false, danger: true };
   const filed = filedEvents(item);
   if (filed.length) return { text: filed.length > 1 ? `${filed[0]!.title} +${filed.length - 1}` : filed[0]!.title, suggested: false };
   if (undecided(item) && item.suggestion?.type === "existing_event") {
@@ -192,7 +193,7 @@ export function InboxPage() {
                     <span className="row-date">{formatDate(item.occurred_on)}</span>
                   </span>
                   <span className="row-title">{item.title}</span>
-                  <span className={tag.suggested ? "tag tag-suggested" : "tag"}>{tag.text}</span>
+                  <span className={tag.danger ? "tag tag-danger" : tag.suggested ? "tag tag-suggested" : "tag"}>{tag.text}</span>
                 </button>
               </li>
             );
@@ -203,6 +204,11 @@ export function InboxPage() {
             <article key={selected.id} className="reader-body">
               <button type="button" className="btn btn-quiet reader-back" onClick={() => setSelectedId(null)}>‹ All items</button>
               <h2 className="reader-title">{selected.title}</h2>
+              {selected.suspicious_reason && (
+                <div className="phishing-banner" role="alert">
+                  <strong>Looks like phishing.</strong> {selected.suspicious_reason} Don't follow its links or sign in through it.
+                </div>
+              )}
               <EmailMeta item={selected} />
               <p className="prewrap reader-text">{selected.body || "No details were added."}</p>
               <ItemPlacement

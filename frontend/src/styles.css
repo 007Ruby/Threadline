@@ -500,3 +500,8 @@ a.bin-title:hover { color: var(--line); }
 .attachment-chip button { width: auto; height: auto; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: var(--line); }
 .attachment-text { max-height: 18rem; overflow-y: auto; padding: 10px 12px; border-radius: var(--radius-control); background: var(--paper); border: 1px solid var(--rule); }
 .attachment-note { margin-bottom: 6px; color: var(--attention); font-weight: 550; }
+
+/* Phishing: a warning that can't be missed, wherever the email shows. */
+.tag-danger { background: var(--due-tint); color: var(--due); }
+.inbox-row[aria-current="true"] .tag-danger { background: #fff; color: var(--due); }
+.phishing-banner { padding: 0.6rem 0.85rem; border-left: 4px solid var(--due); border-radius: var(--radius-control); background: var(--due-tint); color: #7d0c14; font-size: 0.875rem; }
