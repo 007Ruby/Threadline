@@ -188,6 +188,8 @@ export interface Item {
   events?: EventRef[];
   // Attachments as kept, with the text read from each.
   files?: AttachmentFile[];
+  // Why the email looks like phishing, when it does.
+  suspicious_reason?: string;
 }
 
 export interface AttachmentFile {
