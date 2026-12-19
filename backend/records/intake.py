@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from audit.services import record_audit
 from records.email_parsing import parse_email
 from records.models import EmailDetail, Item
+from records.references import refresh_references
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ def receive_email(mailbox, raw):
         # The same email arrived twice at once. The unique constraint kept one copy.
         return EmailDetail.objects.get(mailbox=mailbox, graph_message_id=parsed.message_id).item, False
     _keep_attachments(item, parsed.attachment_files)
+    refresh_references(item)
     _suggest(item)
     return item, True
 

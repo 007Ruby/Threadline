@@ -69,6 +69,7 @@ class EventDetailView(ProjectAPIView):
             **EventSerializer(event).data,
             "timeline": selectors.build_timeline(event),
             "suggested_due_dates": selectors.due_date_suggestions(event),
+            "references": selectors.event_references(event),
         })
 
     def patch(self, request, project_id, event_id):

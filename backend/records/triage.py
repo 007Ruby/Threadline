@@ -14,7 +14,8 @@ from core.ai import AINotConfigured, AIServiceError, get_provider
 from records import phishing
 from records.attachments import item_text
 from records.event_search import similar_events
-from records.models import AISuggestion, Event, ItemEventLink
+from records.models import AISuggestion, Event, Item, ItemEventLink
+from records.selectors import visible_links
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +146,26 @@ def _existing(events, reason, confidence=None):
     }
 
 
+def _from_references(item):
+    """An email sharing a reference (EI-047, RFI-112…) with records under exactly one event belongs there. No AI.
+
+    References shared with several events, such as meeting minutes, are left to the AI.
+    """
+    references = list(item.references or [])
+    if not references:
+        return None
+    matches = Item.objects.filter(project=item.project, references__overlap=references, binned_at__isnull=True).exclude(pk=item.pk)
+    by_event = {}
+    for link in visible_links().filter(item__in=matches).select_related("event", "item").order_by("item__occurred_at"):
+        by_event.setdefault(link.event, []).append(link.item)
+    if len(by_event) != 1:
+        return None
+    event, records = next(iter(by_event.items()))
+    shared = [ref for ref in references if any(ref in record.references for record in records)]
+    reason = f'It mentions {", ".join(shared[:3])}, as does "{records[0].title}", which is filed under this event.'
+    return _existing([event], reason, confidence=0.95)
+
+
 def _from_thread(item):
     """A reply belongs with the email it answers, under every event that email is filed under. No AI needed."""
     parent = item.responds_to
@@ -228,7 +249,10 @@ def suggest_placement(item, provider=None, relevant_only=False):
     provider = provider or _available_provider()
     # Checked first: a phishing email can quote real project details to look like it belongs somewhere.
     flagged = _phishing_check(item)
-    fields = _from_thread(item) or _ask(item, provider, relevant_only) or _fallback(item, provider)
+    fields = (
+        _from_thread(item) or (None if flagged else _from_references(item))
+        or _ask(item, provider, relevant_only) or _fallback(item, provider)
+    )
     reason = flagged or fields.pop("phishing", "")
     if reason and not relevant_only:
         _flag(item, reason)

@@ -57,14 +57,16 @@ def test_a_model_that_knows_the_answers_scores_full_marks(ai):
     outcomes = run_once()
     assert [o.key for o in outcomes] == [s["key"] for s in practice_emails.EMAILS]
     assert all(o.correct for o in outcomes), [o for o in outcomes if not o.correct]
-    assert provider.calls == len(practice_emails.EMAILS)
+    # E2 (EI-044) and E3 (IPC 7) share a reference with one seeded event, so they're filed without asking the AI.
+    assert provider.calls == len(practice_emails.EMAILS) - 2
+    assert {o.key for o in outcomes if o.by_rule} == {"E2", "E3", "E14"}
 
 
 def test_wrong_answers_are_scored_wrong_and_do_not_derail_later_emails(ai):
-    ai(Scripted(wrong={"E2", "E10"}))
+    ai(Scripted(wrong={"E1", "E10"}))
     outcomes = {o.key: o for o in run_once()}
-    assert not outcomes["E2"].correct and outcomes["E2"].got == "New event (Something else)"
-    assert outcomes["E2"].expected == "Podium waterproofing change (EI-044)"
+    assert not outcomes["E1"].correct and outcomes["E1"].got == "New event (Something else)"
+    assert outcomes["E1"].expected == "Unforeseen groundwater at Building D"
     assert not outcomes["E10"].correct
     assert sum(o.correct for o in outcomes.values()) == len(outcomes) - 2
 
@@ -78,7 +80,7 @@ def test_nothing_is_kept(ai):
 
 def test_an_unreachable_ai_is_flagged(ai):
     ai(None)
-    outcomes = run_once(practice_emails.EMAILS[:2])
+    outcomes = run_once([practice_emails.EMAILS[0], practice_emails.EMAILS[3]])
     assert not any(o.ai_available for o in outcomes)
 
 

@@ -27,6 +27,8 @@ ADDRESS = "contracts@eval.example"
 MAX_TITLE_WORDS = 8
 # The fallback's reasons say the AI wasn't available. A run full of those measures nothing.
 UNAVAILABLE = "AI wasn't available"
+# Decisions made by rules, without the AI: replies, shared references and phishing checks.
+RULE_REASONS = ("It replies to", "It mentions", "Looks like phishing")
 
 
 class _Rollback(Exception):
@@ -46,6 +48,11 @@ class Outcome:
     score: float = 0.0
     # Words in a suggested new event's title, or None for other suggestions.
     title_words: int | None = None
+
+    @property
+    def by_rule(self):
+        """Decided without asking the AI, so it says nothing about whether the AI answered."""
+        return self.reason.startswith(RULE_REASONS)
 
     @property
     def long_title(self):

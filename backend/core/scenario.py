@@ -13,6 +13,7 @@ from contracts.services import ingest_contract
 from records import services
 from records.models import AISuggestion, EmailDetail, Item
 from records.quotes import quote_in
+from records.references import refresh_references
 
 CONTRACT = Path(__file__).resolve().parents[1] / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
 
@@ -76,6 +77,7 @@ class Scenario:
                 # "{you}" stands for the project's own address, so sent emails come from it.
                 from_to_cc={"from": _fill(spec["from"], you), "to": _fill(spec["to"], you)},
             )
+            refresh_references(item)
             if spec.get("event"):
                 services.link_item(self.user, item, self.events[spec["event"]])
             elif spec.get("not_relevant"):

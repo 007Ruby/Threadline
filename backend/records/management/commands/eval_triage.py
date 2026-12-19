@@ -31,8 +31,8 @@ class Command(BaseCommand):
             results.append(outcomes)
             for outcome in outcomes:
                 self.stdout.write(self.line(outcome))
-            # Emails caught by the phishing checks don't need the AI, so they say nothing about whether it answered.
-            asked = [outcome for outcome in outcomes if not outcome.reason.startswith("Looks like phishing")]
+            # Emails decided by rules (replies, shared references, phishing checks) say nothing about the AI.
+            asked = [outcome for outcome in outcomes if not outcome.by_rule]
             if not any(outcome.ai_available for outcome in asked):
                 raise CommandError("The AI couldn't be reached, so nothing was measured. Check the key and the network.")
         self.report(summarise(results), results)

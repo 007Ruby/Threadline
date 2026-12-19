@@ -505,3 +505,7 @@ a.bin-title:hover { color: var(--line); }
 .tag-danger { background: var(--due-tint); color: var(--due); }
 .inbox-row[aria-current="true"] .tag-danger { background: #fff; color: var(--due); }
 .phishing-banner { padding: 0.6rem 0.85rem; border-left: 4px solid var(--due); border-radius: var(--radius-control); background: var(--due-tint); color: #7d0c14; font-size: 0.875rem; }
+
+/* References: the document numbers that tie records together. */
+.references { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip.reference { padding-right: 10px; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 0.01em; }
