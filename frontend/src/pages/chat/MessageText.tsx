@@ -32,10 +32,13 @@ export function MessageText({ content, citations }: { content: string; citations
   const cite = (key: string, children: ReactNode) => {
     const citation = byKey.get(key)!;
     const to = citationLink(citation);
-    if (to) return <Link to={to} className="cite" title={citation.label}>{children}</Link>;
+    // A private source carries a lock, so every use of it stands out in the answer.
+    const label = citation.private ? <>🔒{children}</> : children;
+    const title = citation.private ? `${citation.label} (only you can see this)` : citation.label;
+    if (to) return <Link to={to} className={citation.private ? "cite cite-private" : "cite"} title={title}>{label}</Link>;
     return (
-      <button type="button" className="cite" title={citation.label} aria-expanded={open === citation} onClick={() => setOpen(open === citation ? null : citation)}>
-        {children}
+      <button type="button" className={citation.private ? "cite cite-private" : "cite"} title={title} aria-expanded={open === citation} onClick={() => setOpen(open === citation ? null : citation)}>
+        {label}
       </button>
     );
   };

@@ -126,6 +126,8 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   references?: string[];
   facts?: Fact[];
   evidence_check?: EvidenceCheck | null;
+  // Hints only you see: your private records that may fill a gap in the shared check.
+  evidence_nudges?: EvidenceNudge[];
 }
 
 export interface EvidenceNeed {
@@ -134,6 +136,13 @@ export interface EvidenceNeed {
   why: string;
   clause: string;
   records: { id: string; title: string }[];
+}
+
+export interface EvidenceNudge {
+  id: string;
+  need: string;
+  item_id: string;
+  item_title: string;
 }
 
 export interface EvidenceCheck {
@@ -293,6 +302,8 @@ export interface Citation {
   excerpt: string;
   event_id: string | null;
   item_id: string | null;
+  // A record only you can see. The answer shows a lock beside it.
+  private?: boolean;
 }
 
 export interface DraftState {
@@ -311,6 +322,8 @@ export interface ChatMessage {
   citations: Citation[];
   draft: DraftState | null;
   rating?: number | null;
+  // The answer could read records only you can see, whether or not it cited them.
+  private_in_reach?: boolean;
 }
 
 export interface ChatThreadSummary {

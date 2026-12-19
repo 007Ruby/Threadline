@@ -7,6 +7,7 @@ import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
 import { DraftNotice } from "./chat/DraftNotice";
 import { MessageText } from "./chat/MessageText";
+import { PrivateSources } from "./chat/PrivateSources";
 import { ReportForm } from "./reports/ReportForm";
 import { LoadingButton } from "../app/LoadingButton";
 
@@ -76,6 +77,7 @@ function Message({ message, events }: { message: ChatMessage; events: ReturnType
   }
   return (
     <div className="msg msg-bot">
+      <PrivateSources message={message} />
       <MessageText content={message.content} citations={message.citations} />
       {message.draft && <DraftNotice key={`${message.draft.item_id}-${message.draft.confirmed}`} draft={message.draft} events={events ?? []} />}
       <AnswerFeedback message={message} />
