@@ -1,7 +1,9 @@
-"""A practice scenario for trying Threadline with your own Gmail. See seed_practice.
+"""A practice scenario for trying Threadline with your own Gmail and a colleague. See seed_practice.
 
-It starts part-way through a project, so there is history for the AI to work with. The emails to
-send yourself, and where each should end up, are in the practice guide. Names are fictional.
+It starts part-way through a project, so there is history for the AI to work with. Two people share the project:
+you (the contracts manager) and Noor Khalil (the quantity surveyor). Each history email belongs to one of them
+("owner"), and two are kept private to their owner, so the privacy rules can be tried. The practice seed guide
+describes every record and what each person sees. Names are fictional.
 """
 from core.demo_data import NOTICE_28, DETAILED_42, PART_I, PART_PRIORITY, PAYMENT_56  # noqa: F401
 
@@ -15,6 +17,12 @@ PROJECT = {
 ENGINEER = "Layla Nasser, Engineer's Representative <l.nasser@engineer.example>"
 SITE = "Site team <site@buildco.example>"
 YOU = "Contracts manager <{you}>"
+# "{you}" is always the owner's own address, so Noor's sent emails come from hers.
+NOOR = "Noor Khalil, Quantity Surveyor <{you}>"
+LAWYER = "Maya Hadi, Hadi & Partners <m.hadi@hadilaw.example>"
+
+# The colleague the seed adds to the project. Development only: seed_practice refuses to run without DEBUG.
+COLLEAGUE = {"username": "noor", "password": "Practice-Noor-2026", "display_name": "Noor Khalil", "address": "noor@buildco.example"}
 
 EVENTS = [
     {
@@ -75,11 +83,11 @@ EMAILS = [
          "2 mm PVC membrane (drawing WP-201 rev C). Please submit your proposal under Sub-Clause 13.3, including "
          "any effect on the programme."
      )},
-    {"key": "statement-7", "subject": "Interim Statement No. 7", "from": YOU, "to": ENGINEER, "direction": "sent",
-     "days_ago": 40, "event": "ipc7",
+    {"key": "statement-7", "subject": "Interim Statement No. 7", "from": NOOR, "to": ENGINEER, "direction": "sent",
+     "days_ago": 40, "event": "ipc7", "owner": "noor",
      "body": "Please find attached Interim Statement No. 7 for AED 4,850,000, with the supporting measurement and invoices."},
-    {"key": "ipc7-cert", "subject": "Interim Payment Certificate No. 7", "from": ENGINEER, "to": YOU, "direction": "received",
-     "days_ago": 14, "responds_to": "statement-7", "event": "ipc7",
+    {"key": "ipc7-cert", "subject": "Interim Payment Certificate No. 7", "from": ENGINEER, "to": NOOR, "direction": "received",
+     "days_ago": 14, "responds_to": "statement-7", "event": "ipc7", "owner": "noor",
      "body": (
          "IPC 7 is certified at AED 3,920,000. Deducted: AED 610,000 of preliminaries not supported by the agreed "
          "breakdown, and AED 320,000 of materials on site without delivery notes."
@@ -90,6 +98,28 @@ EMAILS = [
          "TC-1's slewing gearbox failed during the morning lift. The supplier is shipping a replacement from Germany, "
          "about 9 working days. Lifting for Building D is moved to the mobile crane where possible."
      )},
+    # Private to Ruby: filed under the crane event, but Noor must never see any sign of it.
+    {"key": "tc1-service", "subject": "TC-1 service record — gearbox service postponed", "from": SITE, "to": YOU,
+     "direction": "received", "days_ago": 7, "event": "crane", "private": True,
+     "body": (
+         "Between us: TC-1's 2,000-hour gearbox service was due in October and was postponed twice to keep lifting on "
+         "programme. CraneServ says the failure is consistent with lubricant breakdown. Keep this off the claim file."
+     )},
+    # Private to Noor: legal advice on the groundwater claim, with the advice note attached.
+    {"key": "legal-advice", "subject": "Groundwater claim — our advice (privileged)", "from": LAWYER, "to": NOOR,
+     "direction": "received", "days_ago": 10, "event": "groundwater", "private": True, "owner": "noor",
+     "body": (
+         "Noor, our advice note HP-118 is attached. In short: the claim is strong under Sub-Clause 4.12, but the BH-14 "
+         "report carries a disclaimer the Employer will rely on. We estimate a settlement of 60 to 70 percent of the "
+         "Cost claimed. Please keep this privileged and do not forward it outside the commercial team."
+     ),
+     "attachment": ("Advice note HP-118.pdf", [
+         "Hadi & Partners - Advice note HP-118 (privileged and confidential)", "Client: BuildCo Contracting LLC", "",
+         "1. Entitlement under Sub-Clause 4.12 is strong: groundwater 2.5 m above the reported level.",
+         "2. Risk: the BH-14 report disclaims accuracy below -5 m; expect the Employer to rely on it.",
+         "3. Rate: do not rely on AED 2,400 a day without the signed hire agreement.",
+         "4. Estimated settlement: 60 to 70 percent of the Cost claimed.",
+     ])},
     {"key": "parking", "subject": "Office parking passes for January", "from": "Facilities <facilities@buildco.example>",
      "to": YOU, "direction": "received", "days_ago": 5, "not_relevant": True,
      "body": "Please renew your office parking pass before 31 December."},

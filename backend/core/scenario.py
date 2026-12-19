@@ -11,6 +11,8 @@ from contracts.models import ContractPart
 from contracts.search import current_chunks
 from contracts.services import ingest_contract
 from records import services
+from core.simple_pdf import simple_pdf
+from records.attachments import store_attachments
 from records.models import AISuggestion, EmailDetail, Item
 from records.quotes import quote_in
 from records.references import refresh_references
@@ -37,8 +39,10 @@ def load_contract(user, project, part_priority):
 
 
 class Scenario:
-    def __init__(self, data, user, project, mailbox, today, id_prefix):
+    def __init__(self, data, user, project, mailbox, today, id_prefix, mailboxes=None):
+        """mailboxes maps an email's "owner" ("noor", say) to that person's mailbox. Emails without one are the user's."""
         self.data, self.user, self.project, self.mailbox = data, user, project, mailbox
+        self.mailboxes = {"you": mailbox, **(mailboxes or {})}
         self.today, self.id_prefix = today, id_prefix
         self.events, self.items = {}, {}
 
@@ -62,26 +66,32 @@ class Scenario:
             )
 
     def load_emails(self):
-        you = self.mailbox.address
         for spec in self.data.EMAILS:
+            # Without that person's mailbox (the triage evaluation, say), their history belongs to the user.
+            mailbox = self.mailboxes.get(spec.get("owner", "you"), self.mailbox)
+            you, owner = mailbox.address, mailbox.user
             item = Item.objects.create(
-                project=self.project, owner=self.mailbox.user, type=Item.Type.EMAIL, title=spec["subject"], body=spec["body"],
+                project=self.project, owner=owner, type=Item.Type.EMAIL, title=spec["subject"], body=spec["body"],
                 occurred_at=datetime.combine(self.day(spec["days_ago"]), time(9), tzinfo=dt_timezone.utc),
                 responds_to=self.items.get(spec.get("responds_to")),
             )
             self.items[spec["key"]] = item
             EmailDetail.objects.create(
-                item=item, mailbox=self.mailbox, graph_message_id=f"{self.id_prefix}-{spec['key']}", direction=spec["direction"],
+                item=item, mailbox=mailbox, graph_message_id=f"{self.id_prefix}-{spec['key']}", direction=spec["direction"],
                 # Test emails reply to these IDs, so they join the right thread.
                 internet_message_id=f"{self.id_prefix}-{spec['key']}@buildco.example",
                 # "{you}" stands for the project's own address, so sent emails come from it.
                 from_to_cc={"from": _fill(spec["from"], you), "to": _fill(spec["to"], you)},
             )
+            if spec.get("attachment"):
+                name, lines = spec["attachment"]
+                store_attachments(item, [(name, "application/pdf", simple_pdf([lines]))])
             refresh_references(item)
             if spec.get("event"):
-                services.link_item(self.user, item, self.events[spec["event"]])
+                # Filed by its owner, shared unless the scenario keeps it private.
+                services.file_item(owner, item, [self.events[spec["event"]]], private=bool(spec.get("private")))
             elif spec.get("not_relevant"):
-                services.mark_not_relevant(self.user, item)
+                services.mark_not_relevant(owner, item)
 
     def load_actions(self):
         for spec in self.data.ACTIONS:
