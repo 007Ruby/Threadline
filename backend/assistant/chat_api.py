@@ -21,6 +21,7 @@ class CitationSerializer(serializers.Serializer):
     event_id = serializers.SerializerMethodField()
     item_id = serializers.UUIDField(allow_null=True)
     chunk_id = serializers.UUIDField(allow_null=True)
+    private = serializers.BooleanField()
 
     def get_kind(self, citation):
         return {"C": "clause", "E": "event", "I": "item", "N": "note"}.get(citation.key[:1], "other")
@@ -41,7 +42,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "role", "content", "created_at", "citations", "draft", "rating"]
+        fields = ["id", "role", "content", "created_at", "citations", "draft", "rating", "private_in_reach"]
 
     def get_draft(self, message):
         return draft_state(message.draft)

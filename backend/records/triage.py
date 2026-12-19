@@ -16,6 +16,7 @@ from records.attachments import item_text
 from records.event_search import similar_events
 from records.models import AISuggestion, Event, Item, ItemEventLink
 from records.selectors import visible_links
+from records.visibility import items_for_audience, links_for_audience
 
 logger = logging.getLogger(__name__)
 
@@ -66,12 +67,16 @@ def _available_provider():
         return None
 
 
-def _event_list(project):
+def _event_list(project, owner):
+    """Open events with their recent record titles. Only titles the email's owner can see, as only they see the result."""
     events = list(
         Event.objects.filter(project=project, status=Event.Status.OPEN, binned_at__isnull=True).order_by("-created_at")[:MAX_EVENTS]
     )
     titles = {}
-    links = ItemEventLink.objects.filter(event__in=events, unlinked_at__isnull=True).order_by("-item__occurred_at")
+    links = (
+        ItemEventLink.objects.filter(event__in=events, unlinked_at__isnull=True)
+        .filter(links_for_audience(owner)).order_by("-item__occurred_at")
+    )
     for event_id, title in links.values_list("event_id", "item__title"):
         titles.setdefault(event_id, [])
         if len(titles[event_id]) < RECENT_RECORDS:
@@ -154,7 +159,9 @@ def _from_references(item):
     references = list(item.references or [])
     if not references:
         return None
-    matches = Item.objects.filter(project=item.project, references__overlap=references, binned_at__isnull=True).exclude(pk=item.pk)
+    # Only records the owner can see, so a suggestion never reveals a colleague's private or unfiled record.
+    seen = items_for_audience(item.project, item.owner)
+    matches = seen.filter(references__overlap=references, binned_at__isnull=True).exclude(pk=item.pk)
     by_event = {}
     for link in visible_links().filter(item__in=matches).select_related("event", "item").order_by("item__occurred_at"):
         by_event.setdefault(link.event, []).append(link.item)
@@ -170,6 +177,8 @@ def _from_thread(item):
     """A reply belongs with the email it answers, under every event that email is filed under. No AI needed."""
     parent = item.responds_to
     if parent is None:
+        return None
+    if parent.owner_id != item.owner_id and parent.private:
         return None
     links = parent.event_links.filter(unlinked_at__isnull=True).select_related("event").order_by("linked_at")
     events = [link.event for link in links]
@@ -201,7 +210,7 @@ def _fallback(item, provider):
 def _ask(item, provider, relevant_only):
     if provider is None:
         return None
-    keyed, events = _event_list(item.project)
+    keyed, events = _event_list(item.project, item.owner)
     prompt = f"<events>\n{events}\n</events>\n\n<email>\n{_email_text(item)}\n</email>"
     try:
         reply = provider.complete(INSTRUCTIONS + (RELEVANT_ONLY if relevant_only else ""), prompt)

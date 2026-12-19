@@ -43,3 +43,16 @@ def link_shared():
 def published_uses(item):
     """Titles of published documents that cite this item. Such an item can't be made private or unfiled."""
     return []
+
+
+# The AI rule: an AI output may only use sources that everyone who will see the output can see.
+# Each AI feature names who will see its output: one person (a viewer) or the whole project (no viewer).
+
+def links_for_audience(viewer=None):
+    """A filter for event links the AI may read for this audience: the viewer's visible records, or shared ones."""
+    return link_visible_to(viewer) if viewer is not None else link_shared()
+
+
+def items_for_audience(project, viewer=None):
+    """Items the AI may read for this audience: the viewer's visible items, or only shared items."""
+    return visible_items(viewer, project) if viewer is not None else shared_items(project)

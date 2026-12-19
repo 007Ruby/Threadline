@@ -13,9 +13,9 @@ from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
 from records.claim_pack import build_claim_pack
-from records.evidence import check_evidence, latest_check
+from records.evidence import check_evidence, latest_check, nudges_for
 from records.facts import decide_fact, find_facts, refresh_facts
-from records.models import AISuggestion, Attachment, Deadline, Event, Fact, Item, ItemEventLink
+from records.models import AISuggestion, Attachment, Deadline, Event, EvidenceNudge, Fact, Item, ItemEventLink
 from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
@@ -75,6 +75,8 @@ class EventDetailView(ProjectAPIView):
             "references": selectors.event_references(event, request.user),
             "facts": selectors.event_facts(event, request.user),
             "evidence_check": latest_check(event),
+            # Hints only this person sees: their private records that may fill a gap in the shared check.
+            "evidence_nudges": nudges_for(event, request.user),
         })
 
     def patch(self, request, project_id, event_id):
@@ -141,7 +143,7 @@ class EventFactFindView(EventDetailView):
 
     def post(self, request, project_id, event_id):
         try:
-            found = find_facts(self.get_event(event_id), get_provider())
+            found = find_facts(self.get_event(event_id), get_provider(), request.user)
         except AINotConfigured as error:
             return Response({"detail": str(error)}, status=503)
         return Response({"found": found})
@@ -170,6 +172,16 @@ class EventClaimPackView(EventDetailView):
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+class EvidenceNudgeDismissView(ProjectAPIView):
+    """Hide a nudge. Only the person it was for can find it."""
+
+    def post(self, request, project_id, nudge_id):
+        nudge = get_object_or_404(EvidenceNudge, pk=nudge_id, project=self.project, user=request.user)
+        nudge.dismissed = True
+        nudge.save(update_fields=["dismissed", "updated_at"])
+        return Response(status=http.HTTP_204_NO_CONTENT)
 
 
 class FactDecisionView(ProjectAPIView):

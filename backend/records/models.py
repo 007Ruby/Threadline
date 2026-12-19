@@ -329,3 +329,16 @@ class EvidenceCheck(ProjectOwnedModel):
     needs = models.JSONField(default=list)
     summary = models.TextField(blank=True)
     checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+
+class EvidenceNudge(ProjectOwnedModel):
+    """A private hint to one person: their private record may fill a gap the shared evidence check found.
+
+    Only that person ever sees it. Colleagues' screens don't change, so nothing reveals the record exists.
+    """
+
+    evidence_check = models.ForeignKey(EvidenceCheck, on_delete=models.CASCADE, related_name="nudges")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
+    need = models.CharField(max_length=200)
+    dismissed = models.BooleanField(default=False)

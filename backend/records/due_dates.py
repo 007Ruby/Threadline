@@ -10,6 +10,7 @@ import re
 from audit.services import record_audit
 from contracts.search import contract_strategy
 from core.ai import AINotConfigured, AIServiceError, get_provider
+from records.visibility import links_for_audience
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
 from records.quotes import quote_in, states_period
 
@@ -46,7 +47,8 @@ Rules:
 
 
 def _records(event):
-    links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).select_related("item")
+    """Shared records only. Suggested due dates are shown to every member, so they never start from a private one."""
+    links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(links_for_audience()).select_related("item")
     return [link.item for link in links.order_by("item__occurred_at")][-MAX_RECORDS:]
 
 

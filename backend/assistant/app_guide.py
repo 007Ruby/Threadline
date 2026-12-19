@@ -20,6 +20,10 @@ Who sees what
   the project" switch it later. Only the owner changes where their item is filed or who sees it.
 - Facts from a private record are shown only to its owner and can't be confirmed until the record is shared.
 - Only unfiled items go to the Bin, and each person bins and restores their own. Managers bin and restore events.
+- The AI only uses sources everyone who will see its output can see. Your chats are private, so they may use your
+  private and unfiled records; each such citation carries a lock and the answer lists them, so you don't paste them
+  into shared work. Due dates, evidence checks, drafts and claim packs use shared records only.
+- After an evidence check, if one of your private records may fill a gap, only you see a note offering to share it.
 
 Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.

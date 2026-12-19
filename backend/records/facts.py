@@ -18,6 +18,7 @@ from records.attachments import item_text
 from records.models import Event, Fact, FactScan, Item
 from records.quotes import quote_in
 from records.selectors import visible_links
+from records.visibility import links_for_audience
 
 logger = logging.getLogger(__name__)
 
@@ -112,10 +113,11 @@ def extract_facts(event, item, provider):
     return created
 
 
-def find_facts(event, provider):
+def find_facts(event, provider, viewer):
     """Read every record on the event not yet read for facts. Returns how many facts were found."""
     scanned = set(FactScan.objects.filter(event=event).values_list("item_id", flat=True))
-    links = visible_links().filter(event=event).exclude(item_id__in=scanned).select_related("item")
+    # Only records the person asking can see, so the count they're told never reflects a colleague's private record.
+    links = visible_links().filter(event=event).filter(links_for_audience(viewer)).exclude(item_id__in=scanned).select_related("item")
     found = 0
     for link in links.order_by("item__occurred_at")[:MAX_RECORDS_PER_FIND]:
         found += len(extract_facts(event, link.item, provider))
