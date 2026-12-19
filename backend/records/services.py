@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
+from records.references import refresh_references
 
 PLACEMENT = [AISuggestion.Type.EXISTING_EVENT, AISuggestion.Type.NEW_EVENT, AISuggestion.Type.NOT_RELEVANT]
 
@@ -109,6 +110,7 @@ def create_manual_item(actor, project, title, body, occurred_on):
         project=project, type=Item.Type.MANUAL, title=title, body=body,
         occurred_at=_noon_utc(occurred_on), created_by=actor,
     )
+    refresh_references(item)
     record_audit(actor, "item.created", item)
     return item
 

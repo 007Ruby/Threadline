@@ -178,6 +178,14 @@ def build_timeline(event):
     return sorted(entries, key=lambda entry: entry["date"], reverse=True)
 
 
+def event_references(event):
+    """Every reference in the event's records, in the order they first appear."""
+    found = []
+    for link in event.item_links.filter(unlinked_at__isnull=True).select_related("item").order_by("item__occurred_at"):
+        found += link.item.references
+    return list(dict.fromkeys(found))
+
+
 def bin_contents(project):
     """Binned events with how many records they hold, and binned items, each newest first."""
     events = (

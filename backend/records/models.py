@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -48,6 +49,8 @@ class Item(ProjectOwnedModel):
     responds_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="responses")
     body = models.TextField(blank=True)
     not_relevant = models.BooleanField(default=False)
+    # Document references found in the record, such as "EI-047" or "IPC 7". See records/references.py.
+    references = ArrayField(models.CharField(max_length=100), default=list, blank=True)
     # Why the email looks like phishing, when it does. Shown as a warning wherever the email appears.
     suspicious_reason = models.TextField(blank=True)
     # Set when an unfiled item is moved to the Bin. Kept, so a synced email isn't imported again.

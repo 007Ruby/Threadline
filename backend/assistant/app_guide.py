@@ -17,6 +17,9 @@ Inbox
 - The list sits beside the open item, like a mail app. Selecting an item shows its sender, recipients, attachments
   and text. On a phone the list comes first, and "All items" goes back to it.
 - The line under the title counts items to sort, items received today, and due dates in the next 7 days.
+- Threadline finds document references such as EI-047, RFI-112, IPC 7, invoice and drawing numbers, and letter
+  references, and shows them on each item and event. An email sharing a reference with records under exactly one
+  event is suggested for that event without asking the AI.
 - An email that looks like phishing gets a red "Looks like phishing" warning with the reason, and goes to Not
   relevant. Don't follow its links or sign in through it. Threadline checks the sender against the services it
   claims to be from, and links that ask you to sign in under pressure, as well as asking the AI.

@@ -77,7 +77,7 @@ class ItemSerializer(serializers.ModelSerializer):
         model = Item
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
-            "not_relevant", "events", "files", "suspicious_reason",
+            "not_relevant", "events", "files", "suspicious_reason", "references",
         ]
 
     files = serializers.SerializerMethodField()
