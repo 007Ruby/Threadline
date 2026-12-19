@@ -55,6 +55,8 @@ Events
 - Each event has a fact sheet: dates, costs, amounts and durations the AI found in its records, each with the
   exact words it came from and a link to the record. Facts stay suggestions until someone confirms them, and only
   confirmed facts are used in drafts and the claim pack. "Find facts" reads records filed before facts were found.
+- "Check evidence" on an event asks the AI what a claim of this kind needs under the contract, and whether each
+  need is on file, partly covered or missing, with the records that cover it and the clause that requires it.
 - An event's page starts with a summary: its status, how many records it has, its open due dates and the next one.
 - Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note, Draft or
   Due date. A record filed under other events too shows them under "Also in", with links.
