@@ -182,7 +182,7 @@ It checks every 60 seconds (`--every 30` to change it, `--once` to check once). 
 
 ### Practise with your own Gmail
 
-The practice project starts part-way through a job, with four events, their emails and due dates, on your own account and connected to your Gmail. Sign up in the app first, set up `sync_mail` as above, then:
+The practice project starts part-way through a job, with four events, their emails and due dates, on your own account and connected to your Gmail. It also adds a colleague, Noor Khalil (username `noor`, password `Practice-Noor-2026`, development only), with her own mailbox and a private record, so you can sign in as each person and see what the other can't. The practice seed guide describes every record and what each person sees. Sign up in the app first, set up `sync_mail` as above, then:
 
 ```bash
 cd backend
@@ -190,13 +190,13 @@ cd backend
 .venv/bin/python manage.py sync_mail
 ```
 
-To show the app without sending anything, deliver the practice guide's 18 emails as if they'd been emailed. `--emails waiting` leaves them in the inbox with the AI's suggestions, ready to sort in front of someone. `--emails filed` also files each one where the guide says, so every event has its history. `--reset` replaces your existing practice project:
+To show the app without sending anything, deliver the 27 practice emails (18 to you, 9 to Noor) as if they'd been emailed. `--emails waiting` leaves them in the inbox with the AI's suggestions, ready to sort in front of someone. `--emails filed` also files each one where the guide says, so every event has its history. `--reset` replaces your existing practice project:
 
 ```bash
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting
 ```
 
-With `OPENAI_API_KEY` set, each email is sorted by the AI, so this makes about 20 AI calls (more with `filed`, which also looks for due dates).
+With `OPENAI_API_KEY` set, each email is sorted by the AI and the scanned pumping log is read from its page images, so this makes about 35 AI calls (more with `filed`, which also looks for facts and due dates).
 
 Otherwise, send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
 

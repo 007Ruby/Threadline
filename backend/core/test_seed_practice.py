@@ -32,7 +32,7 @@ def seeded(user):
 
 
 def test_adds_the_project_to_the_account_with_its_email(user, seeded):
-    mailbox = seeded.mailboxes.get()
+    mailbox = seeded.mailboxes.get(user=seeded.owner)
     assert mailbox.address == GMAIL and mailbox.status == MailboxConnection.Status.ACTIVE
     assert timezone.now() - mailbox.connected_at < timedelta(minutes=1)
     assert Event.objects.filter(project=seeded).count() == len(practice.EVENTS)
@@ -40,10 +40,13 @@ def test_adds_the_project_to_the_account_with_its_email(user, seeded):
 
 def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
     tabs = {item.title: item_tab(item) for item in inbox_items(seeded, seeded.owner)}
-    assert tabs["Interim Statement No. 7"] == "you"
+    assert tabs["Notice under Sub-Clauses 4.12 and 20.1 — groundwater at Building D"] == "you"
     assert tabs["Office parking passes for January"] == "not_relevant"
-    sent = Item.objects.get(project=seeded, title="Interim Statement No. 7").email
+    sent = Item.objects.get(project=seeded, title="Notice under Sub-Clauses 4.12 and 20.1 — groundwater at Building D").email
     assert sent.from_to_cc["from"] == f"Contracts manager <{GMAIL}>"
+    # Noor's sent statement comes from her own address.
+    statement = Item.objects.get(project=seeded, title="Interim Statement No. 7")
+    assert statement.owner.username == "noor" and statement.email.from_to_cc["from"] == "Noor Khalil, Quantity Surveyor <noor@buildco.example>"
 
 
 def test_due_dates_have_real_sources(seeded):
@@ -73,5 +76,5 @@ def test_new_gmail_emails_reach_the_practice_project(seeded):
     imap = FakeImap()
     imap.add("INBOX", 1, b"From: Ruby <ruby@uni.example>\nTo: ruby@gmail.example\nSubject: Steel price rise\n"
                          b"Message-ID: <steel@x>\n\nRebar is up 12%.")
-    sync_mailbox(imap, seeded.mailboxes.get())
+    sync_mailbox(imap, seeded.mailboxes.get(user=seeded.owner))
     assert {item.title: item_tab(item) for item in inbox_items(seeded, seeded.owner)}["Steel price rise"] == "action"

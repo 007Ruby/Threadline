@@ -1,4 +1,8 @@
-"""Development only: add a practice project to your own account, connected to your own email address."""
+"""Development only: add a practice project to your own account, connected to your own email address.
+
+It also adds a colleague, Noor Khalil, with her own account and mailbox, so the privacy rules between two people can
+be tried. The practice seed guide describes everything it creates.
+"""
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -8,7 +12,7 @@ from accounts.models import User
 from core import practice_data as practice
 from core.practice_demo import deliver
 from core.scenario import Scenario, ScenarioError, load_contract
-from projects.models import MailboxConnection, Project
+from projects.models import MailboxConnection, Project, ProjectMembership
 from projects.services import create_project
 from records.models import Item
 
@@ -43,6 +47,11 @@ class Command(BaseCommand):
         except ScenarioError as error:
             raise CommandError(str(error)) from error
         self.stdout.write(f"Added \"{practice.PROJECT['name']}\" to {user.username}, connected to {email}.")
+        colleague = practice.COLLEAGUE
+        self.stdout.write(
+            f"Your colleague {colleague['display_name']} is a member. Sign in as {colleague['username']} "
+            f"with password {colleague['password']} to see her view."
+        )
         if delivered:
             where = "filed into their events" if emails == "filed" else "waiting in the inbox"
             self.stdout.write(f"Delivered {delivered} practice emails, {where}.")
@@ -57,7 +66,26 @@ class Command(BaseCommand):
         project = create_project(user, **practice.PROJECT)
         # Connected now, so sync_mail only imports emails from this moment on.
         mailbox = MailboxConnection.objects.create(project=project, user=user, address=email, connected_at=timezone.now())
+        noor = self.colleague(user)
+        ProjectMembership.objects.create(project=project, user=noor, role=ProjectMembership.Role.MEMBER)
+        # Her mailbox isn't connected to a real inbox; her emails come only from this seed.
+        theirs = MailboxConnection.objects.create(
+            project=project, user=noor, address=practice.COLLEAGUE["address"], connected_at=timezone.now(),
+            status=MailboxConnection.Status.DISCONNECTED,
+        )
         load_contract(user, project, practice.PART_PRIORITY)
-        scenario = Scenario(practice, user, project, mailbox, timezone.now().date(), id_prefix=f"practice-{project.pk}")
+        scenario = Scenario(
+            practice, user, project, mailbox, timezone.now().date(), id_prefix=f"practice-{project.pk}", mailboxes={"noor": theirs},
+        )
         scenario.load()
-        return deliver(user, project, mailbox, scenario.events, emails) if emails != "none" else 0
+        return deliver(user, project, mailbox, scenario.events, emails, colleague=theirs) if emails != "none" else 0
+
+    def colleague(self, user):
+        """Noor's account, made in your company the first time. An existing account keeps its password."""
+        details = practice.COLLEAGUE
+        found = User.objects.filter(username__iexact=details["username"]).first()
+        if found is None:
+            found = User.objects.create_user(
+                details["username"], user.company, password=details["password"], display_name=details["display_name"],
+            )
+        return found
