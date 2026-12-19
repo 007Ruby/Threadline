@@ -67,8 +67,8 @@ def test_each_record_is_read_once_per_event(filed, project, user):
     assert extract_facts(event, item, provider) == [] and provider.calls == 1
     other = services.create_manual_item(user, project, "Site note", "Pumps running.", date(2026, 12, 11))
     services.link_item(user, other, event)
-    assert find_facts(event, Facts([])) == 0
-    assert find_facts(event, provider) == 0 and provider.calls == 1
+    assert find_facts(event, Facts([]), user) == 0
+    assert find_facts(event, provider, user) == 0 and provider.calls == 1
 
 
 def test_confirming_and_dismissing_through_the_api(manager_api, filed, project):

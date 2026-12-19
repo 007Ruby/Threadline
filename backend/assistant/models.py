@@ -60,6 +60,8 @@ class ChatMessage(CompanyOwnedModel):
     trace_id = models.CharField(max_length=100, blank=True)
     # The draft document a skill saved from this answer, so its event can be confirmed later.
     draft = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # The answer could read records only its asker can see, whether or not it cited them.
+    private_in_reach = models.BooleanField(default=False)
 
 
 class Citation(CompanyOwnedModel):
@@ -71,6 +73,8 @@ class Citation(CompanyOwnedModel):
     # Key, label and excerpt are copied when the answer is saved, so the citation still
     # shows what the answer relied on if the source is later replaced or deleted.
     key = models.CharField(max_length=10, blank=True, default="")
+    # The source is visible only to the person who asked, so the answer shows a lock beside it.
+    private = models.BooleanField(default=False)
     label = models.CharField(max_length=500, blank=True, default="")
     excerpt = models.TextField(blank=True, default="")
     chunk = models.ForeignKey("contracts.ContractChunk", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

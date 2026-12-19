@@ -20,6 +20,7 @@ from contracts.search import contract_strategy
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from records.attachments import item_text
 from records.selectors import visible_links
+from records.visibility import links_for_audience
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,11 @@ def _safe(name, limit=80):
 
 
 def _appendices(event):
-    links = visible_links().filter(event=event).select_related("item").order_by("item__occurred_at", "item__created_at")
+    """Shared records only: a claim pack goes to people outside the project, so a private record never enters it."""
+    links = (
+        visible_links().filter(event=event).filter(links_for_audience())
+        .select_related("item").order_by("item__occurred_at", "item__created_at")
+    )
     items = [link.item for link in links]
     return [(f"{number:02d}", item) for number, item in enumerate(items, start=1)]
 

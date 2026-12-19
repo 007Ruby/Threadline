@@ -59,13 +59,18 @@ def _save(user, project, thread, message, answer, context, events, skill, sugges
     ChatMessage.objects.create(thread=thread, role=ChatMessage.Role.USER, content=message)
     for event in events:
         ChatContext.objects.create(thread=thread, event=event)
-    reply = ChatMessage.objects.create(thread=thread, role=ChatMessage.Role.ASSISTANT, content=answer)
+    reply = ChatMessage.objects.create(
+        thread=thread, role=ChatMessage.Role.ASSISTANT, content=answer,
+        # Marked even when nothing private is cited, as the AI could still have paraphrased a private record.
+        private_in_reach=any(source.private for source in context.sources.values()),
+    )
     for key in dict.fromkeys(CITATION.findall(answer)):
         source = context.sources.get(key)
         if source is None:
             continue  # The model cited a key it wasn't given. It's shown as plain text.
         Citation.objects.create(
             company=project.company, chat_message=reply, key=key, label=source.label[:500], excerpt=source.excerpt,
+            private=source.private,
             chunk_id=source.chunk_id if source.kind == "clause" else None,
             event_id=source.event_id if source.kind == "event" else None,
             item_id=source.item_id if source.kind == "item" else None,
@@ -84,9 +89,10 @@ def _save_draft(user, project, skill, answer, event, suggested):
 
     With an attached event, the person already chose it. Otherwise the closest event is only suggested.
     """
+    # Kept private: a chat can read the asker's private records, so its draft starts visible to them alone.
     item = Item.objects.create(
         project=project, type=Item.Type.DOCUMENT, title=f"{skill.label} (draft)", body=answer,
-        occurred_at=timezone.now(), created_by=user, owner=user,
+        occurred_at=timezone.now(), created_by=user, owner=user, private=True,
     )
     DocumentVersion.objects.create(item=item, kind=skill.document_kind, body=answer)
     if event:

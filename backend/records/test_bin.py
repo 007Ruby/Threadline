@@ -65,7 +65,7 @@ def test_binned_events_cannot_be_suggested_or_chosen(project, user, events):
 
     services.bin_event(user, events[0])
     item = note(project, user, "Letter")
-    keyed, listing = _event_list(project)
+    keyed, listing = _event_list(project, user)
     assert "Groundwater" not in listing and len(keyed) == 1
     assert Item.objects.get(pk=item.pk).binned_at is None
     assert Event.objects.get(pk=events[0].pk).binned_by == user

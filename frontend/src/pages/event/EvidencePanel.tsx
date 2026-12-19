@@ -1,5 +1,5 @@
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { EvidenceCheck, EvidenceNeed } from "../../api/types";
+import type { EvidenceCheck, EvidenceNeed, EvidenceNudge } from "../../api/types";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
@@ -14,8 +14,28 @@ const STATUS: Record<EvidenceNeed["status"], { label: string; tag: string }> = {
 const ORDER: EvidenceNeed["status"][] = ["missing", "partial", "on_file"];
 
 /** What a claim on this event needs under the contract, and what's already on file. */
-export function EvidencePanel({ eventId, check, readOnly, onShowRecord }: {
-  eventId: string; check: EvidenceCheck | null; readOnly: boolean; onShowRecord: (id: string) => void;
+/** A hint only you see: one of your private records may fill a gap the shared check found. */
+function Nudge({ nudge, onShowRecord }: { nudge: EvidenceNudge; onShowRecord: (id: string) => void }) {
+  const project = useProject();
+  const share = useProjectMutation(project.id, () => sendJson(projectPath(project.id, `items/${nudge.item_id}/privacy/`), "POST", { private: false }));
+  const dismiss = useProjectMutation(project.id, () => sendJson(projectPath(project.id, `nudges/${nudge.id}/dismiss/`), "POST"));
+  return (
+    <div className="nudge" role="note">
+      <p className="small">
+        <strong>Only you see this.</strong> The evidence check says “{nudge.need}” isn't covered. Your private record{" "}
+        <button type="button" className="linklike" onClick={() => onShowRecord(nudge.item_id)}>{nudge.item_title}</button> may cover it.
+      </p>
+      <div className="row">
+        <LoadingButton type="button" className="btn btn-primary" pending={share.isPending} onClick={() => share.mutate(undefined)}>Share it with the project</LoadingButton>
+        <button type="button" className="btn btn-quiet" onClick={() => dismiss.mutate(undefined)}>Not now</button>
+      </div>
+      {(share.isError || dismiss.isError) && <Failed error={(share.error ?? dismiss.error) as Error} />}
+    </div>
+  );
+}
+
+export function EvidencePanel({ eventId, check, nudges = [], readOnly, onShowRecord }: {
+  eventId: string; check: EvidenceCheck | null; nudges?: EvidenceNudge[]; readOnly: boolean; onShowRecord: (id: string) => void;
 }) {
   const project = useProject();
   const run = useProjectMutation(project.id, () => sendJson<EvidenceCheck>(projectPath(project.id, `events/${eventId}/evidence-check/`), "POST"));
@@ -40,6 +60,7 @@ export function EvidencePanel({ eventId, check, readOnly, onShowRecord }: {
         )}
       </div>
       {run.isError && <Failed error={run.error} />}
+      {!readOnly && nudges.map((nudge) => <Nudge key={nudge.id} nudge={nudge} onShowRecord={onShowRecord} />)}
       {check?.summary && <p className="evidence-summary">{check.summary}</p>}
       {needs.length > 0 && (
         <ul className="facts">

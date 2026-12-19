@@ -428,7 +428,7 @@ export function EventDetailPage() {
           </div>
         </dl>
         <FactSheet eventId={event.id} facts={event.facts ?? []} readOnly={binned} onShowRecord={reveal} />
-        <EvidencePanel eventId={event.id} check={event.evidence_check ?? null} readOnly={binned} onShowRecord={reveal} />
+        <EvidencePanel eventId={event.id} check={event.evidence_check ?? null} nudges={event.evidence_nudges ?? []} readOnly={binned} onShowRecord={reveal} />
         {!binned && (event.suggested_due_dates ?? []).length > 0 && (
           <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
             <h2>Suggested due dates</h2>

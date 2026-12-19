@@ -24,7 +24,8 @@ def embedding_text(event, item_titles):
 def refresh_event_embeddings(project, provider):
     """Re-embed only events whose text changed since last time. No signals or background jobs needed."""
     titles = {}
-    links = ItemEventLink.objects.filter(event__project=project, unlinked_at__isnull=True).order_by("item__occurred_at")
+    # Shared records only: the vectors are used for every member, so a private title must never shape them.
+    links = ItemEventLink.objects.filter(event__project=project, unlinked_at__isnull=True, item__private=False).order_by("item__occurred_at")
     for event_id, title in links.values_list("event_id", "item__title"):
         titles.setdefault(event_id, []).append(title)
     stale = []

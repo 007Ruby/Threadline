@@ -1,6 +1,9 @@
 """Build what the chatbot reads for one question. Each section has its own method, so it's easy to change one.
 
 Every source gets a short key ([C1], [E1], [I1], [N1]) that the answer cites and the app turns into links.
+
+A chat is private to its asker, so it may read their own private and unfiled records as well as shared ones. Each
+such record is labelled PRIVATE in the prompt and marked private as a source, so the answer can flag every use.
 """
 from dataclasses import dataclass, field
 
@@ -13,6 +16,11 @@ from records.attachments import item_text
 from records.event_search import similar_events
 from records.models import AISuggestion, Event, Item, ItemEventLink
 from records.selectors import events_with_summary
+from records.visibility import links_for_audience
+from django.db.models import Q
+
+# How a record only the asker can see is labelled in the prompt. The instructions say what to do with it.
+PRIVATE_MARK = "(PRIVATE: only the person asking can see this)"
 
 MAX_RECORD_CHARS = 1500
 MAX_RECORDS_PER_EVENT = 25
@@ -31,6 +39,7 @@ class Source:
     event_id: str | None = None
     item_id: str | None = None
     note_id: str | None = None
+    private: bool = False  # Only the asker can see it.
 
 
 @dataclass
@@ -119,16 +128,24 @@ class ContextBuilder:
     def _one_event(self, event):
         key = getattr(self, "event_keys", {}).get(event.pk) or self._add("E", kind="event", label=event.title, event_id=str(event.pk))
         lines = [f"Event [{key}] {event.title}: {event.description or 'no description'}"]
-        links = event.item_links.filter(unlinked_at__isnull=True).select_related("item").order_by("item__occurred_at")
+        links = (
+            event.item_links.filter(unlinked_at__isnull=True).filter(links_for_audience(self.user))
+            .select_related("item").order_by("item__occurred_at")
+        )
         for link in links[:MAX_RECORDS_PER_EVENT]:
             item = link.item
             full = item_text(item)  # The email and the text of its attachments.
             body = full[:MAX_RECORD_CHARS] + ("…" if len(full) > MAX_RECORD_CHARS else "")
-            item_key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk))
-            lines.append(f"[{item_key}] {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
+            item_key = self._add(
+                "I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk), private=item.private,
+            )
+            mark = f" {PRIVATE_MARK}" if item.private else ""
+            lines.append(f"[{item_key}]{mark} {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
         # Facts a person has confirmed, with the record each came from, so drafts can cite them.
-        for fact in event.facts.filter(status="confirmed").select_related("item").order_by("kind", "value_date"):
-            lines.append(f"Confirmed {fact.get_kind_display().lower()}: {fact.label}: {fact.value} (from \"{fact.item.title}\")")
+        facts = event.facts.filter(status="confirmed").filter(Q(item__private=False) | Q(item__owner=self.user))
+        for fact in facts.select_related("item").order_by("kind", "value_date"):
+            mark = f" {PRIVATE_MARK}" if fact.item.private else ""
+            lines.append(f"Confirmed {fact.get_kind_display().lower()}:{mark} {fact.label}: {fact.value} (from \"{fact.item.title}\")")
         for deadline in event.deadlines.order_by("due_date"):
             lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
         return "\n".join(lines)
@@ -136,8 +153,10 @@ class ContextBuilder:
     def _inbox(self):
         """Items waiting in Action required, so the chatbot can answer about what's still undecided."""
         waiting = (
+            # The asker's own unfiled items only. Nobody else can see them, so each is private.
             Item.objects.filter(
-                project=self.project, type__in=[Item.Type.EMAIL, Item.Type.MANUAL], not_relevant=False, binned_at__isnull=True,
+                project=self.project, owner=self.user, type__in=[Item.Type.EMAIL, Item.Type.MANUAL], not_relevant=False,
+                binned_at__isnull=True,
             )
             # A subquery, because excluding on the link table directly also drops items that were never linked.
             .exclude(pk__in=ItemEventLink.objects.filter(unlinked_at__isnull=True).values("item_id"))
@@ -146,7 +165,7 @@ class ContextBuilder:
         lines = []
         for item in waiting:
             body = item.body[:MAX_INBOX_CHARS] + ("…" if len(item.body) > MAX_INBOX_CHARS else "")
-            key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk))
+            key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), private=True)
             sender = getattr(item, "email", None)
             if sender is None:
                 source = "manual record"
@@ -155,7 +174,7 @@ class ContextBuilder:
             else:
                 source = f"email from {sender.from_to_cc.get('from', '')}"
             warning = f" (flagged as possible phishing: {item.suspicious_reason})" if item.suspicious_reason else ""
-            lines.append(f"[{key}] {item.occurred_at.date()} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
+            lines.append(f"[{key}] {PRIVATE_MARK} {item.occurred_at.date()} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
         if not lines:
             return ""
         return "<inbox>\nItems in Action required, waiting for an event decision:\n" + "\n\n".join(lines) + "\n</inbox>"
