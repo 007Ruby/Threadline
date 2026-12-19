@@ -19,7 +19,7 @@ async function readError(response: Response): Promise<string | undefined> {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request(path: string, init: RequestInit): Promise<Response> {
   const method = init.method ?? "GET";
   const headers = new Headers(init.headers);
   if (method !== "GET") {
@@ -29,6 +29,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) throw new ApiError(response.status, await readError(response));
+  return response;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await request(path, init);
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
@@ -39,4 +44,19 @@ export function sendJson<T>(path: string, method: "POST" | "PATCH" | "DELETE", b
     headers: { "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+}
+
+/** POST, then save the file the server sends back under the name it gives. Returns that name. */
+export async function downloadFile(path: string, fallbackName: string): Promise<string> {
+  const response = await request(path, { method: "POST" });
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Give the browser a moment to start the download before freeing the file.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
 }

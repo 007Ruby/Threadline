@@ -57,6 +57,9 @@ Events
   confirmed facts are used in drafts and the claim pack. "Find facts" reads records filed before facts were found.
 - "Check evidence" on an event asks the AI what a claim of this kind needs under the contract, and whether each
   need is on file, partly covered or missing, with the records that cover it and the clause that requires it.
+- "Export claim pack" on an event downloads a zip: claim.docx (a drafted narrative citing appendices, the contract
+  clauses, a chronology, the confirmed facts, evidence still to gather and an appendix index) and an appendices
+  folder with each filed record and its original attachments. Only confirmed facts are used.
 - An event's page starts with a summary: its status, how many records it has, its open due dates and the next one.
 - Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note, Draft or
   Due date. A record filed under other events too shows them under "Also in", with links.
