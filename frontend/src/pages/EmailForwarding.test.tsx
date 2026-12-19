@@ -31,3 +31,11 @@ test("an active project offers a new URL or turning it off", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
   expect(api.sent(`DELETE ${P}/forwarding/`)).toHaveLength(1);
 });
+
+test("forwarding is about your own mailbox, and says your emails stay private until filed", async () => {
+  stubApi({ [`GET ${P}/forwarding/`]: OFF });
+  renderInProject(<EmailForwarding projectId="p1" />);
+  expect(await screen.findByRole("status")).toHaveTextContent("Off. None of your emails are being received.");
+  expect(screen.getByRole("heading", { name: "Your email forwarding" })).toBeInTheDocument();
+  expect(screen.getByText(/Each member forwards their own mailbox/)).toHaveTextContent("Your emails stay private until you file them.");
+});
