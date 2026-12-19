@@ -186,6 +186,17 @@ export interface Item {
   not_relevant?: boolean;
   // Every event the item is filed under. event_id and event_title are the first of these.
   events?: EventRef[];
+  // Attachments as kept, with the text read from each.
+  files?: AttachmentFile[];
+}
+
+export interface AttachmentFile {
+  id: string;
+  filename: string;
+  size: number;
+  text_source: "text" | "ocr" | "mixed" | "none" | "unsupported" | "too_large";
+  text: string;
+  truncated: boolean;
 }
 
 export interface Brief {
