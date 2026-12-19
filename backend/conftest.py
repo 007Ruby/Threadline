@@ -46,3 +46,9 @@ def manager_api(project, user):
 
     ProjectMembership.objects.create(project=project, user=user, role="manager")
     return api_client(user)
+
+
+@pytest.fixture(autouse=True)
+def private_media(settings, tmp_path):
+    """Attachments saved by a test go to a throwaway folder, never the real one."""
+    settings.MEDIA_ROOT = tmp_path / "media"

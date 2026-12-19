@@ -108,6 +108,7 @@ def inbox_items(project):
             Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"),
             # Every event the item is filed under, in the order it was filed.
             Prefetch("event_links", queryset=links, to_attr="active_links"),
+            "attachments",
         )
         .annotate(
             active_event_id=Subquery(active.order_by("linked_at").values("event_id")[:1]),

@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from audit.services import record_audit
 from core.ai import AINotConfigured, AIServiceError, get_provider
+from records.attachments import item_text
 from records.event_search import similar_events
 from records.models import AISuggestion, Event, ItemEventLink
 
@@ -83,9 +84,10 @@ def _email_text(item):
     detail = getattr(item, "email", None)
     people = detail.from_to_cc if detail else {}
     attachments = ", ".join(people.get("attachments", [])) or "none"
+    # The letter is often the attachment, so its text is read too.
     return (
         f"From: {people.get('from', '')}\nTo: {', '.join(people.get('to', []))}\nDate: {item.occurred_at.date()}\n"
-        f"Subject: {item.title}\nAttachments: {attachments}\n\n{item.body[:MAX_EMAIL_CHARS]}"
+        f"Subject: {item.title}\nAttachments: {attachments}\n\n{item_text(item, MAX_EMAIL_CHARS)}"
     )
 
 

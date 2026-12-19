@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -92,13 +94,37 @@ class EmailDetail(CompanyOwnedModel):
         ]
 
 
+def attachment_path(attachment, filename):
+    # A random folder per file, so names can't collide or be guessed. Files are never served directly.
+    return f"attachments/{attachment.item.project_id}/{uuid.uuid4().hex}/{filename[-150:]}"
+
+
 class Attachment(CompanyOwnedModel):
+    """A file that came with an email, kept as it arrived, with the text read from it."""
+
     company_parent = "item"
+
+    class TextSource(models.TextChoices):
+        TEXT = "text", "Text layer"
+        OCR = "ocr", "Read from a scan"
+        MIXED = "mixed", "Text layer and scan"
+        NONE = "none", "No text found"
+        UNSUPPORTED = "unsupported", "File type not read"
+        TOO_LARGE = "too_large", "Too large to read"
 
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="attachments")
     filename = models.CharField(max_length=500)
-    storage_path = models.CharField(max_length=500)
+    # A fingerprint of the file, so the claim pack can show it's unchanged since it arrived.
     sha256 = models.CharField(max_length=64)
+    content_type = models.CharField(max_length=100, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    file = models.FileField(upload_to=attachment_path, max_length=300, default="")
+    text = models.TextField(blank=True)
+    text_source = models.CharField(max_length=20, choices=TextSource.choices, default=TextSource.NONE)
+    pages = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return self.filename
 
 
 class ItemEventLink(CompanyOwnedModel):

@@ -60,6 +60,10 @@ def _suggested_events(suggestion):
     return [{"id": event_id, "title": titles[event_id]} for event_id in ids if event_id in titles]
 
 
+# The inbox shows this much of an attachment's text. All of it is still given to the AI.
+MAX_ATTACHMENT_TEXT = 20_000
+
+
 class ItemSerializer(serializers.ModelSerializer):
     occurred_on = serializers.SerializerMethodField()
     event_id = serializers.SerializerMethodField()
@@ -73,7 +77,19 @@ class ItemSerializer(serializers.ModelSerializer):
         model = Item
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
-            "not_relevant", "events",
+            "not_relevant", "events", "files",
+        ]
+
+    files = serializers.SerializerMethodField()
+
+    def get_files(self, item):
+        """Attachments as kept, with the text read from each. The file itself downloads through its own address."""
+        return [
+            {
+                "id": str(a.pk), "filename": a.filename, "size": a.size, "text_source": a.text_source,
+                "text": a.text[:MAX_ATTACHMENT_TEXT], "truncated": len(a.text) > MAX_ATTACHMENT_TEXT,
+            }
+            for a in item.attachments.all()
         ]
 
     def get_events(self, item):

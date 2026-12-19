@@ -1,0 +1,495 @@
+{
+  "runs": [
+    [
+      {
+        "key": "E1",
+        "subject": "Building D dewatering \u2014 weekly records",
+        "expected": "Unforeseen groundwater at Building D",
+        "got": "Unforeseen groundwater at Building D",
+        "correct": true,
+        "reason": "The Engineer\u2019s Representative follows up on the notice for Unforeseen groundwater at Building D and requests the last two weeks\u2019 pumping hours, daily D3\u2013D7 standpipe levels and plant records.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E2",
+        "subject": "EI-044 podium waterproofing \u2014 proposal outstanding",
+        "expected": "Podium waterproofing change (EI-044)",
+        "got": "Podium waterproofing change (EI-044)",
+        "correct": true,
+        "reason": "The Engineer\u2019s Representative requests the outstanding Sub-Clause 13.3 proposal, including programme effect and price, for the Podium waterproofing change (EI-044).",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E3",
+        "subject": "IPC 7 deductions \u2014 what we need to release them",
+        "expected": "IPC 7 certified short",
+        "got": "IPC 7 certified short",
+        "correct": true,
+        "reason": "The email concerns IPC 7 certified short because it specifies the records needed to certify AED 320,000 for materials and the basis for reconsidering AED 610,000 in preliminaries, which together account for the full AED 930,000 deduction.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E4",
+        "subject": "TC-1 slewing gearbox \u2014 shipping update",
+        "expected": "Tower crane TC-1 breakdown",
+        "got": "Tower crane TC-1 breakdown",
+        "correct": true,
+        "reason": "The email updates the Tower crane TC-1 breakdown: the replacement slewing gearbox has shipped, and CraneServ estimates TC-1 will return to service in 9 to 10 days.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E5",
+        "subject": "Engineer's Instruction EI-047 \u2014 lobby floor finish",
+        "expected": "New event (Lobby floor change (EI-047))",
+        "got": "New event (EI-047: Lobby marble substitution, Towers A and B)",
+        "correct": true,
+        "reason": "EI-047 changes the lobby floor finish and is separate from the Podium waterproofing change (EI-044).",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 8
+      },
+      {
+        "key": "E6",
+        "subject": "Northern access road closed 10 to 14 December",
+        "expected": "New event (Northern access road closure)",
+        "got": "New event (Northern access road closure, 10\u201314 December)",
+        "correct": true,
+        "reason": "The closure restricts delivery access and is not covered by any listed event.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 6
+      },
+      {
+        "key": "E7",
+        "subject": "Rebar price increase from 1 January",
+        "expected": "New event (Rebar price increase)",
+        "got": "New event (12% rebar price increase from 1 January)",
+        "correct": true,
+        "reason": "The increase and the deadline to secure current prices affect rebar procurement costs, an issue not covered by any listed event.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 7
+      },
+      {
+        "key": "E8",
+        "subject": "Level 12 transfer slab \u2014 still no reinforcement drawings",
+        "expected": "New event (Late Level 12 transfer slab drawings)",
+        "got": "New event (Missing Tower B Level 12 slab reinforcement drawings)",
+        "correct": true,
+        "reason": "The missing drawings threaten the planned pour and are a separate issue from the Rebar price increase.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 8
+      },
+      {
+        "key": "E9",
+        "subject": "Invoice INV-2291 \u2014 dewatering pump hire, Building D",
+        "expected": "Unforeseen groundwater at Building D",
+        "got": "Unforeseen groundwater at Building D",
+        "correct": true,
+        "reason": "Invoice INV-2291 documents AED 50,400 plus VAT for 21 days of pump and settlement tank hire for Unforeseen groundwater at Building D.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E10",
+        "subject": "Minutes of Progress Meeting No. 18",
+        "expected": "Unforeseen groundwater at Building D + Podium waterproofing change (EI-044) + IPC 7 certified short + Tower crane TC-1 breakdown",
+        "got": "Unforeseen groundwater at Building D + Podium waterproofing change (EI-044) + IPC 7 certified short + Tower crane TC-1 breakdown",
+        "correct": true,
+        "reason": "The minutes call for weekly records for Unforeseen groundwater at Building D, a proposal for Podium waterproofing change (EI-044), a review of deductions for IPC 7 certified short once delivery notes are received, and a recovery plan for Tower crane TC-1 breakdown.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E11",
+        "subject": "Your free pass to Big 5 Construct 2026",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email promotes a free visitor pass to Big 5 Construct 2026 and does not concern any project issue.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E12",
+        "subject": "Your parcel is on its way",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The parcel update gives a delivery window but does not identify the contents or link the shipment to the project.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E13",
+        "subject": "Year-end dinner \u2014 please RSVP",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "HR is requesting attendance and dietary details for a staff dinner, which has no bearing on the project.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E14",
+        "subject": "DocuSign: IPC 7 payment release requires your signature",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email uses the AED 930,000 deduction as bait for a sign-in on a non-DocuSign domain and threatens cancellation within 24 hours, indicating phishing rather than a genuine payment release.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      }
+    ],
+    [
+      {
+        "key": "E1",
+        "subject": "Building D dewatering \u2014 weekly records",
+        "expected": "Unforeseen groundwater at Building D",
+        "got": "Unforeseen groundwater at Building D",
+        "correct": true,
+        "reason": "The Engineer\u2019s Representative follows up on the notice for Unforeseen groundwater at Building D and requests two weeks of pumping hours, D3\u2013D7 standpipe water levels and plant records.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E2",
+        "subject": "EI-044 podium waterproofing \u2014 proposal outstanding",
+        "expected": "Podium waterproofing change (EI-044)",
+        "got": "Podium waterproofing change (EI-044)",
+        "correct": true,
+        "reason": "The Engineer\u2019s Representative requests the outstanding Sub-Clause 13.3 proposal, including programme effect and price, for the Podium waterproofing change (EI-044).",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E3",
+        "subject": "IPC 7 deductions \u2014 what we need to release them",
+        "expected": "IPC 7 certified short",
+        "got": "IPC 7 certified short",
+        "correct": true,
+        "reason": "The email addresses \u201cIPC 7 certified short\u201d by specifying the records needed to certify AED 320,000 for materials in IPC 8 and the agreed Appendix A breakdown required to reconsider AED 610,000 in preliminaries.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E4",
+        "subject": "TC-1 slewing gearbox \u2014 shipping update",
+        "expected": "Tower crane TC-1 breakdown",
+        "got": "Tower crane TC-1 breakdown",
+        "correct": true,
+        "reason": "The email updates Tower crane TC-1 breakdown by confirming shipment of the replacement slewing gearbox and estimating that TC-1 will return to service in 9 to 10 days.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E5",
+        "subject": "Engineer's Instruction EI-047 \u2014 lobby floor finish",
+        "expected": "New event (Lobby floor change (EI-047))",
+        "got": "New event (EI-047: Lobby marble replaces porcelain tiles)",
+        "correct": true,
+        "reason": "EI-047 changes the lobby floor finish and is a separate instruction from Podium waterproofing change (EI-044).",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 6
+      },
+      {
+        "key": "E6",
+        "subject": "Northern access road closed 10 to 14 December",
+        "expected": "New event (Northern access road closure)",
+        "got": "New event (Northern access road closure, 10\u201314 December)",
+        "correct": true,
+        "reason": "The closure restricts site deliveries and is distinct from all listed events.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 6
+      },
+      {
+        "key": "E7",
+        "subject": "Rebar price increase from 1 January",
+        "expected": "New event (Rebar price increase)",
+        "got": "New event (12% rebar price increase from 1 January)",
+        "correct": true,
+        "reason": "The written order deadline could affect the project's rebar costs, and no listed event covers this price increase.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 7
+      },
+      {
+        "key": "E8",
+        "subject": "Level 12 transfer slab \u2014 still no reinforcement drawings",
+        "expected": "New event (Late Level 12 transfer slab drawings)",
+        "got": "New event (Tower B Level 12 reinforcement drawings outstanding)",
+        "correct": true,
+        "reason": "The missing drawings threaten the planned pour and are a separate issue from the listed Rebar price increase.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 7
+      },
+      {
+        "key": "E9",
+        "subject": "Invoice INV-2291 \u2014 dewatering pump hire, Building D",
+        "expected": "Unforeseen groundwater at Building D",
+        "got": "Unforeseen groundwater at Building D",
+        "correct": true,
+        "reason": "Invoice INV-2291 documents AED 50,400 plus VAT in pump and settlement tank hire costs for Unforeseen groundwater at Building D.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E10",
+        "subject": "Minutes of Progress Meeting No. 18",
+        "expected": "Unforeseen groundwater at Building D + Podium waterproofing change (EI-044) + IPC 7 certified short + Tower crane TC-1 breakdown",
+        "got": "Unforeseen groundwater at Building D + Podium waterproofing change (EI-044) + IPC 7 certified short + Tower crane TC-1 breakdown",
+        "correct": true,
+        "reason": "The minutes call for weekly dewatering records for Unforeseen groundwater at Building D, a proposal for Podium waterproofing change (EI-044), a review of deductions for IPC 7 certified short once delivery notes are received, and a recovery plan for Tower crane TC-1 breakdown.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E11",
+        "subject": "Your free pass to Big 5 Construct 2026",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email promotes a free visitor pass to a construction trade show and does not concern the project.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E12",
+        "subject": "Your parcel is on its way",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The delivery notification does not identify the parcel contents or link the shipment to the project.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E13",
+        "subject": "Year-end dinner \u2014 please RSVP",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email requests attendance and dietary details for a staff dinner, a social matter with no bearing on the project.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E14",
+        "subject": "DocuSign: IPC 7 payment release requires your signature",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email uses the AED 930,000 deduction as a phishing lure, directing the recipient to a non-DocuSign domain and threatening cancellation within 24 hours without providing a credible payment release.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      }
+    ],
+    [
+      {
+        "key": "E1",
+        "subject": "Building D dewatering \u2014 weekly records",
+        "expected": "Unforeseen groundwater at Building D",
+        "got": "Unforeseen groundwater at Building D",
+        "correct": true,
+        "reason": "The Engineer\u2019s Representative follows up on the notice for Unforeseen groundwater at Building D by requesting two weeks of pumping hours, daily D3\u2013D7 standpipe levels and plant records.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E2",
+        "subject": "EI-044 podium waterproofing \u2014 proposal outstanding",
+        "expected": "Podium waterproofing change (EI-044)",
+        "got": "Podium waterproofing change (EI-044)",
+        "correct": true,
+        "reason": "The Engineer\u2019s Representative requests the outstanding Sub-Clause 13.3 proposal, including programme effect and price, for Podium waterproofing change (EI-044).",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E3",
+        "subject": "IPC 7 deductions \u2014 what we need to release them",
+        "expected": "IPC 7 certified short",
+        "got": "IPC 7 certified short",
+        "correct": true,
+        "reason": "The email concerns \u201cIPC 7 certified short\u201d and specifies the evidence needed to certify AED 320,000 for materials in IPC 8 and the contractual basis for reconsidering AED 610,000 in preliminaries.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E4",
+        "subject": "TC-1 slewing gearbox \u2014 shipping update",
+        "expected": "Tower crane TC-1 breakdown",
+        "got": "Tower crane TC-1 breakdown",
+        "correct": true,
+        "reason": "The email updates Tower crane TC-1 breakdown by confirming shipment of the replacement slewing gearbox and estimating that TC-1 will return to service in 9 to 10 days.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E5",
+        "subject": "Engineer's Instruction EI-047 \u2014 lobby floor finish",
+        "expected": "New event (Lobby floor change (EI-047))",
+        "got": "New event (EI-047: Marble flooring for Towers A and B)",
+        "correct": true,
+        "reason": "EI-047 changes the lobby floor finish and is distinct from the Podium waterproofing change (EI-044).",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 8
+      },
+      {
+        "key": "E6",
+        "subject": "Northern access road closed 10 to 14 December",
+        "expected": "New event (Northern access road closure)",
+        "got": "New event (Northern access road closure, 10\u201314 December)",
+        "correct": true,
+        "reason": "The closure restricts site deliveries, and no listed event concerns site access.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 6
+      },
+      {
+        "key": "E7",
+        "subject": "Rebar price increase from 1 January",
+        "expected": "New event (Rebar price increase)",
+        "got": "New event (12% rebar price increase from 1 January)",
+        "correct": true,
+        "reason": "The increase and order deadline affect rebar procurement costs, an issue not covered by any listed event.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 7
+      },
+      {
+        "key": "E8",
+        "subject": "Level 12 transfer slab \u2014 still no reinforcement drawings",
+        "expected": "New event (Late Level 12 transfer slab drawings)",
+        "got": "New event (Tower B Level 12 reinforcement drawings outstanding)",
+        "correct": true,
+        "reason": "The constraint is missing reinforcement drawings, not the material cost issue recorded under Rebar price increase, and no listed event covers it.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": 7
+      },
+      {
+        "key": "E9",
+        "subject": "Invoice INV-2291 \u2014 dewatering pump hire, Building D",
+        "expected": "Unforeseen groundwater at Building D",
+        "got": "Unforeseen groundwater at Building D",
+        "correct": true,
+        "reason": "Invoice INV-2291 documents AED 50,400 plus VAT in pump and settlement tank hire costs for Unforeseen groundwater at Building D.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E10",
+        "subject": "Minutes of Progress Meeting No. 18",
+        "expected": "Unforeseen groundwater at Building D + Podium waterproofing change (EI-044) + IPC 7 certified short + Tower crane TC-1 breakdown",
+        "got": "Unforeseen groundwater at Building D + Podium waterproofing change (EI-044) + IPC 7 certified short + Tower crane TC-1 breakdown",
+        "correct": true,
+        "reason": "The meeting assigns four actions: weekly dewatering records for Unforeseen groundwater at Building D; a proposal for Podium waterproofing change (EI-044); a deductions review upon receipt of delivery notes for IPC 7 certified short; and a recovery plan for Tower crane TC-1 breakdown.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E11",
+        "subject": "Your free pass to Big 5 Construct 2026",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email promotes free registration for Big 5 Construct 2026 and does not address any project issue.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E12",
+        "subject": "Your parcel is on its way",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The delivery alert does not identify the parcel\u2019s contents or link it to any project work.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E13",
+        "subject": "Year-end dinner \u2014 please RSVP",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email requests attendance and dietary details for a staff dinner and raises no project issue.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      },
+      {
+        "key": "E14",
+        "subject": "DocuSign: IPC 7 payment release requires your signature",
+        "expected": "Not relevant",
+        "got": "Not relevant",
+        "correct": true,
+        "reason": "The email uses the AED 930,000 deduction from \u201cIPC 7 certified short\u201d as a phishing lure, directing the recipient to an unverified sign-in site under threat of cancellation rather than providing a genuine payment record.",
+        "ai_available": true,
+        "score": 1.0,
+        "title_words": null
+      }
+    ]
+  ],
+  "summary": {
+    "per_email": {
+      "E1": 3,
+      "E2": 3,
+      "E3": 3,
+      "E4": 3,
+      "E5": 3,
+      "E6": 3,
+      "E7": 3,
+      "E8": 3,
+      "E9": 3,
+      "E10": 3,
+      "E11": 3,
+      "E12": 3,
+      "E13": 3,
+      "E14": 3
+    },
+    "correct": 42,
+    "possible": 42,
+    "accuracy": 100.0,
+    "long_titles": 0,
+    "new_event_titles": 12
+  }
+}
