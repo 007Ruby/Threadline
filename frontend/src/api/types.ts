@@ -120,6 +120,21 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   binned_at?: string | null;
   // Every reference in the event's records.
   references?: string[];
+  facts?: Fact[];
+}
+
+export interface Fact {
+  id: string;
+  kind: "date" | "cost" | "amount" | "duration";
+  label: string;
+  value: string;
+  quote: string;
+  status: "suggested" | "confirmed" | "dismissed";
+  item_id: string;
+  item_title: string;
+  date: string | null;
+  number: string | null;
+  currency: string;
 }
 
 export interface BinnedEvent {

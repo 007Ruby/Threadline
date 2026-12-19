@@ -126,6 +126,9 @@ class ContextBuilder:
             body = full[:MAX_RECORD_CHARS] + ("…" if len(full) > MAX_RECORD_CHARS else "")
             item_key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk))
             lines.append(f"[{item_key}] {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
+        # Facts a person has confirmed, with the record each came from, so drafts can cite them.
+        for fact in event.facts.filter(status="confirmed").select_related("item").order_by("kind", "value_date"):
+            lines.append(f"Confirmed {fact.get_kind_display().lower()}: {fact.label}: {fact.value} (from \"{fact.item.title}\")")
         for deadline in event.deadlines.order_by("due_date"):
             lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
         return "\n".join(lines)

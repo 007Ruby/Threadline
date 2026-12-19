@@ -12,7 +12,8 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
-from records.models import AISuggestion, Attachment, Deadline, Event, Item, ItemEventLink
+from records.facts import decide_fact, find_facts, refresh_facts
+from records.models import AISuggestion, Attachment, Deadline, Event, Fact, Item, ItemEventLink
 from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
@@ -70,6 +71,7 @@ class EventDetailView(ProjectAPIView):
             "timeline": selectors.build_timeline(event),
             "suggested_due_dates": selectors.due_date_suggestions(event),
             "references": selectors.event_references(event),
+            "facts": selectors.event_facts(event),
         })
 
     def patch(self, request, project_id, event_id):
@@ -128,6 +130,26 @@ class EventDueDateCheckView(EventDetailView):
         except AIServiceError:
             return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
         return Response({"found": len(created)})
+
+
+class EventFactFindView(EventDetailView):
+    """Read the event's records for facts now, including ones filed before facts were found."""
+
+    def post(self, request, project_id, event_id):
+        try:
+            found = find_facts(self.get_event(event_id), get_provider())
+        except AINotConfigured as error:
+            return Response({"detail": str(error)}, status=503)
+        return Response({"found": found})
+
+
+class FactDecisionView(ProjectAPIView):
+    def post(self, request, project_id, fact_id):
+        fact = get_object_or_404(Fact, pk=fact_id, project=self.project, event__binned_at__isnull=True)
+        status = request.data.get("status")
+        if status not in Fact.Status.values:
+            raise ValidationError({"status": "Choose confirmed, dismissed or suggested."})
+        return Response(selectors.fact_data(decide_fact(request.user, fact, status)))
 
 
 class DueDateSuggestionView(ProjectAPIView):
@@ -248,9 +270,10 @@ class ItemLinkView(ItemActionView):
         serializer.is_valid(raise_exception=True)
         item = self.get_item(item_id)
         added = services.file_item(request.user, item, serializer.validated_data["events"])
-        # A newly filed record may start a contract period, so look for new due dates in each new event.
+        # A newly filed record may start a contract period, and holds facts about the event, so read it for both.
         for event in added:
             run_after_commit(refresh_due_dates, str(event.pk))
+            run_after_commit(refresh_facts, str(event.pk), str(item.pk))
         return self.respond(item)
 
 

@@ -7,6 +7,8 @@ urlpatterns = [
     path("events/<uuid:event_id>/", api.EventDetailView.as_view()),
     path("events/<uuid:event_id>/actions/", api.EventActionView.as_view()),
     path("events/<uuid:event_id>/restore/", api.EventRestoreView.as_view()),
+    path("events/<uuid:event_id>/facts/find/", api.EventFactFindView.as_view()),
+    path("facts/<uuid:fact_id>/", api.FactDecisionView.as_view()),
     path("events/<uuid:event_id>/deadlines/", api.EventDeadlineView.as_view()),
     path("events/<uuid:event_id>/suggest-due-dates/", api.EventDueDateCheckView.as_view()),
     path("deadlines/<uuid:deadline_id>/", api.DeadlineDetailView.as_view()),

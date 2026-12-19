@@ -509,3 +509,19 @@ a.bin-title:hover { color: var(--line); }
 /* References: the document numbers that tie records together. */
 .references { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip.reference { padding-right: 10px; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 0.01em; }
+
+/* Fact sheet: what the records say, each fact tied to its words and its record. */
+.fact-sheet { display: grid; gap: 10px; padding: 1rem; border-radius: var(--radius); background: var(--paper); }
+.fact-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.fact-group { display: grid; gap: 4px; }
+.fact-group h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.facts { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fact { display: grid; gap: 6px; padding: 0.5rem 0.7rem; border-radius: var(--radius-control); background: var(--sheet); box-shadow: var(--shadow-card); }
+.fact-suggested { box-shadow: inset 0 0 0 1px var(--rule); background: transparent; border: 1px dashed #b8c0c9; }
+.fact-dismissed { opacity: 0.55; }
+.fact-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fact-label { font-weight: 600; }
+.fact-value { font-variant-numeric: tabular-nums; font-weight: 700; }
+.fact-quote { margin: 0; padding-left: 10px; border-left: 3px solid var(--rule); color: var(--ink-soft); font-size: 0.8125rem; }
+.fact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-ok { background: var(--ok-tint); color: var(--ok); }

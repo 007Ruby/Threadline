@@ -9,6 +9,7 @@ import { Breadcrumbs } from "../app/Breadcrumbs";
 import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
+import { FactSheet } from "./event/FactSheet";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
@@ -420,6 +421,7 @@ export function EventDetailPage() {
             <dd>{nextDue ? <>{formatDate(nextDue)} <span className={`small next-due-${timeLeft(nextDue).urgency}`}>{timeLeft(nextDue).text}</span></> : "None"}</dd>
           </div>
         </dl>
+        <FactSheet eventId={event.id} facts={event.facts ?? []} readOnly={binned} onShowRecord={reveal} />
         {!binned && (event.suggested_due_dates ?? []).length > 0 && (
           <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
             <h2>Suggested due dates</h2>
