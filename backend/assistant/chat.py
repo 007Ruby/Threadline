@@ -86,7 +86,7 @@ def _save_draft(user, project, skill, answer, event, suggested):
     """
     item = Item.objects.create(
         project=project, type=Item.Type.DOCUMENT, title=f"{skill.label} (draft)", body=answer,
-        occurred_at=timezone.now(), created_by=user,
+        occurred_at=timezone.now(), created_by=user, owner=user,
     )
     DocumentVersion.objects.create(item=item, kind=skill.document_kind, body=answer)
     if event:

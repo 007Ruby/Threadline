@@ -18,10 +18,12 @@ def test_mailbox_inherits_the_projects_company(project, user, company):
     assert mailbox.company == company
 
 
-def test_project_cannot_have_two_mailboxes(project, user, other_project):
+def test_each_member_has_their_own_mailbox_but_only_one(project, user, colleague):
     MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
+    MailboxConnection.objects.create(project=project, user=colleague, connected_at=timezone.now())
+    assert project.mailboxes.count() == 2
     with pytest.raises(IntegrityError):
-        MailboxConnection.objects.create(project=project, user=other_project.owner, connected_at=timezone.now())
+        MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
 
 
 def test_one_person_can_set_up_mailboxes_for_two_projects(project, user, other_project):

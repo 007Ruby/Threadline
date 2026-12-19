@@ -70,9 +70,16 @@ def test_only_the_secret_hash_is_stored(forwarding, project):
     assert mailbox.address == "commercial@buildco.example"
 
 
-def test_members_can_see_but_not_change_forwarding(manager_api, project, colleague):
+def test_each_member_forwards_their_own_mailbox(client, forwarding, project, user, colleague):
     ProjectMembership.objects.create(project=project, user=colleague)
     member = api_client(colleague)
-    assert member.get(f"/api/projects/{project.pk}/forwarding/").json()["can_manage"] is False
-    assert member.post(f"/api/projects/{project.pk}/forwarding/", {"address": "a@b.example"}, format="json").status_code == 403
-    assert member.delete(f"/api/projects/{project.pk}/forwarding/").status_code == 403
+    # A member sees only their own forwarding, so the manager's address isn't shown.
+    assert member.get(f"/api/projects/{project.pk}/forwarding/").json() == {"active": False, "address": ""}
+    theirs = member.post(f"/api/projects/{project.pk}/forwarding/", {"address": "Noor@BuildCo.example"}, format="json").json()["url"]
+    assert post(client, theirs).status_code == 200
+    assert post(client, forwarding).status_code == 200
+    owners = {m.user: m.address for m in MailboxConnection.objects.filter(project=project)}
+    assert owners == {user: "commercial@buildco.example", colleague: "noor@buildco.example"}
+    # Turning theirs off leaves the manager's working.
+    member.delete(f"/api/projects/{project.pk}/forwarding/")
+    assert post(client, theirs).status_code == 404
