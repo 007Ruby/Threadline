@@ -50,8 +50,10 @@ class PromptContext:
 
 
 class ContextBuilder:
-    def __init__(self, project, user, provider):
+    def __init__(self, project, user, provider, shared_only=False):
+        """shared_only builds from shared records alone, for output that may be published, such as a claim or RFI."""
         self.project, self.user, self.provider = project, user, provider
+        self.audience = None if shared_only else user
         self.sources = {}
         self.counters = {}
 
@@ -129,7 +131,7 @@ class ContextBuilder:
         key = getattr(self, "event_keys", {}).get(event.pk) or self._add("E", kind="event", label=event.title, event_id=str(event.pk))
         lines = [f"Event [{key}] {event.title}: {event.description or 'no description'}"]
         links = (
-            event.item_links.filter(unlinked_at__isnull=True).filter(links_for_audience(self.user))
+            event.item_links.filter(unlinked_at__isnull=True).filter(links_for_audience(self.audience))
             .select_related("item").order_by("item__occurred_at")
         )
         for link in links[:MAX_RECORDS_PER_EVENT]:
@@ -142,7 +144,7 @@ class ContextBuilder:
             mark = f" {PRIVATE_MARK}" if item.private else ""
             lines.append(f"[{item_key}]{mark} {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
         # Facts a person has confirmed, with the record each came from, so drafts can cite them.
-        facts = event.facts.filter(status="confirmed").filter(Q(item__private=False) | Q(item__owner=self.user))
+        facts = event.facts.filter(status="confirmed").filter(Q(item__private=False) | Q(item__owner=self.audience))
         for fact in facts.select_related("item").order_by("kind", "value_date"):
             mark = f" {PRIVATE_MARK}" if fact.item.private else ""
             lines.append(f"Confirmed {fact.get_kind_display().lower()}:{mark} {fact.label}: {fact.value} (from \"{fact.item.title}\")")
@@ -152,6 +154,8 @@ class ContextBuilder:
 
     def _inbox(self):
         """Items waiting in Action required, so the chatbot can answer about what's still undecided."""
+        if self.audience is None:
+            return ""  # Unfiled items are private, so they never feed output meant for sharing.
         waiting = (
             # The asker's own unfiled items only. Nobody else can see them, so each is private.
             Item.objects.filter(

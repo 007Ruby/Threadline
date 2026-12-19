@@ -10,6 +10,7 @@ import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
 import { ClaimPackButton } from "./event/ClaimPackButton";
+import { DocumentsPanel } from "./event/DocumentsPanel";
 import { EvidencePanel } from "./event/EvidencePanel";
 import { FactSheet } from "./event/FactSheet";
 import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
@@ -396,7 +397,7 @@ export function EventDetailPage() {
           {!binned && (
             <div className="event-actions">
               <DueDateCheck eventId={event.id} />
-              <ClaimPackButton eventId={event.id} />
+              <ClaimPackButton eventId={event.id} ready={Boolean(event.has_published_claim)} />
               <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
                 {event.status === "open" ? "Close event" : "Reopen event"}
               </button>
@@ -429,6 +430,7 @@ export function EventDetailPage() {
         </dl>
         <FactSheet eventId={event.id} facts={event.facts ?? []} readOnly={binned} onShowRecord={reveal} />
         <EvidencePanel eventId={event.id} check={event.evidence_check ?? null} nudges={event.evidence_nudges ?? []} readOnly={binned} onShowRecord={reveal} />
+        <DocumentsPanel eventId={event.id} published={event.published ?? []} readOnly={binned} onShowRecord={reveal} />
         {!binned && (event.suggested_due_dates ?? []).length > 0 && (
           <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
             <h2>Suggested due dates</h2>

@@ -141,7 +141,14 @@ def test_sorting_a_colleagues_email_never_uses_them(team, project, user):
 
 
 def test_a_claim_pack_never_contains_them(team, user, monkeypatch):
-    provider = Recorder('{"sections": [{"heading": "Background", "paragraphs": ["Water was found."]}]}')
+    from records.drafts import publish, write_draft
+
+    # Noor writes and publishes the claim: even her draft reads shared records only.
+    draft = write_draft(team.secret.owner, team.event, "claim", Recorder(lambda p: json.dumps(
+        {"title": "Groundwater claim", "body": "Water was found [S1]."}
+    )))
+    publish(team.secret.owner, draft)
+    provider = Recorder()
     monkeypatch.setattr(claim_pack, "get_provider", lambda: provider)
     content, _ = claim_pack.build_claim_pack(user, team.event)
     pack = zipfile.ZipFile(io.BytesIO(content))
@@ -149,6 +156,20 @@ def test_a_claim_pack_never_contains_them(team, user, monkeypatch):
     everything = names + " ".join(pack.read(name).decode("latin-1") for name in pack.namelist())
     assert "Site report" in names
     assert PRIVATE_MARK not in everything and "Pumping logs" not in everything
+    assert not provider.leaked()
+
+
+def test_drafts_read_shared_records_only_even_for_the_owner_of_private_ones(team, colleague):
+    from records.drafts import write_draft
+
+    provider = Recorder('{"title": "Claim", "body": "x"}')
+    write_draft(colleague, team.event, "claim", provider)
+    assert provider.prompts and not provider.leaked()
+
+
+def test_a_chat_skill_reads_shared_records_only_even_in_the_owners_chat(team, project, colleague):
+    provider = Recorder("Draft RFI [I1].")
+    chat.ask(colleague, project, provider, "Draft an RFI", skill_key="rfi", event_ids=[team.event.pk])
     assert not provider.leaked()
 
 

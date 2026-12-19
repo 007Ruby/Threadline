@@ -5,15 +5,15 @@ import { afterEach, expect, test, vi } from "vitest";
 import { renderInProject } from "../test/project";
 import { EventDetailPage } from "./EventDetailPage";
 
-const EVENT = (binned: boolean) => ({
+const EVENT = (binned: boolean, published = true) => ({
   id: "e1", title: "Groundwater", description: "", occurred_on: null, status: "open", timeline: [],
-  binned_at: binned ? "2026-12-17T00:00:00Z" : null,
+  binned_at: binned ? "2026-12-17T00:00:00Z" : null, has_published_claim: published,
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
 /** Serve the event as JSON and the claim pack as a named zip, keeping each request. */
-function serve(binned = false) {
+function serve(binned = false, published = true) {
   const calls: { path: string; init: RequestInit | undefined }[] = [];
   document.cookie = "csrftoken=token-1";
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
@@ -21,7 +21,8 @@ function serve(binned = false) {
     if (path.endsWith("/claim-pack/")) {
       return new Response("PK", { headers: { "Content-Disposition": 'attachment; filename="Claim pack - Groundwater.zip"' } });
     }
-    return new Response(JSON.stringify(EVENT(binned)));
+    if (path.endsWith("/drafts/")) return new Response("[]");
+    return new Response(JSON.stringify(EVENT(binned, published)));
   }));
   return calls;
 }
@@ -47,4 +48,12 @@ test("a binned event can't be exported", async () => {
   renderInProject(<Routes><Route path="/events/:eventId" element={<EventDetailPage />} /></Routes>, "/events/e1");
   expect(await screen.findByRole("heading", { name: "Groundwater" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Export claim pack" })).not.toBeInTheDocument();
+});
+
+test("the export waits until a claim is published", async () => {
+  serve(false, false);
+  renderInProject(<Routes><Route path="/events/:eventId" element={<EventDetailPage />} /></Routes>, "/events/e1");
+  const button = await screen.findByRole("button", { name: "Export claim pack" });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("title", "Publish a claim to this event first");
 });

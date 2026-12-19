@@ -29,6 +29,9 @@ urlpatterns = [
     path("items/<uuid:item_id>/privacy/", api.ItemPrivacyView.as_view()),
     path("items/<uuid:item_id>/duplicate/", api.ItemDuplicateView.as_view()),
     path("nudges/<uuid:nudge_id>/dismiss/", api.EvidenceNudgeDismissView.as_view()),
+    path("events/<uuid:event_id>/drafts/", api.EventDraftsView.as_view()),
+    path("drafts/<uuid:draft_id>/", api.DraftDetailView.as_view()),
+    path("drafts/<uuid:draft_id>/publish/", api.DraftPublishView.as_view()),
     path("brief/", api.BriefView.as_view()),
     path("calendar/", api.CalendarView.as_view()),
 ]
