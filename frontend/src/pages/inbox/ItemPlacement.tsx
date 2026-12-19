@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { EventRef, EventSummary, Item, Suggestion } from "../../api/types";
+import type { DuplicateMatch, EventRef, EventSummary, Item, Suggestion } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
@@ -45,7 +45,29 @@ function useItemActions(projectId: string) {
     relevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "relevant"), "POST")),
     bin: useProjectMutation(projectId, (itemId: string) => sendJson(projectPath(projectId, `items/${itemId}/`), "DELETE")),
     restore: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "restore"), "POST")),
+    duplicate: useProjectMutation(projectId, ({ itemId, of }: { itemId: string; of: string }) => sendJson(path(itemId, "duplicate"), "POST", { of })),
   };
+}
+
+/** A copy of something the person can already see. They decide: set it aside, or file it anyway. */
+function DuplicateNote({ match, onNotNeeded, onFileAnyway }: { match: DuplicateMatch; onNotNeeded: () => void; onFileAnyway: () => void }) {
+  const where = match.events.length ? ` under ${names(match.events)}` : "";
+  const who = match.owner === "you" ? "You" : match.owner;
+  return (
+    <div className="duplicate-note" role="note">
+      <p>
+        {match.how === "exact" ? (
+          <>{who} already filed this email{where}.</>
+        ) : (
+          <>This looks like a forwarded copy of “{match.title}”, which {match.owner === "you" ? "you" : match.owner} filed{where}.</>
+        )}
+      </p>
+      <div className="row">
+        <button type="button" className="btn btn-primary" onClick={onNotNeeded}>Not needed</button>
+        <button type="button" className="btn" onClick={onFileAnyway}>File anyway</button>
+      </div>
+    </div>
+  );
 }
 
 function SuggestionNote({ suggestion }: { suggestion: Suggestion }) {
@@ -89,6 +111,8 @@ export function ItemPlacement(props: {
   // Filing shares with the project unless this is ticked. Already-filed items start with their current setting.
   const [keepPrivate, setKeepPrivate] = useState(Boolean(item.private));
   const [query, setQuery] = useState("");
+  const [fileAnyway, setFileAnyway] = useState(false);
+  const duplicate = unfiled && !fileAnyway ? item.duplicate ?? null : null;
   const failure = Object.values(actions).find((action) => action.isError);
   const yours = item.tab === "you";
   const setAside = item.tab === "not_relevant" || (yours && Boolean(item.not_relevant));
@@ -151,9 +175,16 @@ export function ItemPlacement(props: {
     };
   });
 
+  const notNeeded = (match: DuplicateMatch) =>
+    actions.duplicate.mutateAsync({ itemId: item.id, of: match.item_id }).then(() => {
+      toast({ message: `Set aside as a copy of “${match.title}”.`, onAction: () => actions.relevant.mutate(item.id) });
+      onDone();
+    }, () => undefined);
+
   if (setAside) {
     return (
       <div className="placement">
+        {item.duplicate_of && <p className="small quiet">Not needed: a copy of “{item.duplicate_of.title}”.</p>}
         {item.suggestion?.type === "not_relevant" && (
           <div className="suggestion"><p>Filed here by the AI.</p><p className="quiet small">{item.suggestion.reason}</p></div>
         )}
@@ -171,6 +202,16 @@ export function ItemPlacement(props: {
   return (
     <div className="placement">
       {justCreated && <p className="notice-ok" role="status">Event created and ticked below. Select File to save.</p>}
+      {duplicate && (
+        <DuplicateNote
+          match={duplicate}
+          onNotNeeded={() => notNeeded(duplicate)}
+          onFileAnyway={() => {
+            setFileAnyway(true);
+            if (duplicate.events.length) setTicked(duplicate.events.map((event) => event.id));
+          }}
+        />
+      )}
       {!justCreated && unfiled && item.suggestion && <SuggestionNote suggestion={item.suggestion} />}
       {failure && <Failed error={failure.error} />}
       {!unfiled && (

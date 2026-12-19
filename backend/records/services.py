@@ -242,9 +242,20 @@ def mark_not_relevant(actor, item):
 
 
 @transaction.atomic
+def mark_duplicate(actor, item, original):
+    """The owner's copy isn't needed, because they can already see the original. It goes to Not relevant."""
+    mark_not_relevant(actor, item)
+    item.duplicate_of = original
+    item.save(update_fields=["duplicate_of", "updated_at"])
+    record_audit(actor, "item.marked_duplicate", item, original=str(original.pk))
+    return item
+
+
+@transaction.atomic
 def mark_relevant(actor, item):
     """Move an item back to Action required. If the AI filed it as not relevant, that counts as a wrong call."""
     item.not_relevant = False
+    item.duplicate_of = None
     item.save()
     _decide(actor, _auto_not_relevant(item), lambda suggestion: False)
     record_audit(actor, "item.marked_relevant", item)

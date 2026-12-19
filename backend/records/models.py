@@ -61,6 +61,8 @@ class Item(ProjectOwnedModel):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="owned_items")
     # "Keep private": once filed, only the owner sees it. Unfiled items are private anyway. See records/visibility.py.
     private = models.BooleanField(default=False)
+    # Set when the owner marks their copy "not needed" because it duplicates this item. See records/duplicates.py.
+    duplicate_of = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]
@@ -342,3 +344,14 @@ class EvidenceNudge(ProjectOwnedModel):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
     need = models.CharField(max_length=200)
     dismissed = models.BooleanField(default=False)
+
+
+class DuplicateCheck(ProjectOwnedModel):
+    """The AI's answer to "is this forward a copy of that email?", so it's asked once per pair."""
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
+    candidate = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
+    is_copy = models.BooleanField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item", "candidate"], name="one_duplicate_check_per_pair")]
