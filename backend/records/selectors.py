@@ -127,7 +127,7 @@ def _with_placement(items):
     return (
         items.filter(type__in=[Item.Type.MANUAL, Item.Type.EMAIL], binned_at__isnull=True)
         .exclude(pk__in=only_in_bin)
-        .select_related("email", "owner")
+        .select_related("email", "owner", "duplicate_of")
         .prefetch_related(
             Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"),
             # Every event the item is filed under, in the order it was filed.

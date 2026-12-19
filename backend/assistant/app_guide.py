@@ -24,6 +24,10 @@ Who sees what
   private and unfiled records; each such citation carries a lock and the answer lists them, so you don't paste them
   into shared work. Due dates, evidence checks, drafts and claim packs use shared records only.
 - After an evidence check, if one of your private records may fill a gap, only you see a note offering to share it.
+- When several colleagues were copied on an email, each gets their own copy. Once one is filed and shared, the others
+  see "already filed" with where it lives, matched exactly by the email's Message-ID and sender. Forwarded copies are
+  spotted by subject and quoted text. Choose "Not needed" to set your copy aside, or "File anyway". The warning only
+  compares with items you can already see, so it never reveals a colleague's private or unfiled copy.
 
 Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.

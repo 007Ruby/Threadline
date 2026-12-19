@@ -27,7 +27,7 @@ from records.serializers import (
     EventSummarySerializer,
     ItemSerializer,
     ItemWriteSerializer,
-    LinkSerializer, PrivacySerializer, UnlinkSerializer,
+    DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
 
 
@@ -354,6 +354,19 @@ class ItemNotRelevantView(ItemActionView):
             return self.respond(services.mark_not_relevant(request.user, self.get_own_item(item_id)))
         except services.CitedByPublished as error:
             raise ValidationError({"detail": str(error)}) from error
+
+
+class ItemDuplicateView(ItemActionView):
+    """Mark your copy not needed, because it duplicates an item you can already see."""
+
+    def post(self, request, project_id, item_id):
+        item = self.get_own_item(item_id)
+        serializer = DuplicateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        original = get_object_or_404(selectors.seen_items(self.project, request.user), pk=serializer.validated_data["of"])
+        if original.pk == item.pk:
+            raise ValidationError({"of": "Choose a different item."})
+        return self.respond(services.mark_duplicate(request.user, item, original))
 
 
 class ItemPrivacyView(ItemActionView):

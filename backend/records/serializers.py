@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError
 from rest_framework import serializers
 
+from records.duplicates import find_duplicate
+from records.visibility import can_see
 from records.models import Deadline, Event, Item
 from records.selectors import item_tab
 
@@ -78,7 +80,28 @@ class ItemSerializer(serializers.ModelSerializer):
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
             "not_relevant", "events", "files", "suspicious_reason", "references", "private", "owner", "mine",
+            "duplicate", "duplicate_of",
         ]
+
+    duplicate = serializers.SerializerMethodField()
+    duplicate_of = serializers.SerializerMethodField()
+
+    def get_duplicate(self, item):
+        """A visible item this unfiled email copies, so its owner can decide whether to file it anyway."""
+        request = self.context.get("request")
+        detail = getattr(item, "email", None)
+        if request is None or item.duplicate_of_id or getattr(item, "active_event_id", None):
+            return None
+        if detail is None or detail.direction != "received":
+            return None
+        return find_duplicate(item, request.user)
+
+    def get_duplicate_of(self, item):
+        """What the owner marked this a copy of, if they can still see it."""
+        request = self.context.get("request")
+        if not item.duplicate_of_id or request is None or not can_see(request.user, item.duplicate_of):
+            return None
+        return {"item_id": str(item.duplicate_of_id), "title": item.duplicate_of.title}
 
     owner = serializers.SerializerMethodField()
     mine = serializers.SerializerMethodField()
@@ -161,6 +184,10 @@ class LinkSerializer(serializers.Serializer):
 
 class PrivacySerializer(serializers.Serializer):
     private = serializers.BooleanField()
+
+
+class DuplicateSerializer(serializers.Serializer):
+    of = serializers.UUIDField()
 
 
 class UnlinkSerializer(serializers.Serializer):
