@@ -178,6 +178,22 @@ def build_timeline(event):
     return sorted(entries, key=lambda entry: entry["date"], reverse=True)
 
 
+def fact_data(fact):
+    return {
+        "id": str(fact.pk), "kind": fact.kind, "label": fact.label, "value": fact.value, "quote": fact.quote,
+        "status": fact.status, "item_id": str(fact.item_id), "item_title": fact.item.title,
+        "date": fact.value_date, "number": str(fact.value_number) if fact.value_number is not None else None,
+        "currency": fact.currency,
+    }
+
+
+def event_facts(event):
+    """The event's facts, dates in order first, then the rest by kind. Records no longer filed here drop out."""
+    filed = visible_links().filter(event=event).values("item_id")
+    facts = event.facts.filter(item_id__in=filed).select_related("item").order_by("kind", "value_date", "created_at")
+    return [fact_data(fact) for fact in facts]
+
+
 def event_references(event):
     """Every reference in the event's records, in the order they first appear."""
     found = []

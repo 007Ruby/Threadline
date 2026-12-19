@@ -52,6 +52,9 @@ Events
   checks the quote is really in the clause, and calculates the date itself. A person confirms or dismisses each one.
 - Every red due date has a "Why?" button. It shows the clause and its quoted words, the record that started the
   clock, and whether the AI suggested it or a person entered it, with links that open and highlight both.
+- Each event has a fact sheet: dates, costs, amounts and durations the AI found in its records, each with the
+  exact words it came from and a link to the record. Facts stay suggestions until someone confirms them, and only
+  confirmed facts are used in drafts and the claim pack. "Find facts" reads records filed before facts were found.
 - An event's page starts with a summary: its status, how many records it has, its open due dates and the next one.
 - Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note, Draft or
   Due date. A record filed under other events too shows them under "Also in", with links.

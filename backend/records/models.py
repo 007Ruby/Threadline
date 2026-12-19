@@ -276,3 +276,42 @@ class DocumentVersion(CompanyOwnedModel):
             if stored.status == self.Status.ISSUED:
                 raise ValueError("Issued versions cannot change. Create a new version instead.")
         super().save(*args, **kwargs)
+
+
+class Fact(ProjectOwnedModel):
+    """A date, cost, amount or duration the AI found in a record, with its exact quote. Used once a person confirms it."""
+
+    class Kind(models.TextChoices):
+        DATE = "date", "Date"
+        COST = "cost", "Cost"
+        AMOUNT = "amount", "Amount"
+        DURATION = "duration", "Duration"
+
+    class Status(models.TextChoices):
+        SUGGESTED = "suggested", "Suggested"
+        CONFIRMED = "confirmed", "Confirmed"
+        DISMISSED = "dismissed", "Dismissed"
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="facts")
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="facts")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    label = models.CharField(max_length=150)
+    value = models.CharField(max_length=150)
+    quote = models.TextField()
+    # The value in a form that can be sorted and added up: a date, or a number with its currency (or days).
+    value_date = models.DateField(null=True, blank=True)
+    value_number = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUGGESTED)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+
+class FactScan(ProjectOwnedModel):
+    """A record already read for facts about an event, so it isn't read again even if it held none."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="+")
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event", "item"], name="one_fact_scan_per_record_event")]
