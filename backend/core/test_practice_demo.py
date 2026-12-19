@@ -37,6 +37,8 @@ def test_waiting_emails_arrive_in_the_inbox_as_if_emailed(user):
     assert minutes.from_to_cc["from"].startswith("Layla Nasser") and minutes.direction == "received"
     reply = Item.objects.get(project=project(user), title="RE: Building D dewatering — weekly records")
     assert reply.responds_to.title == "Building D dewatering — weekly records"
+    invoice = Item.objects.get(project=project(user), title__startswith="Invoice INV-2291")
+    assert "Total due: AED 52,920.00" in invoice.attachments.get().text
     # Every email went through the real intake, so each has a suggestion.
     assert AISuggestion.objects.filter(project=project(user), item__isnull=False).count() >= 18
 
