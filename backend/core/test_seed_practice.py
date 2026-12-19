@@ -39,7 +39,7 @@ def test_adds_the_project_to_the_account_with_its_email(user, seeded):
 
 
 def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
-    tabs = {item.title: item_tab(item) for item in inbox_items(seeded)}
+    tabs = {item.title: item_tab(item) for item in inbox_items(seeded, seeded.owner)}
     assert tabs["Interim Statement No. 7"] == "you"
     assert tabs["Office parking passes for January"] == "not_relevant"
     sent = Item.objects.get(project=seeded, title="Interim Statement No. 7").email
@@ -74,4 +74,4 @@ def test_new_gmail_emails_reach_the_practice_project(seeded):
     imap.add("INBOX", 1, b"From: Ruby <ruby@uni.example>\nTo: ruby@gmail.example\nSubject: Steel price rise\n"
                          b"Message-ID: <steel@x>\n\nRebar is up 12%.")
     sync_mailbox(imap, seeded.mailboxes.get())
-    assert {item.title: item_tab(item) for item in inbox_items(seeded)}["Steel price rise"] == "action"
+    assert {item.title: item_tab(item) for item in inbox_items(seeded, seeded.owner)}["Steel price rise"] == "action"

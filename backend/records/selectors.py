@@ -1,4 +1,7 @@
-"""All reads for the API. Every function starts from a project, so results stay inside it."""
+"""All reads for the API. Every function starts from a project, so results stay inside it.
+
+Functions that show items take the person asking, and show only what records/visibility.py lets them see.
+"""
 from datetime import date, timedelta
 
 from django.db.models import Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery
@@ -6,12 +9,17 @@ from django.db.models.functions import Coalesce
 
 from records.dates import calculate_due_date
 from records.models import AISuggestion, Deadline, EmailDetail, Event, Item, ItemEventLink
+from records.visibility import link_visible_to, visible_items
 
 ACTIVE_LINK = Q(item_links__unlinked_at__isnull=True)
 OPEN_DEADLINE = Q(deadlines__status=Deadline.Status.OPEN)
 
 
-def events_with_summary(project):
+def _person_name(user):
+    return (user.display_name or user.username) if user else ""
+
+
+def events_with_summary(project, user):
     next_open = Deadline.objects.filter(event=OuterRef("pk"), status=Deadline.Status.OPEN, due_date__isnull=False)
     # A subquery, so it can't multiply the other counts' joins.
     waiting = (
@@ -19,9 +27,11 @@ def events_with_summary(project):
             event=OuterRef("pk"), type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING,
         ).values("event").annotate(n=Count("pk")).values("n")
     )
+    # Only records this person can see count, so a colleague's private record leaves no trace.
+    seen = ACTIVE_LINK & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
     return Event.objects.filter(project=project, binned_at__isnull=True).annotate(
-        item_count=Count("item_links", filter=ACTIVE_LINK, distinct=True),
-        last_activity=Max("item_links__item__occurred_at", filter=ACTIVE_LINK),
+        item_count=Count("item_links", filter=seen, distinct=True),
+        last_activity=Max("item_links__item__occurred_at", filter=seen),
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),
         # The due date behind next_due, so its source can be shown.
         next_due_id=Subquery(next_open.order_by("due_date").values("id")[:1]),
@@ -30,9 +40,12 @@ def events_with_summary(project):
     )
 
 
-def _record(item, fallback_event_id):
-    """A record a source points to, with the event it's filed under, for linking straight to it."""
-    if item is None:
+def _record(item, fallback_event_id, user):
+    """A record a source points to, with the event it's filed under, for linking straight to it.
+
+    None when the person can't see the record, so a source never reveals a colleague's private item.
+    """
+    if item is None or not (item.owner_id == user.pk or (not item.private and item.event_links.filter(unlinked_at__isnull=True).exists())):
         return None
     link = item.event_links.filter(unlinked_at__isnull=True).first()
     return {
@@ -41,7 +54,7 @@ def _record(item, fallback_event_id):
     }
 
 
-def due_date_suggestions(event):
+def due_date_suggestions(event, user):
     """Due dates the AI suggested for an event, waiting for a person to confirm or dismiss."""
     suggestions = AISuggestion.objects.filter(
         event=event, type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING
@@ -56,12 +69,12 @@ def due_date_suggestions(event):
             "due_date": calculate_due_date(start, payload["period_days"], payload["day_basis"]),
             "reason": suggestion.reason, "origin": "suggested",
             "clause": {"chunk_id": payload.get("chunk_id"), "label": payload.get("clause_label", ""), "quote": payload.get("quote", "")},
-            "start_record": _record(suggestion.item, event.pk),
+            "start_record": _record(suggestion.item, event.pk, user),
         })
     return result
 
 
-def deadline_source(deadline):
+def deadline_source(deadline, user):
     """Everything behind one due date: the clause, the record that started it, and who confirmed it."""
     suggestion = deadline.suggestion
     clause = None
@@ -73,7 +86,7 @@ def deadline_source(deadline):
         "period_days": deadline.period_days, "day_basis": deadline.day_basis, "status": deadline.status,
         "origin": "ai" if suggestion else "manual", "reason": suggestion.reason if suggestion else "",
         "confirmed_by": deadline.confirmed_by.display_name or deadline.confirmed_by.username,
-        "clause": clause, "start_record": _record(deadline.source_item, deadline.event_id),
+        "clause": clause, "start_record": _record(deadline.source_item, deadline.event_id, user),
         "calculated_due_date": deadline.calculated_due_date,
         "override": {"date": deadline.due_date_override, "reason": deadline.override_reason} if deadline.due_date_override else None,
         "event": {"id": str(deadline.event_id), "title": deadline.event.title},
@@ -88,7 +101,18 @@ def visible_links():
     return ItemEventLink.objects.filter(unlinked_at__isnull=True, event__binned_at__isnull=True)
 
 
-def inbox_items(project):
+def inbox_items(project, user):
+    """The person's own items: an inbox only ever holds emails from their own mailbox and records they made."""
+    return _with_placement(Item.objects.filter(project=project, owner=user))
+
+
+def seen_items(project, user):
+    """Every inbox-style item the person can see, theirs or shared, for opening one by its ID."""
+    return _with_placement(visible_items(user, project))
+
+
+def _with_placement(items):
+    """Emails and manual records, with their suggestions, events and attachments, newest first."""
     active = visible_links().filter(item=OuterRef("pk"))
     # Filed only under binned events: these sit in the Bin with their event, not in the inbox.
     only_in_bin = (
@@ -101,9 +125,9 @@ def inbox_items(project):
     )
     links = visible_links().select_related("event").order_by("linked_at")
     return (
-        Item.objects.filter(project=project, type__in=[Item.Type.MANUAL, Item.Type.EMAIL], binned_at__isnull=True)
+        items.filter(type__in=[Item.Type.MANUAL, Item.Type.EMAIL], binned_at__isnull=True)
         .exclude(pk__in=only_in_bin)
-        .select_related("email")
+        .select_related("email", "owner")
         .prefetch_related(
             Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"),
             # Every event the item is filed under, in the order it was filed.
@@ -140,9 +164,12 @@ def _other_events(event, item_ids):
     return others
 
 
-def build_timeline(event):
-    """Everything on an event as one list, newest first, ordered by when it happened."""
-    links = list(event.item_links.filter(unlinked_at__isnull=True).select_related("item", "item__email"))
+def build_timeline(event, user):
+    """Everything on an event the person can see, newest first, ordered by when it happened."""
+    links = list(
+        event.item_links.filter(unlinked_at__isnull=True).filter(link_visible_to(user))
+        .select_related("item", "item__email", "item__owner")
+    )
     also_in = _other_events(event, [link.item_id for link in links])
     entries = [
         {
@@ -156,6 +183,10 @@ def build_timeline(event):
             # Received or sent, for emails, so the timeline shows who said what.
             "direction": getattr(getattr(link.item, "email", None), "direction", None),
             "also_in": also_in.get(link.item_id, []),
+            # Who it belongs to, whether it's theirs to change, and whether only they can see it.
+            "owner": _person_name(link.item.owner),
+            "mine": link.item.owner_id == user.pk,
+            "private": link.item.private,
         }
         for link in links
     ]
@@ -182,34 +213,42 @@ def fact_data(fact):
     return {
         "id": str(fact.pk), "kind": fact.kind, "label": fact.label, "value": fact.value, "quote": fact.quote,
         "status": fact.status, "item_id": str(fact.item_id), "item_title": fact.item.title,
+        # A fact from a private record is shown only to its owner, and can't be confirmed until it's shared.
+        "private": fact.item.private,
         "date": fact.value_date, "number": str(fact.value_number) if fact.value_number is not None else None,
         "currency": fact.currency,
     }
 
 
-def event_facts(event):
-    """The event's facts, dates in order first, then the rest by kind. Records no longer filed here drop out."""
-    filed = visible_links().filter(event=event).values("item_id")
+def event_facts(event, user):
+    """The event's facts the person can see, dates in order first. Records no longer filed here drop out."""
+    filed = visible_links().filter(event=event).filter(link_visible_to(user)).values("item_id")
     facts = event.facts.filter(item_id__in=filed).select_related("item").order_by("kind", "value_date", "created_at")
     return [fact_data(fact) for fact in facts]
 
 
-def event_references(event):
-    """Every reference in the event's records, in the order they first appear."""
+def event_references(event, user):
+    """Every reference in the event's records the person can see, in the order they first appear."""
     found = []
-    for link in event.item_links.filter(unlinked_at__isnull=True).select_related("item").order_by("item__occurred_at"):
+    links = event.item_links.filter(unlinked_at__isnull=True).filter(link_visible_to(user)).select_related("item")
+    for link in links.order_by("item__occurred_at"):
         found += link.item.references
     return list(dict.fromkeys(found))
 
 
-def bin_contents(project):
-    """Binned events with how many records they hold, and binned items, each newest first."""
+def bin_contents(project, user):
+    """Binned events with how many records the person can see in them, and their own binned items, newest first."""
+    seen = Q(item_links__unlinked_at__isnull=True) & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
     events = (
         Event.objects.filter(project=project, binned_at__isnull=False).select_related("binned_by")
-        .annotate(item_count=Count("item_links", filter=Q(item_links__unlinked_at__isnull=True)))
+        .annotate(item_count=Count("item_links", filter=seen))
         .order_by("-binned_at")
     )
-    items = Item.objects.filter(project=project, binned_at__isnull=False).select_related("binned_by", "email").order_by("-binned_at")
+    # Only unfiled items can be binned, and unfiled items are private, so each person sees only their own.
+    items = (
+        Item.objects.filter(project=project, owner=user, binned_at__isnull=False)
+        .select_related("binned_by", "email").order_by("-binned_at")
+    )
 
     def who(user):
         return user.display_name or user.username if user else ""
@@ -229,8 +268,8 @@ def bin_contents(project):
     }
 
 
-def morning_brief(project, today):
-    items = inbox_items(project)
+def morning_brief(project, today, user):
+    items = inbox_items(project, user)
     return {
         "new_today": items.filter(occurred_at__date=today).count(),
         "decisions_needed": items.filter(active_event_id__isnull=True, not_relevant=False).count(),
@@ -243,7 +282,7 @@ def morning_brief(project, today):
     }
 
 
-def calendar_month(project, year, month):
+def calendar_month(project, year, month, user):
     """Group a month's activity by date. Due dates come first, as they matter most."""
     first = date(year, month, 1)
     last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
@@ -269,12 +308,12 @@ def calendar_month(project, year, month):
         item__occurred_at__date__range=(first, last),
         unlinked_at__isnull=True,
         event__binned_at__isnull=True,
-    ).annotate(item_title=F("item__title"), occurred_at=F("item__occurred_at"))
+    ).filter(link_visible_to(user)).annotate(item_title=F("item__title"), occurred_at=F("item__occurred_at"))
     for link in actions:
         day(link.occurred_at.date())["entries"].append(
             {"id": str(link.item_id), "kind": "action", "label": link.item_title, "event_id": str(link.event_id)}
         )
-    for item in inbox_items(project).filter(occurred_at__date__range=(first, last)):
+    for item in inbox_items(project, user).filter(occurred_at__date__range=(first, last)):
         day(item.occurred_at.date())["items"].append(
             {"id": str(item.pk), "title": item.title, "event_id": str(item.active_event_id) if item.active_event_id else None}
         )

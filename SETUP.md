@@ -154,6 +154,10 @@ Each member forwards their own mailbox, so every email has an owner and stays in
 
 Postmark has to reach the URL over the internet. Locally, run a tunnel such as `ngrok http 8000`, then use the tunnel's address in place of `localhost:5173` in the URL. Add the tunnel's host to `DJANGO_ALLOWED_HOSTS` in `backend/.env`.
 
+### Who sees which emails
+
+Each person's inbox holds only emails from their own mailbox. An unfiled email is visible to nobody else. Filing an email shares it with every project member on its events, unless **Keep private** is ticked, in which case only its owner sees it on those events and colleagues see no sign of it. `records/visibility.py` holds this rule, and every list, count, search, download and AI prompt goes through it.
+
 ### Your Gmail, read directly
 
 `sync_mail` reads a Gmail inbox and sent folder and imports new emails into the project that uses that address. Emails you receive land in **Action required**. Emails you send land in **You**, where they can be filed under events too. Nothing in Gmail is changed: folders are opened read-only and emails are not marked as read.

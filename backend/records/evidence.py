@@ -95,7 +95,9 @@ def latest_check(event):
     check = event.evidence_checks.order_by("-created_at").first()
     if check is None:
         return None
-    titles = {str(link.item_id): link.item.title for link in visible_links().filter(event=event).select_related("item")}
+    # Shared records only: the check is shown to every member.
+    shared = visible_links().filter(event=event, item__private=False).select_related("item")
+    titles = {str(link.item_id): link.item.title for link in shared}
     return {
         "checked_at": check.created_at, "summary": check.summary,
         "needs": [

@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from audit.services import record_audit
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
 from records.references import refresh_references
+from records import visibility
 
 PLACEMENT = [AISuggestion.Type.EXISTING_EVENT, AISuggestion.Type.NEW_EVENT, AISuggestion.Type.NOT_RELEVANT]
 
@@ -76,6 +77,17 @@ def restore_event(actor, event):
 
 class StillFiled(ValueError):
     """Only unfiled items go to the Bin. A filed item is removed from its events first."""
+
+
+class CitedByPublished(ValueError):
+    """A published document cites the item, so it must stay shared and filed."""
+
+
+def _check_not_published(item):
+    uses = visibility.published_uses(item)
+    if uses:
+        names = ", ".join(f"\u201c{title}\u201d" for title in uses)
+        raise CitedByPublished(f"It can't be hidden from colleagues, because published work cites it: {names}.")
 
 
 @transaction.atomic
@@ -151,15 +163,20 @@ def suggested_event_ids(suggestion):
 
 
 @transaction.atomic
-def file_item(actor, item, events):
+def file_item(actor, item, events, private=None):
     """File an item under exactly these events. Links to other events end; new ones are added.
 
+    Filing shares the item with the project unless private is True. None keeps its current setting.
     Returns the events that are newly linked, so callers can look for due dates in just those.
     """
     if not events:
         raise ValueError("Choose at least one event.")
     chosen = {str(event.pk): event for event in events}
     active = list(item.event_links.filter(unlinked_at__isnull=True).order_by("linked_at"))
+    if private and not item.private:
+        _check_not_published(item)
+    if private is not None:
+        item.private = private
     ended = _end_links([link for link in active if str(link.event_id) not in chosen])
     kept = {str(link.event_id) for link in active if str(link.event_id) in chosen}
     added = [event for key, event in chosen.items() if key not in kept]
@@ -173,9 +190,20 @@ def file_item(actor, item, events):
     record_audit(
         actor, "item.linked", item,
         previous_event=ended[0] if ended else None, event=next(iter(chosen)),
-        previous_events=ended, events=list(chosen),
+        previous_events=ended, events=list(chosen), private=item.private,
     )
     return added
+
+
+@transaction.atomic
+def set_private(actor, item, private):
+    """Keep a filed item private to its owner, or share it with the project."""
+    if private and not item.private:
+        _check_not_published(item)
+    item.private = private
+    item.save(update_fields=["private", "updated_at"])
+    record_audit(actor, "item.made_private" if private else "item.shared", item)
+    return item
 
 
 @transaction.atomic
@@ -187,10 +215,15 @@ def link_item(actor, item, event):
 
 @transaction.atomic
 def unlink_item(actor, item, event=None):
-    """Remove an item from one event, or from every event when none is given."""
+    """Remove an item from one event, or from every event when none is given.
+
+    An item with no events left is unfiled, so it goes back to being private to its owner.
+    """
     links = item.event_links.filter(unlinked_at__isnull=True).order_by("linked_at")
     if event is not None:
         links = links.filter(event=event)
+    if not item.private and not item.event_links.filter(unlinked_at__isnull=True).exclude(pk__in=links).exists():
+        _check_not_published(item)
     ended = _end_links(links)
     record_audit(actor, "item.unlinked", item, previous_event=ended[0] if ended else None, previous_events=ended)
     return item
@@ -198,6 +231,8 @@ def unlink_item(actor, item, event=None):
 
 @transaction.atomic
 def mark_not_relevant(actor, item):
+    if not item.private and item.event_links.filter(unlinked_at__isnull=True).exists():
+        _check_not_published(item)
     previous_id = _end_active_link(item)
     item.not_relevant = True
     item.save()
