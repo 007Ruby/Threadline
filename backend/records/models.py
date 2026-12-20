@@ -45,7 +45,7 @@ class Item(ProjectOwnedModel):
     type = models.CharField(max_length=10, choices=Type.choices)
     title = models.CharField(max_length=500)
     occurred_at = models.DateTimeField()  # When it happened, which orders the timeline.
-    added_at = models.DateTimeField(default=timezone.now)  # When ClaimGuard recorded it.
+    added_at = models.DateTimeField(default=timezone.now)  # When Threadline recorded it.
     responds_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="responses")
     body = models.TextField(blank=True)
     not_relevant = models.BooleanField(default=False)
