@@ -1,17 +1,28 @@
 from pathlib import Path
-
+import os
 import dj_database_url
 from dotenv import load_dotenv
 
 from config.env import csv_list, flag, required
 
+
+CORS_ALLOW_CREDENTIALS = True
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = required("DJANGO_SECRET_KEY")
-DEBUG = flag("DJANGO_DEBUG")
-ALLOWED_HOSTS = csv_list("DJANGO_ALLOWED_HOSTS")
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
+ALLOWED_HOSTS = os.environ["DJANGO_ALLOWED_HOSTS"].split(",")
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.postgresql",
+    "HOST": os.environ["DB_HOST"], "PORT": "5432",
+    "NAME": os.environ["DB_NAME"], "USER": os.environ["DB_USER"],
+    "PASSWORD": os.environ["DB_PASSWORD"],
+}}
 
+CORS_ALLOWED_ORIGINS = os.environ["CORS_ORIGINS"].split(",")
+CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
+STATIC_ROOT = BASE_DIR / "staticfiles"
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "rest_framework",
@@ -21,16 +32,12 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
-
+INSTALLED_APPS += ["corsheaders"]
+MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
-
-DATABASES = {
-    "default": dj_database_url.parse(
-        required("DATABASE_URL"), conn_max_age=60, conn_health_checks=True
-    )
-}
-
+SESSION_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN")
+CSRF_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-au"
 TIME_ZONE = "UTC"
@@ -56,7 +63,6 @@ MIDDLEWARE += [
 
 FRONTEND_URL = required("FRONTEND_URL")
 
-CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
