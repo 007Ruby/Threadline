@@ -1,3 +1,5 @@
+const API_BASE = import.meta.env.VITE_API_URL ?? "";
+
 export class ApiError extends Error {
   constructor(public readonly status: number, message?: string) {
     super(message ?? `The server responded with ${status}.`);
@@ -24,10 +26,10 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   if (method !== "GET") {
     // A signed-out browser has no CSRF cookie yet, so fetch one first.
-    if (!csrfToken()) await fetch("/api/auth/csrf/", { credentials: "same-origin" });
+    if (!csrfToken()) await fetch(`${API_BASE}/api/auth/csrf/`, { credentials: "include" });
     headers.set("X-CSRFToken", csrfToken());
   }
-  const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
   if (!response.ok) throw new ApiError(response.status, await readError(response));
   return response;
 }
