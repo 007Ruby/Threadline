@@ -3,26 +3,21 @@ import os
 import dj_database_url
 from dotenv import load_dotenv
 
-from config.env import csv_list, flag, required
+from config.env import required
 
-
-CORS_ALLOW_CREDENTIALS = True
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
-ALLOWED_HOSTS = os.environ["DJANGO_ALLOWED_HOSTS"].split(",")
-DATABASES = {"default": {
-    "ENGINE": "django.db.backends.postgresql",
-    "HOST": os.environ["DB_HOST"], "PORT": "5432",
-    "NAME": os.environ["DB_NAME"], "USER": os.environ["DB_USER"],
-    "PASSWORD": os.environ["DB_PASSWORD"],
-}}
+# Core settings, all read from backend/.env (see backend/.env.example).
+SECRET_KEY = required("DJANGO_SECRET_KEY")
+DEBUG = os.environ.get("DJANGO_DEBUG", "").strip().lower() in ("1", "true", "yes")
+ALLOWED_HOSTS = [h.strip() for h in required("DJANGO_ALLOWED_HOSTS").split(",") if h.strip()]
+DATABASES = {
+    "default": dj_database_url.parse(
+        required("DATABASE_URL"), conn_max_age=60, conn_health_checks=True
+    )
+}
 
-CORS_ALLOWED_ORIGINS = os.environ["CORS_ORIGINS"].split(",")
-CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
-STATIC_ROOT = BASE_DIR / "staticfiles"
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "rest_framework",
@@ -32,12 +27,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
-INSTALLED_APPS += ["corsheaders"]
-MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
+
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
-SESSION_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN")
-CSRF_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN")
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-au"
 TIME_ZONE = "UTC"
@@ -67,6 +60,16 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Production: the frontend (threadlinecm.com) calls the API (api.threadlinecm.com).
+# Locally COOKIE_DOMAIN is unset and Vite forwards /api, so none of this changes development.
+INSTALLED_APPS += ["corsheaders"]
+MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
+CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
+SESSION_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
+CSRF_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
 
 REST_FRAMEWORK.pop("UNAUTHENTICATED_USER")
 REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = ["accounts.authentication.SessionAuthentication401"]
@@ -113,8 +116,6 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["chat"] = "20/min"
 PROJECT_MEMBERS_FROM_ANY_COMPANY = True
 
 # AI service. See core/ai.py. The key is optional, and only the chatbot needs it.
-import os  # noqa: E402
-
 AI_PROVIDER = os.environ.get("AI_PROVIDER", "openai")
 # Run background AI work straight away instead of in a thread. Tests turn this on.
 AI_INLINE = False
