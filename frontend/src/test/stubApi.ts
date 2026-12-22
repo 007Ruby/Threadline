@@ -9,7 +9,8 @@ export function stubApi(routes: Record<string, Route>) {
     "fetch",
     vi.fn(async (path: string, init?: RequestInit) => {
       const route = `${init?.method ?? "GET"} ${path}`;
-      const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+      // Uploads send a form, which is recorded as it is; everything else is JSON.
+      const body: unknown = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
       sent.push({ route, body });
       if (!(route in routes)) return new Response(null, { status: 404 });
       const handler = routes[route];

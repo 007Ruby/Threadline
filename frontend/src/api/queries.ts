@@ -7,7 +7,9 @@ import type {
   ChatThreadDetail,
   ChatThreadSummary,
   ContractPartText,
+  CompanyDomains,
   ContractSummary,
+  Draft,
   DueDateSource,
   EventDetail,
   EventSummary,
@@ -74,6 +76,19 @@ export function useStaffReport(reportId: string | null) {
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
+export const useCompanyDomains = () =>
+  useQuery({ queryKey: ["company-domains"], queryFn: () => api<CompanyDomains>("/api/auth/company/domains/") });
+
+const DRAFT_POLL_MS = 1500;
+
+/** A draft, or an earlier version of it. Checks back while the AI is still writing. */
+export function useDraft(projectId: string, draftId: string, version: number | null) {
+  return useQuery({
+    queryKey: [...scope(projectId), `drafts/${draftId}/`, version],
+    queryFn: () => api<Draft>(projectPath(projectId, `drafts/${draftId}/${version ? `?version=${version}` : ""}`)),
+    refetchInterval: (query) => (query.state.data?.status === "writing" ? DRAFT_POLL_MS : false),
+  });
+}
 
 /** Runs a change, then refreshes every page's data for the project. */
 export function useProjectMutation<TInput, TResult = unknown>(projectId: string, change: (input: TInput) => Promise<TResult>) {
