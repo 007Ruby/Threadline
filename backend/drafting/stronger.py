@@ -6,7 +6,7 @@ so it never hints at a record the draft's audience can't see.
 import json
 import re
 
-from drafting.sources import gather
+from drafting.sources import clause_label, gather
 
 MAX_SUGGESTIONS = 6
 
@@ -42,7 +42,7 @@ def suggest(draft, provider):
         items.append({
             "text": str(raw["text"]).strip()[:400], "why": str(raw.get("why") or "").strip()[:400],
             # Only passages the AI was given, so a clause it names is real.
-            "clause": {"chunk_id": passage.chunk_id, "label": f"{passage.part}, {passage.heading}"} if passage else None,
+            "clause": {"chunk_id": passage.chunk_id, "label": clause_label(passage.part, passage.heading)} if passage else None,
         })
     draft.stronger = {"version": version.number if version else 0, "items": items}
     draft.save(update_fields=["stronger", "updated_at"])

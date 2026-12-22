@@ -566,3 +566,6 @@ a.bin-title:hover { color: var(--line); }
 .warning-list { margin: 0; padding: 0; list-style: none; }
 .history { margin: 0.4rem 0 0; padding-left: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .modal { animation: none; } }
+.draft-page .page-head .tag { justify-self: start; }
+/* A note about what a draft could use: information, not an error. */
+.draft-note { padding: 8px 12px; border-left: 3px solid var(--line); border-radius: var(--radius-control); background: var(--line-tint); font-size: 0.875rem; }

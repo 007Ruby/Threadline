@@ -103,7 +103,7 @@ export function DraftPage() {
       <div className="draft-layout">
         <div className="stack">
           <DraftText draft={draft} />
-          {draft.version?.note && <p className="notice small" role="note">{draft.version.note}</p>}
+          {draft.version?.note && <p className="draft-note" role="note">{draft.version.note}</p>}
           {draft.kind === "response" && draft.version && <FollowUp draft={draft} path={path()} />}
           {draft.version && (
             <div className="row">

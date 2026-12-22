@@ -18,6 +18,7 @@ from audit.models import AuditLog
 from audit.services import record_audit
 from drafting.models import Draft, DraftFact, Publication
 from drafting.services import changes_since_last_version
+from drafting.sources import clause_label
 from projects.models import ProjectMembership
 from records import services as record_services
 from records.attachments import item_text
@@ -132,7 +133,7 @@ def _snapshot(draft, removed):
             "statement": fact.statement, "quote": fact.quote, "source": fact.source, "internal": fact.internal,
             "item_id": str(fact.item_id) if fact.item_id else None, "item_title": fact.item.title if fact.item_id else "",
             "chunk_id": str(fact.chunk_id) if fact.chunk_id else None,
-            "label": f"{fact.chunk.part.name if fact.chunk.part else ''}, {fact.chunk.heading}".strip(", ") if fact.chunk_id else "",
+            "label": clause_label(fact.chunk.part.name if fact.chunk.part else "", fact.chunk.heading) if fact.chunk_id else "",
         }
     sections = [
         {"heading": s.get("heading", ""), "sentences": [

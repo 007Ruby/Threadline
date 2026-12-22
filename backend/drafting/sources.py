@@ -49,6 +49,12 @@ class Sources:
         )
 
 
+def clause_label(part, heading):
+    """"General Conditions, 20.1 Claims", or just the part when the heading only repeats it."""
+    part, heading = (part or "").strip(), (heading or "").strip()
+    return part if not heading or heading == part else f"{part}, {heading}" if part else heading
+
+
 def add_records(sources, items, project):
     domains, addresses = company_domains(project.company), company_addresses(project.company)
     for item in items:
