@@ -2,6 +2,7 @@ import { useState } from "react";
 import { projectPath } from "../../api/queries";
 import type { AttachmentFile, Item } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
+import { downloadFile } from "../../lib/api";
 
 const SOURCE_NOTE: Record<AttachmentFile["text_source"], string> = {
   text: "",
@@ -20,6 +21,12 @@ function size(bytes: number) {
 export function Attachments({ item }: { item: Item }) {
   const project = useProject();
   const [open, setOpen] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const save = (file: AttachmentFile) => {
+    setFailed(null);
+    downloadFile(projectPath(project.id, `items/${item.id}/attachments/${file.id}/`), file.filename, "GET")
+      .catch(() => setFailed(`${file.filename} couldn't be downloaded. Try again in a moment.`));
+  };
   const files = item.files ?? [];
   // Older emails only kept file names.
   if (files.length === 0) {
@@ -39,9 +46,9 @@ export function Attachments({ item }: { item: Item }) {
         <span className="quiet small">Attachments</span>
         {files.map((file) => (
           <span key={file.id} className="chip attachment-chip">
-            <a href={projectPath(project.id, `items/${item.id}/attachments/${file.id}/`)} download={file.filename}>
+            <button type="button" className="linklike" onClick={() => save(file)}>
               {file.filename} <span className="quiet">{size(file.size)}</span>
-            </a>
+            </button>
             {file.text && (
               <button type="button" aria-expanded={open === file.id} onClick={() => setOpen(open === file.id ? null : file.id)}>
                 {open === file.id ? "Hide text" : "Read"}
@@ -50,6 +57,7 @@ export function Attachments({ item }: { item: Item }) {
           </span>
         ))}
       </p>
+      {failed && <p className="small" role="alert">{failed}</p>}
       {shown && (
         <section className="attachment-text" aria-label={`Text of ${shown.filename}`}>
           {SOURCE_NOTE[shown.text_source] && <p className="small attachment-note">{SOURCE_NOTE[shown.text_source]}</p>}

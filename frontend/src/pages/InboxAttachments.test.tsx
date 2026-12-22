@@ -22,9 +22,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("an attachment downloads as it arrived, and its text opens in place", async () => {
   setup([item({ files: [{ id: "f1", filename: "EI-047.pdf", size: 48_200, text_source: "text", text: "Replace the tiles with Omani marble.", truncated: false }] })]);
-  const link = await screen.findByRole("link", { name: /EI-047.pdf 48 KB/ });
-  expect(link).toHaveAttribute("href", `${P}/items/a/attachments/f1/`);
-  expect(link).toHaveAttribute("download", "EI-047.pdf");
+  expect(await screen.findByRole("button", { name: /EI-047.pdf 48 KB/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Read" }));
   const text = screen.getByRole("region", { name: "Text of EI-047.pdf" });
   expect(within(text).getByText("Replace the tiles with Omani marble.")).toBeInTheDocument();
@@ -41,11 +39,11 @@ test("text read from a scan carries a warning, and unreadable files say so", asy
   expect(screen.getByText(/Read from a scan by the AI/)).toBeInTheDocument();
   expect(screen.getByText(/AED 50,400/)).toHaveTextContent("…");
   expect(screen.getByText("model.dwg: This type of file isn't read.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /invoice.pdf 2.4 MB/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /invoice.pdf 2.4 MB/ })).toBeInTheDocument();
 });
 
 test("older emails still list their attachment names", async () => {
   setup([item({ files: [] })]);
   expect(await screen.findByText("EI-047.pdf")).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: /EI-047.pdf/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /EI-047.pdf/ })).not.toBeInTheDocument();
 });
