@@ -41,15 +41,12 @@ def link_shared():
 
 
 def published_uses(item):
-    """Titles of published work that cites this item. Such an item can't be made private or unfiled.
+    """Titles of published work that cites this item. Such an item can't be made private or unfiled."""
+    from drafting.models import Publication  # Imported here: drafting builds on records.
 
-    Nothing can be published at the moment, so nothing is ever cited.
-    """
-    return []
+    found = Publication.objects.filter(cited_items__contains=[item.pk]).order_by("created_at")
+    return [f"{p.title} (published version {p.number})" for p in found]
 
-
-# The AI rule: an AI output may only use sources that everyone who will see the output can see.
-# Each AI feature names who will see its output: one person (a viewer) or the whole project (no viewer).
 
 def links_for_audience(viewer=None):
     """A filter for event links the AI may read for this audience: the viewer's visible records, or shared ones."""

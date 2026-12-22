@@ -1,7 +1,8 @@
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message?: string) {
+  // data is the error's whole JSON body, for errors that carry more than a message (such as publish warnings).
+  constructor(public readonly status: number, message?: string, public readonly data?: Record<string, unknown>) {
     super(message ?? `The server responded with ${status}.`);
   }
 }
@@ -11,13 +12,14 @@ function csrfToken(): string {
   return match?.[1] ?? "";
 }
 
-// DRF errors look like {"field": ["message"]}, so show the first message.
-async function readError(response: Response): Promise<string | undefined> {
+// DRF errors look like {"field": ["message"]}, so show the first message, and keep the body.
+async function readError(response: Response): Promise<ApiError> {
   try {
-    const first = Object.values((await response.json()) as Record<string, unknown>)[0];
-    return Array.isArray(first) ? String(first[0]) : typeof first === "string" ? first : undefined;
+    const data = (await response.json()) as Record<string, unknown>;
+    const first = Object.values(data)[0];
+    return new ApiError(response.status, Array.isArray(first) ? String(first[0]) : typeof first === "string" ? first : undefined, data);
   } catch {
-    return undefined;
+    return new ApiError(response.status);
   }
 }
 
@@ -30,7 +32,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     headers.set("X-CSRFToken", csrfToken());
   }
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
-  if (!response.ok) throw new ApiError(response.status, await readError(response));
+  if (!response.ok) throw await readError(response);
   return response;
 }
 

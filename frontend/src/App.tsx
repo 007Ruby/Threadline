@@ -14,6 +14,7 @@ import { SignInPage } from "./pages/SignInPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { BinPage } from "./pages/BinPage";
 import { DraftPage } from "./pages/drafting/DraftPage";
+import { PublishedPage } from "./pages/drafting/PublishedPage";
 
 export function App() {
   return (
@@ -27,6 +28,7 @@ export function App() {
           <Route path="events/new" element={<NewEventPage />} />
           <Route path="events/:eventId" element={<EventDetailPage />} />
           <Route path="drafts/:draftId" element={<DraftPage />} />
+          <Route path="published/:publicationId" element={<PublishedPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="chatbot" element={<ChatbotPage />} />
           <Route path="contract" element={<ContractPage />} />

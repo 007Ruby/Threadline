@@ -555,3 +555,14 @@ a.bin-title:hover { color: var(--line); }
   .sentence, .fact { transition: none; }
   .sentence-rejected { animation: none; }
 }
+
+/* Publish warning: a centred sheet over a dimmed page. Going back is the default button. */
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; background: rgba(28, 37, 48, 0.32); }
+.modal {
+  display: grid; gap: 0.9rem; width: min(36rem, 100%); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.25rem 1.4rem;
+  background: var(--sheet); border-radius: 12px; box-shadow: var(--shadow-raised); animation: modal-in var(--medium) var(--ease-out);
+}
+@keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+.warning-list { margin: 0; padding: 0; list-style: none; }
+.history { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+@media (prefers-reduced-motion: reduce) { .modal { animation: none; } }

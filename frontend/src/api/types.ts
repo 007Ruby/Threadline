@@ -368,6 +368,7 @@ export interface Draft {
   comments: DraftComment[];
   can_redraft: boolean;
   stronger: { version?: number; items?: StrongerSuggestion[] };
+  publications: { id: string; number: number; version: number; published_at: string }[];
 }
 
 export interface CompanyDomains {
@@ -384,4 +385,45 @@ export interface DraftSummary {
   created_at: string;
   follow_up: boolean;
   item_id: string | null;
+}
+
+export interface PublishWarnings {
+  private_wording: { wording: string; sentence: string; item_id: string; item_title: string }[];
+  unshared: { item_id: string; item_title: string; can_share: boolean }[];
+  audience: { label: string; people: string[] };
+}
+
+export interface PublishedFact {
+  statement: string;
+  quote: string;
+  source: DraftFact["source"];
+  internal: boolean;
+  record?: { id: string; title: string };
+  clause?: { chunk_id: string; label: string };
+}
+
+/** A published claim, RFI or shared response: fixed text the whole project reads. */
+export interface Publication {
+  id: string;
+  number: number;
+  kind: Draft["kind"];
+  title: string;
+  published_at: string;
+  published_by: string;
+  mine: boolean;
+  draft_id: string | null;
+  event: { id: string; title: string } | null;
+  item_id: string | null;
+  sent_version: { id: string; title: string } | null;
+  latest: boolean;
+  sections?: { heading: string; sentences: { id: string; text: string; facts: string[] }[] }[];
+  facts?: Record<string, PublishedFact>;
+}
+
+export interface HistoryEntry {
+  action: string;
+  at: string;
+  by: string;
+  changes: Record<string, unknown>;
+  private_details: { private_wording: PublishWarnings["private_wording"]; unshared: PublishWarnings["unshared"] } | null;
 }

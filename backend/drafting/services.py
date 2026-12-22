@@ -106,3 +106,26 @@ def redraft(actor, draft):
     record_audit(actor, "draft.redraft_requested", draft)
     run_after_commit(write_version, str(draft.pk))
     return draft
+
+
+@transaction.atomic
+def add_sent_version(actor, publication, upload):
+    """Keep the document as it was finally sent, as a shared record on the events the publication belongs to."""
+    draft = publication.draft
+    if draft.event:
+        events = [draft.event]
+    else:
+        links = draft.item.event_links.filter(unlinked_at__isnull=True, event__binned_at__isnull=True).select_related("event")
+        events = [link.event for link in links]
+    if not events:
+        raise NotReady("File the email under an event first, so the sent version has somewhere to go.")
+    record = Item.objects.create(
+        project=draft.project, type=Item.Type.MANUAL, title=f"Sent version: {publication.title}"[:500], body="",
+        occurred_at=timezone.now(), created_by=actor, owner=actor,
+    )
+    store_attachments(record, [(upload.name, upload.content_type or "application/octet-stream", upload.read())])
+    record_services.file_item(actor, record, events, private=False)
+    publication.sent_item = record
+    publication.save(update_fields=["sent_item", "updated_at"])
+    record_audit(actor, "draft.sent_version_added", draft, publication=publication.number, name=upload.name[:200])
+    return record
