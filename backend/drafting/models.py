@@ -7,6 +7,7 @@ redraft of it. Nobody edits the text directly: the author rejects facts or adds 
 and only the affected sentences change. Threadline never sends anything.
 """
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from core.models import CompanyOwnedModel, ProjectOwnedModel
@@ -105,3 +106,26 @@ class DraftComment(CompanyOwnedModel):
     upload_item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     upload_attachment = models.ForeignKey("records.Attachment", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     upload_name = models.CharField(max_length=500, blank=True)
+
+
+class Publication(ProjectOwnedModel):
+    """A published claim, RFI or shared response: fixed text the whole project can read.
+
+    Publishing copies the version, so later redrafts never change it. Links to records that weren't shared when it was
+    published are removed, so the published text only ever points at shared records.
+    """
+
+    draft = models.ForeignKey(Draft, on_delete=models.PROTECT, related_name="publications")
+    number = models.PositiveIntegerField()
+    version = models.ForeignKey(DraftVersion, on_delete=models.PROTECT, related_name="+")
+    title = models.CharField(max_length=300)
+    content = models.JSONField(default=dict)  # The version's sections, with unshared links taken out.
+    facts = models.JSONField(default=dict)  # "F1" -> {statement, quote, source, item_id, chunk_id, label, internal}
+    cited_items = ArrayField(models.UUIDField(), default=list, blank=True)  # So cited records stay shared.
+    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    overridden = models.BooleanField(default=False)  # Published despite a privacy warning.
+    # "Add the sent version": the document as it was finally sent, kept as a shared record on the event.
+    sent_item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["draft", "number"], name="one_publication_number_per_draft")]

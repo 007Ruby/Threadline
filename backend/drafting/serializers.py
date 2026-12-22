@@ -63,4 +63,35 @@ def draft_data(draft, viewer, number=None):
         ],
         "can_redraft": draft.status != draft.Status.WRITING and (changes_since_last_version(draft) or draft.status == draft.Status.FAILED),
         "stronger": draft.stronger,
+        "publications": [
+            {"id": str(p.pk), "number": p.number, "version": p.version.number, "published_at": p.created_at}
+            for p in draft.publications.select_related("version").order_by("number")
+        ],
     }
+
+
+def _published_fact(fact):
+    data = {k: fact[k] for k in ("statement", "quote", "source", "internal")}
+    if fact.get("item_id"):
+        data["record"] = {"id": fact["item_id"], "title": fact["item_title"]}
+    if fact.get("chunk_id"):
+        data["clause"] = {"chunk_id": fact["chunk_id"], "label": fact["label"]}
+    return data
+
+
+def publication_data(publication, viewer, full=True):
+    """A published version, for anyone on the project. Removed links were taken out when it was published."""
+    draft = publication.draft
+    data = {
+        "id": str(publication.pk), "number": publication.number, "kind": draft.kind, "title": publication.title,
+        "published_at": publication.created_at, "published_by": publication.published_by.display_name or publication.published_by.username,
+        "mine": publication.published_by_id == viewer.pk, "draft_id": str(draft.pk) if draft.author_id == viewer.pk else None,
+        "event": {"id": str(draft.event_id), "title": draft.event.title} if draft.event_id else None,
+        "item_id": str(draft.item_id) if draft.item_id else None,
+        "sent_version": {"id": str(publication.sent_item_id), "title": publication.sent_item.title} if publication.sent_item_id else None,
+        "latest": not draft.publications.filter(number__gt=publication.number).exists(),
+    }
+    if full:
+        data["sections"] = publication.content.get("sections", [])
+        data["facts"] = {key: _published_fact(fact) for key, fact in publication.facts.items()}
+    return data

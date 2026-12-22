@@ -8,9 +8,10 @@ from rest_framework.response import Response
 
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from drafting import services
-from drafting.models import Draft, DraftComment
+from drafting import publishing
+from drafting.models import Draft, DraftComment, Publication
 from drafting.responses import CannotRespond, check_can_respond
-from drafting.serializers import draft_data
+from drafting.serializers import draft_data, publication_data
 from drafting.stronger import suggest
 from projects.access import ProjectAPIView
 from records.models import Event, Item
@@ -70,7 +71,10 @@ class DraftView(ProjectAPIView):
         return Response(draft_data(draft, request.user))
 
     def delete(self, request, project_id, draft_id):
-        self.get_draft(draft_id).delete()
+        draft = self.get_draft(draft_id)
+        if draft.publications.exists():
+            raise ValidationError({"detail": "A published draft is kept, so its published versions stay readable."})
+        draft.delete()
         return Response(status=http.HTTP_204_NO_CONTENT)
 
 
@@ -157,3 +161,59 @@ class ItemResponsesView(ProjectAPIView):
             raise ValidationError({"detail": str(error)}) from error
         draft = services.start_draft(request.user, Draft.Kind.RESPONSE, item=item)
         return Response(draft_data(draft, request.user), status=201)
+
+
+class PublishView(DraftView):
+    """Publish a claim or RFI, or share a response. Warnings come back with 409 until the author confirms."""
+
+    def post(self, request, project_id, draft_id):
+        draft = self.get_draft(draft_id)
+        share = request.data.get("share_items") or []
+        try:
+            publication = publishing.publish(
+                request.user, draft, override=request.data.get("override") is True,
+                share_items=share if isinstance(share, list) else [],
+            )
+        except publishing.CannotPublish as error:
+            raise ValidationError({"detail": str(error)}) from error
+        except publishing.NeedsConfirmation as needed:
+            return Response({"detail": "Check what will be published.", "warnings": needed.warnings}, status=409)
+        return Response(publication_data(publication, request.user), status=201)
+
+
+class HistoryView(DraftView):
+    def get(self, request, project_id, draft_id):
+        return Response(publishing.history(self.get_draft(draft_id), request.user))
+
+
+class EventPublishedView(ProjectAPIView):
+    """Published claims, RFIs and shared responses on an event, for everyone on the project."""
+
+    def get(self, request, project_id, event_id):
+        event = get_object_or_404(Event, pk=event_id, project=self.project)
+        return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, event)])
+
+
+class PublicationView(ProjectAPIView):
+    def get_publication(self, publication_id):
+        return get_object_or_404(Publication.objects.select_related("draft"), pk=publication_id, project=self.project)
+
+    def get(self, request, project_id, publication_id):
+        return Response(publication_data(self.get_publication(publication_id), request.user))
+
+
+class SentVersionView(PublicationView):
+    """Add the sent version: the document as finally sent, saved as a shared record on the event."""
+
+    def post(self, request, project_id, publication_id):
+        publication = self.get_publication(publication_id)
+        if publication.published_by_id != request.user.pk:
+            raise ValidationError({"detail": "Only the person who published this can add the sent version."})
+        upload = request.FILES.get("file")
+        if upload is None or upload.size > MAX_UPLOAD_BYTES:
+            raise ValidationError({"file": "Choose a file of up to 25 MB."})
+        try:
+            services.add_sent_version(request.user, publication, upload)
+        except services.NotReady as error:
+            raise ValidationError({"detail": str(error)}) from error
+        return Response(publication_data(publication, request.user), status=201)
