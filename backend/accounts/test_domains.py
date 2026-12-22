@@ -47,3 +47,9 @@ def test_members_can_see_but_not_change_them(colleague):
     client = api_client(colleague)
     assert client.get(URL).json()["can_edit"] is False
     assert client.put(URL, {"domains": ["x.example"]}, format="json").status_code == 403
+
+
+def test_members_own_addresses_count_as_the_company_even_at_a_public_provider():
+    domains, addresses = ["buildco.example"], {"ruby@gmail.com"}
+    assert is_internal(email(**{"from": "Hamad <h@buildco.example>", "to": ["Ruby <ruby@gmail.com>"]}), domains, addresses)
+    assert not is_internal(email(**{"from": "someone@gmail.com", "to": ["ruby@gmail.com"]}), domains, addresses)

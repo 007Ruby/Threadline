@@ -38,6 +38,9 @@ def timeline(client, project, title):
     return [entry["title"] for entry in detail["timeline"] if entry["kind"] != "deadline"], event["item_count"]
 
 
+HIRE = "Mobile crane hire — extend to 31 December?"  # Left unfiled on purpose, for Draft response.
+
+
 def inbox(client, project):
     return {item["title"]: item for item in client.get(f"/api/projects/{project.pk}/items/").json()}
 
@@ -55,9 +58,11 @@ def test_none_mode_private_history_shows_only_to_its_owner(people):
     assert "Groundwater claim — our advice (privileged)" in noor_gw and "Groundwater claim — our advice (privileged)" not in ruby_gw
     assert timeline(ruby, project, "Tower crane TC-1 breakdown")[1] == 2
     assert timeline(noor, project, "Tower crane TC-1 breakdown")[1] == 1
-    # Each inbox holds only its owner's history: nothing waits in Action required, and nobody sees the other's.
+    # Each inbox holds only its owner's history, and nobody sees the other's. Only the unfiled crane hire email,
+    # kept for trying Draft response, waits in Action required.
     noor_inbox, ruby_inbox = inbox(noor, project), inbox(ruby, project)
-    assert not any(item["tab"] == "action" for item in [*noor_inbox.values(), *ruby_inbox.values()])
+    waiting = {title for title, item in [*noor_inbox.items(), *ruby_inbox.items()] if item["tab"] == "action"}
+    assert waiting == {HIRE}
     assert set(noor_inbox) == {"Interim Statement No. 7", "Interim Payment Certificate No. 7", "Groundwater claim — our advice (privileged)"}
     assert ruby_inbox["Office parking passes for January"]["tab"] == "not_relevant"
     assert not set(noor_inbox) & set(ruby_inbox)
@@ -100,4 +105,4 @@ def test_filed_mode_matches_the_guide(people):
     }
     assert mine["FW: Level 12 transfer slab — still no reinforcement drawings"]["duplicate_of"]["title"].startswith("Level 12")
     assert not any(item["tab"] == "action" for item in mine.values())
-    assert not any(item["tab"] == "action" for item in inbox(ruby, project).values())
+    assert {title for title, item in inbox(ruby, project).items() if item["tab"] == "action"} == {HIRE}

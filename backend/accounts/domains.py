@@ -25,6 +25,11 @@ def suggested_domains(company):
     return sorted({domain_of(a) for a in addresses if domain_of(a) and domain_of(a) not in PUBLIC_DOMAINS})
 
 
+def company_addresses(company):
+    """Members' own mailbox addresses. They're the company's people even at a public provider, such as gmail.com."""
+    return {a.lower() for a in MailboxConnection.objects.filter(user__company=company).values_list("address", flat=True)}
+
+
 def company_domains(company):
     """The saved list, or the suggestion while none has been saved."""
     return list(company.email_domains) or suggested_domains(company)
@@ -39,12 +44,15 @@ def _people(email):
     return [address.lower() for _, address in getaddresses([p for p in listed if p]) if "@" in address]
 
 
-def is_internal(item, domains):
-    """True when only the company's own people sent and received it, or it was typed into Threadline."""
+def is_internal(item, domains, addresses=frozenset()):
+    """True when only the company's own people sent and received it, or it was typed into Threadline.
+
+    The company's people are anyone at its domains, and its members' own mailbox addresses.
+    """
     email = getattr(item, "email", None)
     if email is None:
         return True
     people = _people(email)
     if not domains or not people:
         return True  # Can't tell, so say internal.
-    return all(domain_of(address) in domains for address in people)
+    return all(domain_of(address) in domains or address in addresses for address in people)
