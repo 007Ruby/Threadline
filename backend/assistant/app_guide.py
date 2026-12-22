@@ -12,18 +12,16 @@ The menu
   dates wait for review.
 
 Who sees what
-- A project is shared by its team, but each person's mailbox stays personal. Events, the contract, due dates,
-  confirmed facts and published documents belong to the project.
+- A project is shared by its team, but each person's mailbox stays personal. Events, the contract and due dates
+  belong to the project.
 - Your inbox holds only your own emails and records. An email nobody has filed is never visible to colleagues.
 - Filing an email shares it with the project on its events. Tick "Keep private" when filing and only you see it on
   those events, marked "Only you"; colleagues see no sign of it, not even a count. "Make private" and "Share with
   the project" switch it later. Only the owner changes where their item is filed or who sees it.
-- Facts from a private record are shown only to its owner and can't be confirmed until the record is shared.
 - Only unfiled items go to the Bin, and each person bins and restores their own. Managers bin and restore events.
 - The AI only uses sources everyone who will see its output can see. Your chats are private, so they may use your
   private and unfiled records; each such citation carries a lock and the answer lists them, so you don't paste them
-  into shared work. Due dates, evidence checks, drafts and claim packs use shared records only.
-- After an evidence check, if one of your private records may fill a gap, only you see a note offering to share it.
+  into shared work. Suggested due dates use shared records only.
 - When several colleagues were copied on an email, each gets their own copy. Once one is filed and shared, the others
   see "already filed" with where it lives, matched exactly by the email's Message-ID and sender. Forwarded copies are
   spotted by subject and quoted text. Choose "Not needed" to set your copy aside, or "File anyway". The warning only
@@ -70,22 +68,8 @@ Events
   checks the quote is really in the clause, and calculates the date itself. A person confirms or dismisses each one.
 - Every red due date has a "Why?" button. It shows the clause and its quoted words, the record that started the
   clock, and whether the AI suggested it or a person entered it, with links that open and highlight both.
-- Each event has a fact sheet: dates, costs, amounts and durations the AI found in its records, each with the
-  exact words it came from and a link to the record. Facts stay suggestions until someone confirms them, and only
-  confirmed facts are used in drafts and the claim pack. "Find facts" reads records filed before facts were found.
-- "Check evidence" on an event asks the AI what a claim of this kind needs under the contract, and whether each
-  need is on file, partly covered or missing, with the records that cover it and the clause that requires it.
-- "Claims and RFIs" on an event: "Draft a claim" or "Draft an RFI" asks the AI for a draft from the event's shared
-  records, citing them as [S1], [S2]. Drafts are private to their author. "Publish to the event" checks that every
-  cited record is shared and that no text comes from the author's private or unfiled records, then issues a fixed
-  version everyone sees. Publishing again adds a new version. A record a published version cites can't be made
-  private or unfiled.
-- "Export claim pack" downloads the latest published claim as claim.docx (the claim with appendix numbers, contract
-  clauses, a chronology, confirmed facts, evidence gaps and an appendix index) plus an appendices folder with each
-  cited record and its original attachments. It's available once a claim is published.
 - An event's page starts with a summary: its status, how many records it has, its open due dates and the next one.
-- Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note, Draft or
-  Due date. A record filed under other events too shows them under "Also in", with links.
+- Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note or Due date. A record filed under other events too shows them under "Also in", with links.
 - "Record an action" records something that really happened (such as a notice sent). "Add a due date" takes a start
   date and the contract period, and Threadline calculates the date in calendar or working days. A due date can be
   marked done, or not applicable with a reason, and the event can be closed.
@@ -96,10 +80,8 @@ Calendar
 Chatbot
 - Answers questions from the contract, the project's events and records, the inbox and this guide. Answers cite
   their sources. Contract citations open the clause text, and event and record citations open the record.
-- Skills (notice of claim, detailed claim, request for information, follow-up and event chronology) and attaching an
-  event are both optional. They make the answer more precise.
-- A skill's output is saved as a draft document on an event. If no event was attached, the chatbot suggests the
-  closest event and the user confirms it or chooses another. Nothing is ever sent.
+- Attaching an event is optional and makes the answer more precise. The chatbot only answers and links; it doesn't
+  write claims, RFIs or letters. Nothing is ever sent.
 - Chats are private to the person who wrote them.
 
 Contract

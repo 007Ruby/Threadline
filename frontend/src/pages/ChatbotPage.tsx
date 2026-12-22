@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { projectPath, useChatThread, useChatThreads, useEvents, useProjectMutation, useSkills } from "../api/queries";
+import { projectPath, useChatThread, useChatThreads, useEvents, useProjectMutation } from "../api/queries";
 import type { AskResponse, ChatMessage } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
-import { DraftNotice } from "./chat/DraftNotice";
 import { MessageText } from "./chat/MessageText";
 import { PrivateSources } from "./chat/PrivateSources";
 import { ReportForm } from "./reports/ReportForm";
@@ -71,7 +70,7 @@ function AnswerFeedback({ message }: { message: ChatMessage }) {
   );
 }
 
-function Message({ message, events }: { message: ChatMessage; events: ReturnType<typeof useEvents>["data"] }) {
+function Message({ message }: { message: ChatMessage }) {
   if (message.role === "user") {
     return <div className="msg msg-user"><p className="prewrap">{message.content}</p></div>;
   }
@@ -79,7 +78,6 @@ function Message({ message, events }: { message: ChatMessage; events: ReturnType
     <div className="msg msg-bot">
       <PrivateSources message={message} />
       <MessageText content={message.content} citations={message.citations} />
-      {message.draft && <DraftNotice key={`${message.draft.item_id}-${message.draft.confirmed}`} draft={message.draft} events={events ?? []} />}
       <AnswerFeedback message={message} />
     </div>
   );
@@ -88,21 +86,17 @@ function Message({ message, events }: { message: ChatMessage; events: ReturnType
 export function ChatbotPage() {
   const project = useProject();
   const threads = useChatThreads(project.id);
-  const skills = useSkills(project.id).data ?? [];
   const events = useEvents(project.id).data ?? [];
   const [threadId, setThreadId] = useOpenThread(project.id);
   const thread = useChatThread(project.id, threadId);
   const [text, setText] = useState("");
-  const [skillKey, setSkillKey] = useState("");
   const [attached, setAttached] = useState<string[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const ask = useProjectMutation(project.id, (body: object) => sendJson<AskResponse>(projectPath(project.id, "chats/"), "POST", body));
   const end = useRef<HTMLDivElement>(null);
 
   const messages = threadId ? thread.data?.messages ?? [] : [];
-  const skill = skills.find((candidate) => candidate.key === skillKey);
-  const tooManyEvents = Boolean(skill) && attached.length > 1;
-  const canSend = Boolean(text.trim()) && !tooManyEvents && !ask.isPending;
+  const canSend = Boolean(text.trim()) && !ask.isPending;
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
@@ -119,7 +113,7 @@ export function ChatbotPage() {
     setPendingQuestion(question);
     setText("");
     ask.mutate(
-      { message: question, thread_id: threadId, skill: skillKey || null, event_ids: attached },
+      { message: question, thread_id: threadId, event_ids: attached },
       {
         onSuccess: (response) => setThreadId(response.thread_id),
         onError: () => setText(question),  // Keep the question, so nothing is lost on failure.
@@ -165,7 +159,7 @@ export function ChatbotPage() {
                 </div>
               </div>
             ) : (
-              messages.map((message) => <Message key={message.id} message={message} events={events} />)
+              messages.map((message) => <Message key={message.id} message={message} />)
             )}
             {pendingQuestion && (
               <>
@@ -214,13 +208,6 @@ export function ChatbotPage() {
             />
             <div className="composer-bar">
               <label className="mini-field">
-                Skill
-                <select aria-label="Skill (optional)" value={skillKey} onChange={(event) => setSkillKey(event.target.value)}>
-                  <option value="">None</option>
-                  {skills.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-                </select>
-              </label>
-              <label className="mini-field">
                 Event
                 <select
                   aria-label="Event (optional)"
@@ -238,9 +225,7 @@ export function ChatbotPage() {
             </div>
           </div>
           <p className="composer-hint">
-            Skill and event are optional. They make the answer more precise. Without them, the chatbot finds related events itself.
-            {skill && ` ${skill.label}: ${skill.description}`}
-            {tooManyEvents && " Attach one event for a skill, or none."}
+            Attaching an event is optional and makes the answer more precise. Without one, the chatbot finds related events itself.
           </p>
         </form>
       </section>

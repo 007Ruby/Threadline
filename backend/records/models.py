@@ -40,7 +40,6 @@ class Item(ProjectOwnedModel):
         EMAIL = "email", "Email"
         MANUAL = "manual", "Manual record"
         ACTION = "action", "Action"
-        DOCUMENT = "document", "Document"
 
     type = models.CharField(max_length=10, choices=Type.choices)
     title = models.CharField(max_length=500)
@@ -249,105 +248,14 @@ def inbox_tab(email):
     return "filed" if email.link_state == EmailDetail.LinkState.LINKED else "not_relevant"
 
 
-class DocumentVersion(CompanyOwnedModel):
-    """A draft or issued claim, RFI, follow-up or reply. Issued versions never change."""
-
-    company_parent = "item"
-
-    class Kind(models.TextChoices):
-        REPLY = "reply", "Reply"
-        CLAIM = "claim", "Claim"
-        RFI = "rfi", "RFI"
-        FOLLOW_UP = "follow_up", "Follow-up"
-        OTHER = "other", "Other"
-
-    class Status(models.TextChoices):
-        DRAFT = "draft", "Draft"
-        ISSUED = "issued", "Issued"
-
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="versions")
-    kind = models.CharField(max_length=10, choices=Kind.choices)
-    version = models.PositiveIntegerField(default=1)
-    body = models.TextField()
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
-    issued_at = models.DateTimeField(null=True, blank=True)
-    sent_email_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # The records an issued version cites. While any issued version cites a record, it can't be hidden or unfiled.
-    sources = models.ManyToManyField(Item, blank=True, related_name="cited_by_versions")
-    source_keys = models.JSONField(default=dict, blank=True)  # {"S1": "<item id>"}, as cited in the body.
-    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=["item", "version"], name="unique_version_per_item")]
-
-    def save(self, *args, **kwargs):
-        if not self._state.adding:
-            stored = DocumentVersion.objects.get(pk=self.pk)
-            if stored.status == self.Status.ISSUED:
-                raise ValueError("Issued versions cannot change. Create a new version instead.")
-        super().save(*args, **kwargs)
 
 
-class Fact(ProjectOwnedModel):
-    """A date, cost, amount or duration the AI found in a record, with its exact quote. Used once a person confirms it."""
-
-    class Kind(models.TextChoices):
-        DATE = "date", "Date"
-        COST = "cost", "Cost"
-        AMOUNT = "amount", "Amount"
-        DURATION = "duration", "Duration"
-
-    class Status(models.TextChoices):
-        SUGGESTED = "suggested", "Suggested"
-        CONFIRMED = "confirmed", "Confirmed"
-        DISMISSED = "dismissed", "Dismissed"
-
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="facts")
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="facts")
-    kind = models.CharField(max_length=20, choices=Kind.choices)
-    label = models.CharField(max_length=150)
-    value = models.CharField(max_length=150)
-    quote = models.TextField()
-    # The value in a form that can be sorted and added up: a date, or a number with its currency (or days).
-    value_date = models.DateField(null=True, blank=True)
-    value_number = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
-    currency = models.CharField(max_length=3, blank=True)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUGGESTED)
-    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    decided_at = models.DateTimeField(null=True, blank=True)
 
 
-class FactScan(ProjectOwnedModel):
-    """A record already read for facts about an event, so it isn't read again even if it held none."""
-
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="+")
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=["event", "item"], name="one_fact_scan_per_record_event")]
 
 
-class EvidenceCheck(ProjectOwnedModel):
-    """The AI's latest review of what a claim on this event would need, and what's already on file."""
-
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="evidence_checks")
-    # [{"need", "status": "on_file" | "partial" | "missing", "why", "record_ids": [...], "clause"}]
-    needs = models.JSONField(default=list)
-    summary = models.TextField(blank=True)
-    checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
 
 
-class EvidenceNudge(ProjectOwnedModel):
-    """A private hint to one person: their private record may fill a gap the shared evidence check found.
-
-    Only that person ever sees it. Colleagues' screens don't change, so nothing reveals the record exists.
-    """
-
-    evidence_check = models.ForeignKey(EvidenceCheck, on_delete=models.CASCADE, related_name="nudges")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+")
-    need = models.CharField(max_length=200)
-    dismissed = models.BooleanField(default=False)
 
 
 class DuplicateCheck(ProjectOwnedModel):
@@ -359,24 +267,3 @@ class DuplicateCheck(ProjectOwnedModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["item", "candidate"], name="one_duplicate_check_per_pair")]
-
-
-class Draft(ProjectOwnedModel):
-    """A claim or RFI being written. Private to its author until published to the event.
-
-    The body cites records as [S1], [S2]... and sources maps each key to a record's ID. Publishing checks every cited
-    record is shared, and that no text was copied from the author's private records, then issues a fixed version.
-    """
-
-    class Kind(models.TextChoices):
-        CLAIM = "claim", "Claim"
-        RFI = "rfi", "RFI"
-
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="drafts")
-    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
-    kind = models.CharField(max_length=10, choices=Kind.choices)
-    title = models.CharField(max_length=300)
-    body = models.TextField(blank=True)
-    sources = models.JSONField(default=dict, blank=True)  # {"S1": "<item id>", ...}
-    # The shared document this draft publishes to. Set on first publish, so later publishes add versions.
-    document = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

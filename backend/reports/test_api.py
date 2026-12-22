@@ -56,13 +56,13 @@ def test_manual_due_dates_can_be_reported_but_not_as_a_wrong_ai_source(manager_a
 
 def test_dismissed_suggestions_and_own_chat_answers_can_be_reported(manager_api, project, user, ai_deadline):
     assert send(manager_api, project, "due_date_dismissed", ai_deadline.suggestion).status_code == 201
-    _, reply, _ = ask(user, project, FakeProvider(), "Notice period?")
+    _, reply = ask(user, project, FakeProvider(), "Notice period?")
     assert send(manager_api, project, "chat_answer", reply, escalate=True).status_code == 201
 
 
 def test_someone_elses_chat_and_other_projects_records_are_refused(manager_api, project, user, colleague, ai_deadline, other_project):
     ProjectMembership.objects.create(project=project, user=colleague)
-    _, reply, _ = ask(user, project, FakeProvider(), "Notice period?")
+    _, reply = ask(user, project, FakeProvider(), "Notice period?")
     assert send(api_client(colleague), project, "chat_answer", reply).status_code == 404
     other_member = api_client(other_project.owner)
     assert send(other_member, other_project, "wrong_source", ai_deadline).status_code == 404
@@ -106,7 +106,7 @@ def test_non_staff_and_signed_out_users_cant_review(manager_api, project, ai_dea
 
 
 def test_answers_can_be_marked_helpful(manager_api, project, user):
-    _, reply, _ = ask(user, project, FakeProvider(), "Notice period?")
+    _, reply = ask(user, project, FakeProvider(), "Notice period?")
     rated = manager_api.post(f"/api/projects/{project.pk}/chats/messages/{reply.pk}/rating/", {"rating": 1}, format="json")
     assert rated.json() == {"rating": 1}
     assert manager_api.post(f"/api/projects/{project.pk}/chats/messages/{reply.pk}/rating/", {"rating": 5}, format="json").status_code == 400

@@ -124,83 +124,6 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   binned_at?: string | null;
   // Every reference in the event's records.
   references?: string[];
-  facts?: Fact[];
-  evidence_check?: EvidenceCheck | null;
-  // Hints only you see: your private records that may fill a gap in the shared check.
-  evidence_nudges?: EvidenceNudge[];
-  // Claims and RFIs published to the event, each with its fixed versions, newest first.
-  published?: PublishedDocument[];
-  has_published_claim?: boolean;
-}
-
-export interface EvidenceNeed {
-  need: string;
-  status: "on_file" | "partial" | "missing";
-  why: string;
-  clause: string;
-  records: { id: string; title: string }[];
-}
-
-export interface SourceRef {
-  id: string;
-  title: string;
-}
-
-export interface Draft {
-  id: string;
-  kind: "claim" | "rfi";
-  title: string;
-  body: string;
-  updated_at: string;
-  sources: Record<string, SourceRef>;
-  document_id: string | null;
-  versions: number;
-  // Why it can't be published yet, from the server's checks. Only sent when one draft is opened.
-  problems?: string[];
-}
-
-export interface PublishedVersion {
-  version: number;
-  kind: "claim" | "rfi";
-  body: string;
-  published_at: string;
-  published_by: string;
-  sources: Record<string, SourceRef>;
-}
-
-export interface PublishedDocument {
-  id: string;
-  title: string;
-  versions: PublishedVersion[];
-}
-
-export interface EvidenceNudge {
-  id: string;
-  need: string;
-  item_id: string;
-  item_title: string;
-}
-
-export interface EvidenceCheck {
-  checked_at: string;
-  summary: string;
-  needs: EvidenceNeed[];
-}
-
-export interface Fact {
-  id: string;
-  kind: "date" | "cost" | "amount" | "duration";
-  label: string;
-  value: string;
-  quote: string;
-  status: "suggested" | "confirmed" | "dismissed";
-  item_id: string;
-  item_title: string;
-  // From a private record: shown only to its owner, and can't be confirmed until the record is shared.
-  private?: boolean;
-  date: string | null;
-  number: string | null;
-  currency: string;
 }
 
 export interface BinnedEvent {
@@ -353,21 +276,12 @@ export interface Citation {
   private?: boolean;
 }
 
-export interface DraftState {
-  item_id: string;
-  title: string;
-  event_id: string | null;
-  event_title: string | null;
-  confirmed: boolean;
-}
-
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   created_at: string;
   citations: Citation[];
-  draft: DraftState | null;
   rating?: number | null;
   // The answer could read records only you can see, whether or not it cited them.
   private_in_reach?: boolean;
@@ -385,17 +299,9 @@ export interface ChatThreadDetail {
   messages: ChatMessage[];
 }
 
-export interface Skill {
-  key: string;
-  label: string;
-  description: string;
-  needs_event: boolean;
-}
-
 export interface AskResponse {
   thread_id: string;
   message: ChatMessage;
-  draft: DraftState | null;
 }
 
 // Forwarding for the signed-in person's own mailbox. Nobody sees a colleague's.

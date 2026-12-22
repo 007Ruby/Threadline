@@ -8,7 +8,6 @@ import type {
   ChatThreadSummary,
   ContractPartText,
   ContractSummary,
-  Draft,
   DueDateSource,
   EventDetail,
   EventSummary,
@@ -18,7 +17,6 @@ import type {
   MyReport,
   Note,
   Project,
-  Skill,
   StaffReport,
   StaffReportDetail,
 } from "./types";
@@ -49,7 +47,6 @@ export const useBrief = (projectId: string, enabled = true) => useProjectQuery<B
 export const useCalendar = (projectId: string, month: string) => useProjectQuery<CalendarMonth>(projectId, `calendar/?month=${month}`);
 export const useContract = (projectId: string) => useProjectQuery<ContractSummary>(projectId, "contract/");
 export const useContractText = (projectId: string) => useProjectQuery<{ parts: ContractPartText[] }>(projectId, "contract/text/");
-export const useSkills = (projectId: string) => useProjectQuery<Skill[]>(projectId, "chat/skills/");
 export const useChatThreads = (projectId: string) => useProjectQuery<ChatThreadSummary[]>(projectId, "chats/");
 export function useChatThread(projectId: string, threadId: string | null) {
   return useQuery({
@@ -76,9 +73,6 @@ export function useStaffReport(reportId: string | null) {
   });
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
-// Your own drafts on an event. Nobody else sees them until they're published.
-export const useDrafts = (projectId: string, eventId: string) => useProjectQuery<Draft[]>(projectId, `events/${eventId}/drafts/`);
-export const useDraft = (projectId: string, draftId: string) => useProjectQuery<Draft>(projectId, `drafts/${draftId}/`);
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
 
 /** Runs a change, then refreshes every page's data for the project. */

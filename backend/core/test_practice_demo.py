@@ -6,7 +6,7 @@ from django.test import override_settings
 
 from core import practice_data as practice
 from projects.models import Project
-from records.models import AISuggestion, EmailDetail, Event, FactScan, Item
+from records.models import AISuggestion, EmailDetail, Event, Item
 from records.selectors import inbox_items, item_tab
 
 pytestmark = pytest.mark.django_db
@@ -55,8 +55,6 @@ def test_filed_emails_are_sorted_into_their_events(user):
     assert found["Your parcel is on its way"] == "not_relevant"
     assert found["Notice of claim under Sub-Clause 20.1 — closure of the northern access road"] == "you"
     assert not any(tab == "action" for tab in found.values())
-    # Each filed email was read for facts about its events.
-    assert FactScan.objects.filter(event__project=project(user)).count() >= 14
 
 
 def test_reset_starts_the_practice_project_again(user):

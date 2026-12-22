@@ -41,11 +41,11 @@ def link_shared():
 
 
 def published_uses(item):
-    """Titles of published documents that cite this item. Such an item can't be made private or unfiled."""
-    from records.models import DocumentVersion
+    """Titles of published work that cites this item. Such an item can't be made private or unfiled.
 
-    versions = item.cited_by_versions.filter(status=DocumentVersion.Status.ISSUED).select_related("item")
-    return list(dict.fromkeys(f"{v.item.title} v{v.version}" for v in versions.order_by("item__title", "version")))
+    Nothing can be published at the moment, so nothing is ever cited.
+    """
+    return []
 
 
 # The AI rule: an AI output may only use sources that everyone who will see the output can see.

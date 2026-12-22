@@ -1,6 +1,6 @@
 import re
 
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status as http
@@ -12,12 +12,7 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
-from records.claim_pack import NoPublishedClaim, build_claim_pack
-from records.visibility import visible_items
-from records.drafts import PublishRefused, create_draft, latest_claim, publish, publish_problems, published_for, write_draft
-from records.evidence import check_evidence, latest_check, nudges_for
-from records.facts import decide_fact, find_facts, refresh_facts
-from records.models import AISuggestion, Attachment, Deadline, Draft, Event, EvidenceNudge, Fact, Item, ItemEventLink
+from records.models import AISuggestion, Attachment, Deadline, Event, Item, ItemEventLink
 from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
@@ -29,7 +24,7 @@ from records.serializers import (
     EventSummarySerializer,
     ItemSerializer,
     ItemWriteSerializer,
-    DraftCreateSerializer, DraftUpdateSerializer, DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
+    DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
 
 
@@ -75,12 +70,6 @@ class EventDetailView(ProjectAPIView):
             "timeline": selectors.build_timeline(event, request.user),
             "suggested_due_dates": selectors.due_date_suggestions(event, request.user),
             "references": selectors.event_references(event, request.user),
-            "facts": selectors.event_facts(event, request.user),
-            "evidence_check": latest_check(event),
-            # Hints only this person sees: their private records that may fill a gap in the shared check.
-            "evidence_nudges": nudges_for(event, request.user),
-            "published": published_for(event),
-            "has_published_claim": latest_claim(event) is not None,
         })
 
     def patch(self, request, project_id, event_id):
@@ -140,142 +129,6 @@ class EventDueDateCheckView(EventDetailView):
         except AIServiceError:
             return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
         return Response({"found": len(created)})
-
-
-class EventFactFindView(EventDetailView):
-    """Read the event's records for facts now, including ones filed before facts were found."""
-
-    def post(self, request, project_id, event_id):
-        try:
-            found = find_facts(self.get_event(event_id), get_provider(), request.user)
-        except AINotConfigured as error:
-            return Response({"detail": str(error)}, status=503)
-        return Response({"found": found})
-
-
-class EventEvidenceCheckView(EventDetailView):
-    """Ask the AI what a claim on this event still needs."""
-
-    def post(self, request, project_id, event_id):
-        event = self.get_event(event_id)
-        try:
-            check_evidence(request.user, event, get_provider())
-        except AINotConfigured as error:
-            return Response({"detail": str(error)}, status=503)
-        except AIServiceError:
-            return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
-        return Response(latest_check(event))
-
-
-class EventClaimPackView(EventDetailView):
-    """Download the event's latest published claim as a Word document and its appendices, in one zip."""
-
-    def post(self, request, project_id, event_id):
-        try:
-            content, filename = build_claim_pack(request.user, self.get_event(event_id))
-        except NoPublishedClaim as error:
-            raise ValidationError({"detail": str(error)}) from error
-        response = HttpResponse(content, content_type="application/zip")
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
-
-
-def draft_data(draft, problems=None):
-    """A draft for its author. Cited records are named only if they're still shared or the author's own."""
-    seen = visible_items(draft.author, draft.project).filter(pk__in=list(draft.sources.values()))
-    titles = {str(pk): title for pk, title in seen.values_list("pk", "title")}
-    data = {
-        "id": str(draft.pk), "kind": draft.kind, "title": draft.title, "body": draft.body, "updated_at": draft.updated_at,
-        "sources": {key: {"id": item_id, "title": titles.get(item_id, "")} for key, item_id in draft.sources.items()},
-        "document_id": str(draft.document_id) if draft.document_id else None,
-        "versions": draft.document.versions.count() if draft.document_id else 0,
-    }
-    if problems is not None:
-        data["problems"] = problems
-    return data
-
-
-class EventDraftsView(EventDetailView):
-    """Your own drafts on this event. Nobody else sees them until you publish."""
-
-    def get(self, request, project_id, event_id):
-        event = self.get_event(event_id)
-        drafts = event.drafts.filter(author=request.user).order_by("-updated_at")
-        return Response([draft_data(draft) for draft in drafts])
-
-    def post(self, request, project_id, event_id):
-        serializer = DraftCreateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        event = self.get_event(event_id)
-        if data["write"]:
-            try:
-                draft = write_draft(request.user, event, data["kind"], get_provider(), data.get("note", ""))
-            except AINotConfigured as error:
-                return Response({"detail": str(error)}, status=503)
-            except AIServiceError:
-                return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
-        else:
-            draft = create_draft(request.user, event, data["kind"], data.get("title") or f"{data['kind'].upper()}: {event.title}")
-        return Response(draft_data(draft), status=201)
-
-
-class DraftDetailView(ProjectAPIView):
-    def get_draft(self, draft_id):
-        # Another person's draft is "not found", so drafts stay private to their author.
-        return get_object_or_404(Draft, pk=draft_id, project=self.project, author=self.request.user, event__binned_at__isnull=True)
-
-    def get(self, request, project_id, draft_id):
-        draft = self.get_draft(draft_id)
-        return Response(draft_data(draft, publish_problems(draft)))
-
-    def patch(self, request, project_id, draft_id):
-        serializer = DraftUpdateSerializer(data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        draft = self.get_draft(draft_id)
-        for field, value in serializer.validated_data.items():
-            setattr(draft, field, value)
-        draft.save()
-        return Response(draft_data(draft))
-
-    def delete(self, request, project_id, draft_id):
-        self.get_draft(draft_id).delete()
-        return Response(status=http.HTTP_204_NO_CONTENT)
-
-
-class DraftPublishView(DraftDetailView):
-    def post(self, request, project_id, draft_id):
-        draft = self.get_draft(draft_id)
-        try:
-            version = publish(request.user, draft)
-        except PublishRefused as error:
-            raise ValidationError({"detail": str(error)}) from error
-        return Response({**draft_data(draft), "published_version": version.version}, status=201)
-
-
-class EvidenceNudgeDismissView(ProjectAPIView):
-    """Hide a nudge. Only the person it was for can find it."""
-
-    def post(self, request, project_id, nudge_id):
-        nudge = get_object_or_404(EvidenceNudge, pk=nudge_id, project=self.project, user=request.user)
-        nudge.dismissed = True
-        nudge.save(update_fields=["dismissed", "updated_at"])
-        return Response(status=http.HTTP_204_NO_CONTENT)
-
-
-class FactDecisionView(ProjectAPIView):
-    def post(self, request, project_id, fact_id):
-        fact = get_object_or_404(Fact, pk=fact_id, project=self.project, event__binned_at__isnull=True)
-        # A fact from a private record is the owner's alone, and joins the shared sheet only once the record is shared.
-        if fact.item.private and fact.item.owner_id != request.user.pk:
-            raise Http404
-        status = request.data.get("status")
-        if status not in Fact.Status.values:
-            raise ValidationError({"status": "Choose confirmed, dismissed or suggested."})
-        if fact.item.private and status == Fact.Status.CONFIRMED:
-            raise ValidationError({"status": "Share the record first. Confirmed facts are shared with the project."})
-        return Response(selectors.fact_data(decide_fact(request.user, fact, status)))
 
 
 class DueDateSuggestionView(ProjectAPIView):
@@ -410,10 +263,9 @@ class ItemLinkView(ItemActionView):
             added = services.file_item(request.user, item, serializer.validated_data["events"], serializer.validated_data["private"])
         except services.CitedByPublished as error:
             raise ValidationError({"detail": str(error)}) from error
-        # A newly filed record may start a contract period, and holds facts about the event, so read it for both.
+        # A newly filed record may start a contract period, so look for due dates in the events it joined.
         for event in added:
             run_after_commit(refresh_due_dates, str(event.pk))
-            run_after_commit(refresh_facts, str(event.pk), str(item.pk))
         return self.respond(item)
 
 

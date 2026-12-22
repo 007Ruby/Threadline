@@ -3,14 +3,10 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
-from assistant.chat import ask, draft_state
+from assistant.chat import ask
 from assistant.models import ChatMessage, ChatThread
-from assistant.skills import SKILLS
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from projects.access import ProjectAPIView
-from records import services as record_services
-from records.models import Item
-from records.serializers import LinkSerializer
 
 
 class CitationSerializer(serializers.Serializer):
@@ -38,36 +34,21 @@ class CitationSerializer(serializers.Serializer):
 
 class MessageSerializer(serializers.ModelSerializer):
     citations = CitationSerializer(many=True)
-    draft = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "role", "content", "created_at", "citations", "draft", "rating", "private_in_reach"]
-
-    def get_draft(self, message):
-        return draft_state(message.draft)
+        fields = ["id", "role", "content", "created_at", "citations", "rating", "private_in_reach"]
 
 
 class AskSerializer(serializers.Serializer):
     message = serializers.CharField(max_length=4000)
     thread_id = serializers.UUIDField(required=False, allow_null=True)
-    skill = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     event_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list, max_length=5)
 
 
 def own_threads(project, user):
     # Chats are private to the person who wrote them.
     return ChatThread.objects.filter(project=project, user=user)
-
-
-class SkillListView(ProjectAPIView):
-    def get(self, request, project_id):
-        return Response(
-            [
-                {"key": s.key, "label": s.label, "description": s.description, "needs_event": s.needs_event}
-                for s in SKILLS.values()
-            ]
-        )
 
 
 class ThreadListView(ProjectAPIView):
@@ -89,29 +70,12 @@ class ThreadListView(ProjectAPIView):
         thread = get_object_or_404(own_threads(self.project, request.user), pk=data["thread_id"]) if data.get("thread_id") else None
         try:
             provider = get_provider()
-            thread, reply, draft = ask(
-                request.user, self.project, provider, data["message"],
-                thread=thread, skill_key=data.get("skill") or None, event_ids=data["event_ids"],
-            )
+            thread, reply = ask(request.user, self.project, provider, data["message"], thread=thread, event_ids=data["event_ids"])
         except AINotConfigured as error:
             return Response({"detail": str(error)}, status=503)
         except AIServiceError:
             return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
-        return Response(
-            {"thread_id": str(thread.pk), "message": MessageSerializer(reply).data, "draft": draft_state(draft)}, status=201
-        )
-
-
-class DraftConfirmView(ProjectAPIView):
-    """Confirm the event a draft is saved to, the suggested one or another. Only the draft's author can."""
-
-    def post(self, request, project_id, item_id):
-        item = get_object_or_404(Item, pk=item_id, project=self.project, type=Item.Type.DOCUMENT, created_by=request.user)
-        serializer = LinkSerializer(data=request.data, context={"project": self.project})
-        serializer.is_valid(raise_exception=True)
-        # Drafts can also be filed under several events.
-        record_services.file_item(request.user, item, serializer.validated_data["events"])
-        return Response(draft_state(item))
+        return Response({"thread_id": str(thread.pk), "message": MessageSerializer(reply).data}, status=201)
 
 
 class MessageRatingView(ProjectAPIView):

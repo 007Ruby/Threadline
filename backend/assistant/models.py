@@ -58,8 +58,6 @@ class ChatMessage(CompanyOwnedModel):
     rating = models.SmallIntegerField(null=True, blank=True)
     rating_reason = models.TextField(blank=True)
     trace_id = models.CharField(max_length=100, blank=True)
-    # The draft document a skill saved from this answer, so its event can be confirmed later.
-    draft = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # The answer could read records only its asker can see, whether or not it cited them.
     private_in_reach = models.BooleanField(default=False)
 
@@ -68,7 +66,6 @@ class Citation(CompanyOwnedModel):
     """Connects one AI output to one source, so every statement can be checked."""
 
     chat_message = models.ForeignKey(ChatMessage, null=True, blank=True, on_delete=models.CASCADE, related_name="citations")
-    document_version = models.ForeignKey("records.DocumentVersion", null=True, blank=True, on_delete=models.CASCADE, related_name="citations")
     suggestion = models.ForeignKey("records.AISuggestion", null=True, blank=True, on_delete=models.CASCADE, related_name="citations")
     # Key, label and excerpt are copied when the answer is saved, so the citation still
     # shows what the answer relied on if the source is later replaced or deleted.
@@ -86,9 +83,8 @@ class Citation(CompanyOwnedModel):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    Q(chat_message__isnull=False, document_version__isnull=True, suggestion__isnull=True)
-                    | Q(chat_message__isnull=True, document_version__isnull=False, suggestion__isnull=True)
-                    | Q(chat_message__isnull=True, document_version__isnull=True, suggestion__isnull=False)
+                    Q(chat_message__isnull=False, suggestion__isnull=True)
+                    | Q(chat_message__isnull=True, suggestion__isnull=False)
                 ),
                 name="citation_has_one_output",
             ),

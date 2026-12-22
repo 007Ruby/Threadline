@@ -34,7 +34,7 @@ def test_ask_returns_the_answer_and_thread(manager_api, project, event):
     response = ask(manager_api, project)
     assert response.status_code == 201
     body = response.json()
-    assert body["message"]["content"] == "Fake answer." and body["draft"] is None
+    assert body["message"]["content"] == "Fake answer." and set(body) == {"thread_id", "message"}
     thread = manager_api.get(url(project, f"chats/{body['thread_id']}/")).json()
     assert [m["role"] for m in thread["messages"]] == ["user", "assistant"]
 
@@ -44,13 +44,6 @@ def test_item_citations_link_to_their_event(manager_api, project, event):
         body = ask(manager_api, project, event_ids=[str(event.pk)]).json()
     citation = body["message"]["citations"][0]
     assert citation["kind"] == "item" and citation["event_id"] == str(event.pk)
-
-
-def test_a_skill_returns_its_draft(manager_api, project, event):
-    body = ask(manager_api, project, skill="chronology", event_ids=[str(event.pk)]).json()
-    assert body["draft"]["event_id"] == str(event.pk)
-    timeline = manager_api.get(url(project, f"events/{event.pk}/")).json()["timeline"]
-    assert any(entry["kind"] == "document" for entry in timeline)
 
 
 def test_chats_are_private_to_their_author(manager_api, project, colleague, event):
@@ -76,13 +69,7 @@ def test_ai_failure_returns_a_retry_message(manager_api, project):
 
 def test_invalid_requests_are_refused(manager_api, project, event):
     assert ask(manager_api, project, message="").status_code == 400
-    assert ask(manager_api, project, skill="poem").status_code == 400
     assert ask(manager_api, project, event_ids=["not-a-uuid"]).status_code == 400
-
-
-def test_skills_are_listed(manager_api, project):
-    keys = [skill["key"] for skill in manager_api.get(url(project, "chat/skills/")).json()]
-    assert keys == ["claim_notice", "detailed_claim", "rfi", "follow_up", "chronology"]
 
 
 def test_asking_is_rate_limited(manager_api, project):
