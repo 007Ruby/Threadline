@@ -28,28 +28,28 @@ export function WriteButtons({ eventId }: { eventId: string }) {
   );
 }
 
-/** Your saved claims and RFIs on this event. They're private to you, and drafted from shared records only. */
+/** Your saved claims and RFIs on this event, and your responses to emails filed here. They're private to you. */
 export function EventDrafts({ eventId }: { eventId: string }) {
   const project = useProject();
   const drafts = useEventDrafts(project.id, eventId);
   const remove = useProjectMutation(project.id, (draftId: string) => sendJson(projectPath(project.id, `drafts/${draftId}/`), "DELETE"));
   if (!drafts.data?.length && !drafts.isError) return null;
   return (
-    <section className="stack" aria-label="Claims and RFIs">
-      <h2>Claims and RFIs</h2>
+    <section className="stack" aria-label="Claims, RFIs and responses">
+      <h2>Claims, RFIs and responses</h2>
       {drafts.isError && <Failed error={drafts.error} />}
       <ul className="member-list">
         {drafts.data?.map((draft) => (
           <li key={draft.id} className="row">
             <span className="tag">{KIND_LABEL[draft.kind]}</span>
             <Link className="doc-name" to={`/drafts/${draft.id}`}>{draft.title || `Untitled ${KIND_NOUN[draft.kind]}`}</Link>
-            <span className="quiet small">{STATUS[draft.status]}, started {formatDate(draft.created_at.slice(0, 10))}</span>
+            <span className="quiet small">{draft.follow_up ? "Follow-up, " : ""}{STATUS[draft.status]}, started {formatDate(draft.created_at.slice(0, 10))}</span>
             <HoldButton label={`delete ${draft.title || "this draft"}`} onConfirm={() => remove.mutate(draft.id)}>Delete</HoldButton>
           </li>
         ))}
       </ul>
       {remove.isError && <Failed error={remove.error} />}
-      <p className="quiet small">Only you can see these. They're written from the event's shared records and the contract.</p>
+      <p className="quiet small">Only you can see these. Claims and RFIs are written from the event's shared records and the contract.</p>
     </section>
   );
 }

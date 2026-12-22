@@ -362,6 +362,8 @@ export function EventDetailPage() {
               </p>
             )}
             {entry.body && <p className="prewrap">{entry.body}</p>}
+            {/* Your own email opens in the Inbox, where it can be answered with Draft response. */}
+            {entry.kind === "email" && entry.mine && <p className="small"><Link to={`/?item=${entry.id}`}>Open in Inbox</Link></p>}
             {isDue && !binned && <DeadlineActions entry={entry} />}
             <RecordPrivacy entry={entry} readOnly={binned} />
           </div>

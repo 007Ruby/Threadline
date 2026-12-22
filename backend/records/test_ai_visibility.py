@@ -172,3 +172,22 @@ def test_an_upload_kept_private_is_never_read_by_the_draft(team, project, user, 
     monkeypatch.setattr(writer, "get_provider", lambda: provider)
     writer.write_version(str(draft.pk))
     assert "Mention the pump hire." in provider.prompts[0] and not provider.leaked()
+
+
+@pytest.mark.parametrize("filing", ["unfiled", "shared", "private"])
+def test_a_response_never_reads_the_owners_other_private_items(team, project, colleague, monkeypatch, filing):
+    from drafting import responses, sources, writer
+    from drafting.models import Draft
+
+    monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
+    monkeypatch.setattr(responses, "similar_events", lambda project, question, provider, limit: [team.event])
+    box = MailboxConnection.objects.get(user=colleague)
+    email, _ = receive_email(box, b"From: eng@engineer.example\nSubject: Pumping rate\nMessage-ID: <r1@x>\n\nConfirm the dewatering rate.")
+    if filing != "unfiled":
+        services.file_item(colleague, email, [team.event], private=filing == "private")
+    provider = Recorder('{"title": "Re", "sections": [], "facts": []}')
+    monkeypatch.setattr(writer, "get_provider", lambda: provider)
+    writer.write_version(str(Draft.objects.create(project=project, kind="response", item=email, author=colleague).pk))
+    # Noor's own private record and unfiled email stay out, even though they're hers; the shared record comes in.
+    assert "Confirm the dewatering rate." in provider.prompts[0] and "Water at -4.2 m" in provider.prompts[0]
+    assert not provider.leaked()

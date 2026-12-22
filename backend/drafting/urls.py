@@ -4,6 +4,7 @@ from drafting import api
 
 urlpatterns = [
     path("events/<uuid:event_id>/drafts/", api.EventDraftsView.as_view()),
+    path("items/<uuid:item_id>/responses/", api.ItemResponsesView.as_view()),
     path("drafts/<uuid:draft_id>/", api.DraftView.as_view()),
     path("drafts/<uuid:draft_id>/facts/<str:key>/", api.FactView.as_view()),
     path("drafts/<uuid:draft_id>/comments/", api.CommentsView.as_view()),

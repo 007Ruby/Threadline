@@ -86,4 +86,8 @@ def event_sources(draft, provider):
 
 
 def gather(draft, provider):
+    if draft.kind == draft.Kind.RESPONSE:
+        from drafting.responses import response_sources  # Imported here: responses builds on this module.
+
+        return response_sources(draft, provider)
     return event_sources(draft, provider)

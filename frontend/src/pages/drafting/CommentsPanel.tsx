@@ -16,7 +16,7 @@ export function CommentsPanel({ draft, addComment, upload, remove }: Props) {
   const [keepPrivate, setKeepPrivate] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   // Uploads on an event become records; on an unfiled or private email they stay with that email.
-  const becomesRecord = Boolean(draft.event);
+  const becomesRecord = Boolean(draft.event) || Boolean(draft.item && draft.item.events.length > 0 && !draft.item.private);
   return (
     <section className="panel" aria-label="Comments or additions">
       <h2>Comments or additions</h2>

@@ -83,6 +83,9 @@ export const useCompanyDomains = () =>
 export const useEventDrafts = (projectId: string, eventId: string) =>
   useProjectQuery<DraftSummary[]>(projectId, `events/${eventId}/drafts/`);
 
+export const useItemResponses = (projectId: string, itemId: string, enabled: boolean) =>
+  useProjectQuery<DraftSummary[]>(projectId, `items/${itemId}/responses/`, enabled);
+
 const DRAFT_POLL_MS = 1500;
 
 /** A draft, or an earlier version of it. Checks back while the AI is still writing. */
