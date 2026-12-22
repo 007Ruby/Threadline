@@ -132,3 +132,43 @@ def test_event_search_vectors_never_include_private_titles(team, project):
     provider = Recorder()
     refresh_event_embeddings(project, provider)
     assert provider.prompts and not provider.leaked()
+
+
+@pytest.mark.parametrize("kind", ["claim", "rfi"])
+def test_claims_and_rfis_only_read_shared_records_even_for_the_private_records_owner(team, project, colleague, monkeypatch, kind):
+    from drafting import sources, writer
+    from drafting.models import Draft
+
+    monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
+    provider = Recorder('{"title": "Draft", "sections": [], "facts": []}')
+    monkeypatch.setattr(writer, "get_provider", lambda: provider)
+    draft = Draft.objects.create(project=project, kind=kind, event=team.event, author=colleague)
+    writer.write_version(str(draft.pk))
+    assert "Water at -4.2 m" in provider.prompts[0] and not provider.leaked()
+
+
+def test_what_would_make_this_stronger_never_reads_them(team, project, colleague, monkeypatch):
+    from drafting import sources
+    from drafting.models import Draft
+    from drafting.stronger import suggest
+
+    monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
+    provider = Recorder('{"suggestions": []}')
+    suggest(Draft.objects.create(project=project, kind="claim", event=team.event, author=colleague), provider)
+    assert provider.prompts and not provider.leaked()
+
+
+def test_an_upload_kept_private_is_never_read_by_the_draft(team, project, user, monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from drafting import services as drafting, sources, writer
+    from drafting.models import Draft
+
+    monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
+    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=user)
+    drafting.add_upload(user, draft, SimpleUploadedFile(f"Notes {PRIVATE_MARK}.txt", PRIVATE_MARK.encode(), "text/plain"), keep_private=True)
+    drafting.add_comment(user, draft, "Mention the pump hire.")
+    provider = Recorder('{"title": "Draft", "sections": [], "facts": []}')
+    monkeypatch.setattr(writer, "get_provider", lambda: provider)
+    writer.write_version(str(draft.pk))
+    assert "Mention the pump hire." in provider.prompts[0] and not provider.leaked()
