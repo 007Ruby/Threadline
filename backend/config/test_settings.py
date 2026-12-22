@@ -12,6 +12,8 @@ DATABASES = {
 }
 
 FRONTEND_URL = "http://frontend.test"
+# Settings built from FRONTEND_URL follow it, as they do in production.
+CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 
 # Tests make many requests quickly. Throttling tests set their own low limits.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405

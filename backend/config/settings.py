@@ -67,6 +67,8 @@ INSTALLED_APPS += ["corsheaders"]
 MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
 CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 CORS_ALLOW_CREDENTIALS = True
+# Let the frontend read a download's file name, which the browser hides from other addresses by default.
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]
 CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 SESSION_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
 CSRF_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None

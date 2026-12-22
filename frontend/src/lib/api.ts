@@ -48,9 +48,13 @@ export function sendJson<T>(path: string, method: "POST" | "PATCH" | "DELETE", b
   });
 }
 
-/** POST, then save the file the server sends back under the name it gives. Returns that name. */
-export async function downloadFile(path: string, fallbackName: string): Promise<string> {
-  const response = await request(path, { method: "POST" });
+/**
+ * Fetch a file and save it under the name the server gives. Returns that name.
+ * A plain link can't do this on the hosted site: the API is on another address, where links don't carry the
+ * API base and the browser ignores a link's download name.
+ */
+export async function downloadFile(path: string, fallbackName: string, method: "GET" | "POST" = "POST"): Promise<string> {
+  const response = await request(path, { method });
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await response.blob());
