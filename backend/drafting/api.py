@@ -1,5 +1,6 @@
 """The drafting page's API. A draft is visible only to its author; see each view for the details."""
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework import status as http
@@ -8,7 +9,7 @@ from rest_framework.response import Response
 
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from drafting import services
-from drafting import publishing
+from drafting import export, publishing
 from drafting.models import Draft, DraftComment, Publication
 from drafting.responses import CannotRespond, check_can_respond
 from drafting.serializers import draft_data, publication_data
@@ -217,3 +218,33 @@ class SentVersionView(PublicationView):
         except services.NotReady as error:
             raise ValidationError({"detail": str(error)}) from error
         return Response(publication_data(publication, request.user), status=201)
+
+
+DOWNLOAD_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+class DownloadView(PublicationView):
+    """Download claim: the latest published version as one PDF with appendices, or as a Word copy for editing."""
+
+    def get(self, request, project_id, publication_id):
+        publication = self.get_publication(publication_id)
+        if publication.draft.kind == Draft.Kind.RESPONSE:
+            raise ValidationError({"detail": "Responses are copied as text, not downloaded."})
+        kind = request.query_params.get("type", "pdf")  # Not "format": DRF reserves that name.
+        if kind not in DOWNLOAD_TYPES:
+            raise ValidationError({"type": "Choose pdf or docx."})
+        content = export.build_pdf(publication) if kind == "pdf" else export.build_docx(publication)
+        response = HttpResponse(content, content_type=DOWNLOAD_TYPES[kind])
+        response["Content-Disposition"] = f'attachment; filename="{export.file_name(publication, kind)}"'
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class ManifestView(PublicationView):
+    """The appendix index, with the files provided separately because they can't become pages."""
+
+    def get(self, request, project_id, publication_id):
+        return Response(export.manifest(self.get_publication(publication_id)))

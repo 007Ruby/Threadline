@@ -124,7 +124,7 @@ class Attachment(CompanyOwnedModel):
 
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="attachments")
     filename = models.CharField(max_length=500)
-    # A fingerprint of the file, so the claim pack can show it's unchanged since it arrived.
+    # A fingerprint of the file, so anyone can check it's unchanged since it arrived.
     sha256 = models.CharField(max_length=64)
     content_type = models.CharField(max_length=100, blank=True)
     size = models.PositiveIntegerField(default=0)
