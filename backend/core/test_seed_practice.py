@@ -78,3 +78,32 @@ def test_new_gmail_emails_reach_the_practice_project(seeded):
                          b"Message-ID: <steel@x>\n\nRebar is up 12%.")
     sync_mailbox(imap, seeded.mailboxes.get(user=seeded.owner))
     assert {item.title: item_tab(item) for item in inbox_items(seeded, seeded.owner)}["Steel price rise"] == "action"
+
+
+def test_the_drafting_cases_are_ready_to_try(user, seeded):
+    """An unfiled email, a private email, internal sources and a published claim that resets cleanly."""
+    hire = Item.objects.get(project=seeded, title="Mobile crane hire — extend to 31 December?")
+    assert hire.owner == user and not hire.event_links.exists()
+    service = Item.objects.get(project=seeded, title="TC-1 service record — gearbox service postponed")
+    assert service.private and service.event_links.exists()
+    user.company.refresh_from_db()
+    assert user.company.email_domains == [practice.COMPANY_DOMAIN]
+    from accounts.domains import company_addresses, is_internal
+
+    site = Item.objects.get(project=seeded, title="TC-1 out of service — slewing gearbox")
+    assert is_internal(site, user.company.email_domains, company_addresses(user.company))
+    assert not is_internal(hire, user.company.email_domains, company_addresses(user.company))
+
+
+def test_reset_works_after_a_claim_was_published(user, seeded):
+    from drafting.models import Draft, DraftVersion, Publication
+
+    event = Event.objects.get(project=seeded, title="Tower crane TC-1 breakdown")
+    draft = Draft.objects.create(project=seeded, kind="claim", event=event, author=user, status="ready")
+    version = DraftVersion.objects.create(draft=draft, number=1, content={"sections": []})
+    Publication.objects.create(project=seeded, draft=draft, number=1, version=version, title="Claim", published_by=user)
+    out = StringIO()
+    with override_settings(DEBUG=True):
+        call_command("seed_practice", username="oid-1", email=GMAIL, reset=True, stdout=out)
+    assert not Publication.objects.exists()
+    assert Project.objects.filter(owner=user, name=practice.PROJECT["name"]).count() == 1
