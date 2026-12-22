@@ -14,6 +14,8 @@ import { FactList } from "./FactList";
 import { StrongerPanel } from "./StrongerPanel";
 
 export const KIND_LABEL = { claim: "Claim", rfi: "RFI", response: "Response" } as const;
+// The same, mid-sentence.
+export const KIND_NOUN = { claim: "claim", rfi: "RFI", response: "response" } as const;
 
 function homeCrumbs(draft: Draft) {
   if (draft.event) return [{ label: "Events", to: "/events" }, { label: draft.event.title, to: `/events/${draft.event.id}` }];
@@ -63,7 +65,7 @@ export function DraftPage() {
       <header className="page-head row">
         <div className="stack">
           <span className="tag">{KIND_LABEL[draft.kind]}</span>
-          <h1>{draft.title || `New ${KIND_LABEL[draft.kind].toLowerCase()}`}</h1>
+          <h1>{draft.title || `New ${KIND_NOUN[draft.kind]}`}</h1>
         </div>
         {draft.versions.length > 1 && (
           <label className="field push-right">
