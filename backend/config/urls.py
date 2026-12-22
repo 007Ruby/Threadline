@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/projects/<uuid:project_id>/", include("records.urls")),
     path("api/projects/<uuid:project_id>/", include("assistant.urls")),
     path("api/projects/<uuid:project_id>/", include("contracts.urls")),
+    path("api/projects/<uuid:project_id>/", include("drafting.urls")),
     path("api/projects/<uuid:project_id>/", include(report_urls)),
     path("api/review/", include(review_urls)),
 ]

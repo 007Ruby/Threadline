@@ -13,7 +13,6 @@ def test_their_addresses_no_longer_exist(manager_api, project, user):
         ("post", f"{base}/events/{event.pk}/facts/find/"),
         ("post", f"{base}/events/{event.pk}/evidence-check/"),
         ("post", f"{base}/events/{event.pk}/claim-pack/"),
-        ("get", f"{base}/events/{event.pk}/drafts/"),
         ("get", f"{base}/chat/skills/"),
     ]
     for method, url in gone:
