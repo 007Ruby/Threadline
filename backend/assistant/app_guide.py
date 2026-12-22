@@ -74,6 +74,37 @@ Events
   date and the contract period, and Threadline calculates the date in calendar or working days. A due date can be
   marked done, or not applicable with a reason, and the event can be closed.
 
+Claims, RFIs and responses
+- One drafting page serves claims, RFIs, and responses and follow-ups to emails. "Write claim" and "Write RFI" are
+  on each event; "Draft response" is on your own emails in the Inbox, received or sent, filed or not. Emails that
+  look like phishing have no Draft response.
+- The AI drafts straight away, following the document type's instructions. Every fact links to the record or clause
+  it came from, and Threadline checks each quote is really there.
+- Facts are accepted unless you reject one. Rejecting draws a line through every sentence that uses it; Undo puts it
+  back. A rejected fact never returns in a redraft.
+- Highlighted sentences are unsourced: nothing on file supports them, or only your own comments do.
+- "Internal" marks a source only your company has seen: an email only your company's domains sent and received, or
+  something typed into Threadline. Check before quoting it to the other side.
+- You don't edit the AI's text. Add comments or upload files under "Comments or additions", then Redraft. Redraft
+  is available once you've rejected a fact or added something, and only the affected parts change. Earlier versions
+  stay readable.
+- Uploads on an event become records on it, shared unless you tick Keep private (a private upload can't be cited).
+  On an unfiled or private email, uploads stay with that email, visible only to you.
+- "What would make this stronger" suggests things worth adding.
+- Claims and RFIs are written from the event's shared records only. A response to an unfiled email uses the email,
+  its thread, the contract and events that seem related, and says filing it would make it more accurate. A response
+  to a filed email uses its events' shared records, and a private email's response says your other private emails
+  weren't used. No response uses your other private items or a colleague's unshared ones.
+- "Mark as follow-up" can be ticked on a response; the AI suggests it when an email chases something unanswered.
+- Drafts are private to you. "Publish claim", "Publish RFI" and "Share response" make a fixed published version
+  everyone on the project can read; a response can be shared once its email is filed and shared. Before publishing,
+  Threadline checks for wording copied from private records and for cited records that aren't shared. A popup shows
+  the exact words, their record and who will see them: "Go back and edit" or "Publish anyway". Publishing the text
+  doesn't share the record. An unshared cited record can be shared there; otherwise its link is removed. Overrides
+  are kept in the draft's History, with the private details shown only to you.
+- On a published version, "Add the sent version" keeps the document as you finally sent it, as a record on the event.
+- Threadline never sends anything. "Copy text" copies a draft for your own email or letter.
+
 Calendar
 - A month view of due dates and records, by date.
 
@@ -81,7 +112,8 @@ Chatbot
 - Answers questions from the contract, the project's events and records, the inbox and this guide. Answers cite
   their sources. Contract citations open the clause text, and event and record citations open the record.
 - Attaching an event is optional and makes the answer more precise. The chatbot only answers and links; it doesn't
-  write claims, RFIs or letters. Nothing is ever sent.
+  write claims, RFIs or letters. Asked for one, it links to the event to use Write claim or Write RFI (listing the
+  likely events when it isn't clear which), or to the email to use Draft response. Nothing is ever sent.
 - Chats are private to the person who wrote them.
 
 Contract
@@ -100,6 +132,8 @@ Settings
 - Your email forwarding: each member turns it on for their own mailbox, to get a secret URL for an inbound email
   service such as Postmark. Emails belong to the person whose mailbox they arrive in.
 - Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
+- Company email domains: your company's own domains, suggested from your team's addresses. Drafts use them to label
+  sources internal. Company administrators change them.
 - Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
 
 Bin

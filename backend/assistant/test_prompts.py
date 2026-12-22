@@ -33,3 +33,9 @@ def test_preferences_are_added_as_style_only():
 
 def test_answers_are_formatted_in_markdown():
     assert "Format with Markdown" in build_instructions()
+
+
+def test_the_chatbot_links_to_where_documents_are_written_instead_of_writing_them():
+    text = build_instructions()
+    assert "Never write a claim, notice, RFI, letter or email response in the chat" in text
+    assert "choose Write claim" in text and "choose Draft response" in text and "list the likely events" in text
