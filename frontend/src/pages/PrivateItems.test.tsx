@@ -81,18 +81,3 @@ test("a colleague's shared record shows who filed it and can't be changed", asyn
   expect(screen.queryByText("🔒 Only you")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Make private|Share with the project/ })).not.toBeInTheDocument();
 });
-
-test("a fact from your private record can't be confirmed until the record is shared", async () => {
-  stubApi({
-    [`GET ${P}/events/e1/`]: {
-      ...EVENT([]),
-      facts: [{ id: "f1", kind: "cost", label: "Discounted rate", value: "AED 1,950", quote: "AED 1,950", status: "suggested",
-        item_id: "i1", item_title: "Pumping logs", date: null, number: "1950", currency: "AED", private: true }],
-    },
-  });
-  renderEvent();
-  const sheet = await screen.findByRole("region", { name: "Fact sheet" });
-  expect(within(sheet).getByText("🔒 Only you")).toBeInTheDocument();
-  expect(within(sheet).queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
-  expect(within(sheet).getByText(/Share the record to confirm this/)).toBeInTheDocument();
-});

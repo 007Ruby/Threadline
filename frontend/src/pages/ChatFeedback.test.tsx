@@ -7,7 +7,7 @@ import { stubApi } from "../test/stubApi";
 import { ChatbotPage } from "./ChatbotPage";
 
 const P = "/api/projects/p1";
-const ANSWER: ChatMessage = { id: "m2", role: "assistant", content: "Answer", created_at: "", citations: [], draft: null, rating: null };
+const ANSWER: ChatMessage = { id: "m2", role: "assistant", content: "Answer", created_at: "", citations: [], rating: null };
 const routes = (answer: ChatMessage) => ({
   [`GET ${P}/chats/`]: [{ id: "t1", title: "Q", updated_at: "" }],
   [`GET ${P}/chat/skills/`]: [],

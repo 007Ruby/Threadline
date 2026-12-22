@@ -8,7 +8,7 @@ import { ChatbotPage } from "./ChatbotPage";
 const P = "/api/projects/p1";
 const THREAD = {
   id: "t1", title: "Notice period",
-  messages: [{ id: "m1", role: "assistant", content: "Earlier answer", created_at: "", citations: [], draft: null }],
+  messages: [{ id: "m1", role: "assistant", content: "Earlier answer", created_at: "", citations: [] }],
 };
 const BASE = {
   [`GET ${P}/chats/`]: [{ id: "t1", title: "Notice period", updated_at: "" }],
@@ -53,7 +53,7 @@ test("a remembered chat that no longer exists falls back to a new chat", async (
 });
 
 test("sending in a new chat remembers the chat it creates", async () => {
-  stubApi({ ...BASE, [`POST ${P}/chats/`]: { thread_id: "t1", message: THREAD.messages[0], draft: null } });
+  stubApi({ ...BASE, [`POST ${P}/chats/`]: { thread_id: "t1", message: THREAD.messages[0] } });
   renderInProject(<ChatbotPage />, "/chatbot");
   await userEvent.type(screen.getByLabelText("Your question"), "Hello{Enter}");
   await waitFor(() => expect(localStorage.getItem("chat-thread-p1")).toBe("t1"));
