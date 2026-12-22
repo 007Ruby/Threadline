@@ -1,6 +1,7 @@
 import uuid
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 
@@ -11,6 +12,9 @@ class Company(models.Model):
     name = models.CharField(max_length=200)
     # Kept for a later return to Microsoft sign-in. Empty for username accounts.
     entra_tenant_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    # The email domains that are the company's own, such as buildco.example. A record that only these domains sent
+    # and received is internal. Empty means suggested from members' addresses; see accounts/domains.py.
+    email_domains = ArrayField(models.CharField(max_length=253), default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

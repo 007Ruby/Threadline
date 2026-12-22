@@ -3,11 +3,14 @@ from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.domains import suggested_domains
 from accounts.models import Company, User, normalize_username
+from audit.services import record_audit
 from accounts.throttles import AuthAddressThrottle, LoginUsernameThrottle
 
 SIGN_IN_FAILED = "Username or password is incorrect."
@@ -106,3 +109,31 @@ class LogoutView(APIView):
     def post(self, request):
         logout(request)
         return Response(status=204)
+
+
+class CompanyDomainsView(APIView):
+    """The company's own email domains, used to label records internal. Company administrators change them."""
+
+    def get(self, request):
+        company = request.user.company
+        return Response({
+            "domains": list(company.email_domains), "suggested": suggested_domains(company),
+            "can_edit": request.user.role == User.Role.ADMIN,
+        })
+
+    def put(self, request):
+        if request.user.role != User.Role.ADMIN:
+            raise PermissionDenied("Only company administrators can change the company's email domains.")
+        serializer = DomainsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        company = request.user.company
+        company.email_domains = sorted({d.strip().lower().lstrip("@") for d in serializer.validated_data["domains"] if d.strip()})
+        company.save(update_fields=["email_domains"])
+        record_audit(request.user, "company.domains_changed", company, domains=company.email_domains)
+        return self.get(request)
+
+
+class DomainsSerializer(serializers.Serializer):
+    domains = serializers.ListField(
+        child=serializers.RegexField(r"^@?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", max_length=253), max_length=20, allow_empty=True,
+    )
