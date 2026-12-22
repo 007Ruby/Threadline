@@ -130,6 +130,8 @@ CONTRACT_CONTEXT_MODE = os.environ.get("CONTRACT_CONTEXT_MODE", "hybrid")
 
 INSTALLED_APPS += ["reports"]
 
+INSTALLED_APPS += ["drafting"]
+
 # Email attachments are kept here, outside anything the web server serves. They're downloaded only through the
 # API, by project members. Never commit this folder.
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "private_media"))

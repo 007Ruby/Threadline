@@ -12,13 +12,14 @@ from django.db import close_old_connections, transaction
 logger = logging.getLogger(__name__)
 
 
-def _run(function, *args):
+def _run(function, *args, in_thread=True):
     try:
         function(*args)
     except Exception:
         logger.exception("Background work %s failed", function.__name__)
     finally:
-        close_old_connections()  # The thread opened its own database connection.
+        if in_thread:
+            close_old_connections()  # The thread opened its own database connection.
 
 
 def run_after_commit(function, *args):
@@ -26,7 +27,7 @@ def run_after_commit(function, *args):
 
     def start():
         if settings.AI_INLINE:
-            _run(function, *args)
+            _run(function, *args, in_thread=False)  # Inline work shares the request's connection.
         else:
             threading.Thread(target=_run, args=(function, *args), daemon=True).start()
 
