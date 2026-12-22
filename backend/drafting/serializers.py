@@ -35,7 +35,13 @@ def draft_data(draft, viewer, number=None):
     facts = {fact.key: fact for fact in draft.facts.select_related("item", "chunk", "chunk__part")}
     home = (
         {"event": {"id": str(draft.event_id), "title": draft.event.title}} if draft.event_id
-        else {"item": {"id": str(draft.item_id), "title": draft.item.title}}
+        else {"item": {
+            "id": str(draft.item_id), "title": draft.item.title, "private": draft.item.private,
+            "events": [
+                {"id": str(link.event_id), "title": link.event.title}
+                for link in draft.item.event_links.filter(unlinked_at__isnull=True, event__binned_at__isnull=True).select_related("event")
+            ],
+        }}
     )
     return {
         "id": str(draft.pk), "kind": draft.kind, "title": draft.title, "status": draft.status, "error": draft.error,

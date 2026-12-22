@@ -1,4 +1,5 @@
 """The drafting page's API. A draft is visible only to its author; see each view for the details."""
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework import status as http
@@ -8,12 +9,20 @@ from rest_framework.response import Response
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from drafting import services
 from drafting.models import Draft, DraftComment
+from drafting.responses import CannotRespond, check_can_respond
 from drafting.serializers import draft_data
 from drafting.stronger import suggest
 from projects.access import ProjectAPIView
-from records.models import Event
+from records.models import Event, Item
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
+def summary(draft):
+    return {
+        "id": str(draft.pk), "kind": draft.kind, "title": draft.title, "status": draft.status, "created_at": draft.created_at,
+        "follow_up": draft.follow_up, "item_id": str(draft.item_id) if draft.item_id else None,
+    }
 
 
 class StartSerializer(serializers.Serializer):
@@ -27,8 +36,13 @@ class EventDraftsView(ProjectAPIView):
         return get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
 
     def get(self, request, project_id, event_id):
-        drafts = self.get_event(event_id).drafts.filter(author=request.user).order_by("-created_at")
-        return Response([{"id": str(d.pk), "kind": d.kind, "title": d.title, "status": d.status, "created_at": d.created_at} for d in drafts])
+        """Your claims and RFIs here, and your responses to emails filed here."""
+        event = self.get_event(event_id)
+        filed = event.item_links.filter(unlinked_at__isnull=True).values("item_id")
+        drafts = Draft.objects.filter(project=self.project, author=request.user).filter(
+            Q(event=event) | Q(item_id__in=filed)
+        ).order_by("-created_at")
+        return Response([summary(d) for d in drafts])
 
     def post(self, request, project_id, event_id):
         serializer = StartSerializer(data=request.data)
@@ -45,6 +59,15 @@ class DraftView(ProjectAPIView):
     def get(self, request, project_id, draft_id):
         version = request.query_params.get("version")
         return Response(draft_data(self.get_draft(draft_id), request.user, int(version) if version and version.isdigit() else None))
+
+    def patch(self, request, project_id, draft_id):
+        """Tick or untick Mark as follow-up on a response."""
+        draft = self.get_draft(draft_id)
+        if draft.kind != Draft.Kind.RESPONSE or not isinstance(request.data.get("follow_up"), bool):
+            raise ValidationError({"follow_up": "Only a response can be marked as a follow-up."})
+        draft.follow_up = request.data["follow_up"]
+        draft.save(update_fields=["follow_up", "updated_at"])
+        return Response(draft_data(draft, request.user))
 
     def delete(self, request, project_id, draft_id):
         self.get_draft(draft_id).delete()
@@ -113,3 +136,24 @@ class StrongerView(DraftView):
         except AIServiceError:
             return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
         return Response(draft_data(draft, request.user))
+
+
+class ItemResponsesView(ProjectAPIView):
+    """Draft a response to an email, filed or not, and list your responses to it."""
+
+    def get_item(self, item_id):
+        # Only the owner's own emails: anything else is "not found", like other private items.
+        return get_object_or_404(Item, pk=item_id, project=self.project, owner=self.request.user)
+
+    def get(self, request, project_id, item_id):
+        drafts = Draft.objects.filter(item=self.get_item(item_id), author=request.user).order_by("-created_at")
+        return Response([summary(d) for d in drafts])
+
+    def post(self, request, project_id, item_id):
+        item = self.get_item(item_id)
+        try:
+            check_can_respond(request.user, item)
+        except CannotRespond as error:
+            raise ValidationError({"detail": str(error)}) from error
+        draft = services.start_draft(request.user, Draft.Kind.RESPONSE, item=item)
+        return Response(draft_data(draft, request.user), status=201)
