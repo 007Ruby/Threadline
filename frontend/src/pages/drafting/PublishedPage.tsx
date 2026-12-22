@@ -10,6 +10,7 @@ import { formatDate } from "../../data/dates";
 import { api } from "../../lib/api";
 import { clauseLink, recordLink } from "../sources/SourceDetails";
 import { KIND_LABEL } from "./DraftPage";
+import { DownloadClaim } from "./DownloadClaim";
 
 /** The document as finally sent, kept as a shared record on the event. */
 function SentVersion({ publication }: { publication: Publication }) {
@@ -104,6 +105,12 @@ export function PublishedPage() {
               ))}
             </ol>
           </section>
+          {publication.kind !== "response" && (
+            <section className="panel" aria-label="Download">
+              <h2>Download</h2>
+              <DownloadClaim publicationId={publication.id} kind={publication.kind} />
+            </section>
+          )}
           <SentVersion publication={publication} />
         </aside>
       </div>

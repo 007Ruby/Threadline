@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { projectPath } from "../../api/queries";
+import { LoadingButton } from "../../app/LoadingButton";
+import { useProject } from "../../app/ProjectContext";
+import { Failed } from "../../app/Status";
+import { api, downloadFile } from "../../lib/api";
+
+interface Manifest {
+  appendices: { letter: string; title: string; item_id: string; separate: { id: string; filename: string }[] }[];
+}
+
+/**
+ * Download claim (or RFI): one PDF of the latest published version with its appendices, where every fact links to
+ * its appendix page. The Word copy is for final edits. Files that can't become pages download one by one.
+ */
+export function DownloadClaim({ publicationId, kind }: { publicationId: string; kind: "claim" | "rfi" }) {
+  const project = useProject();
+  const [busy, setBusy] = useState<"pdf" | "docx" | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [manifest, setManifest] = useState<Manifest | null>(null);
+  const label = kind === "rfi" ? "RFI" : "claim";
+  const path = (suffix: string) => projectPath(project.id, `published/${publicationId}/download/${suffix}`);
+
+  const download = async (type: "pdf" | "docx") => {
+    setBusy(type);
+    setError(null);
+    try {
+      await downloadFile(path(`?type=${type}`), `${label}.${type}`, "GET");
+      // After the PDF, list what it couldn't include, so nothing is missed.
+      if (type === "pdf") setManifest(await api<Manifest>(path("manifest/")));
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const separate = (manifest?.appendices ?? []).flatMap((a) => a.separate.map((file) => ({ ...file, letter: a.letter, item_id: a.item_id })));
+  return (
+    <div className="stack">
+      <div className="row">
+        <LoadingButton type="button" className="btn btn-primary" pending={busy === "pdf"} disabled={busy !== null} onClick={() => void download("pdf")}>
+          Download {label}
+        </LoadingButton>
+        <LoadingButton type="button" className="btn" pending={busy === "docx"} disabled={busy !== null} onClick={() => void download("docx")}>
+          Word copy
+        </LoadingButton>
+      </div>
+      <p className="quiet small">The latest published version, with every cited record as an appendix. Use the Word copy for final edits.</p>
+      {Boolean(error) && <Failed error={error} />}
+      {separate.length > 0 && (
+        <section className="stack" aria-label="Provided separately">
+          <p className="small">These files can't be shown as pages, so they're listed in the appendix index. Download them to send with it:</p>
+          <ul className="member-list">
+            {separate.map((file) => (
+              <li key={file.id} className="row small">
+                <span className="tag">Appendix {file.letter}</span>
+                <button
+                  type="button"
+                  className="linklike"
+                  onClick={() => void downloadFile(projectPath(project.id, `items/${file.item_id}/attachments/${file.id}/`), file.filename, "GET").catch(setError)}
+                >
+                  {file.filename}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

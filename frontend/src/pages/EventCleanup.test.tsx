@@ -7,7 +7,7 @@ import { EventDetailPage } from "./EventDetailPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("the event page keeps records and due dates, without the fact sheet, evidence check or claim pack", async () => {
+test("the event page keeps records and due dates, without the fact sheet, evidence check or old claim export", async () => {
   stubApi({
     "GET /api/projects/p1/events/e1/": {
       id: "e1", title: "Groundwater", description: "", occurred_on: null, status: "open", binned_at: null,
@@ -20,5 +20,5 @@ test("the event page keeps records and due dates, without the fact sheet, eviden
   for (const gone of ["Fact sheet", "Evidence", "Claims and RFIs"]) {
     expect(screen.queryByRole("region", { name: gone })).not.toBeInTheDocument();
   }
-  expect(screen.queryByRole("button", { name: /Export claim pack|Find facts|Check evidence/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Export claim|Find facts|Check evidence/ })).not.toBeInTheDocument();
 });
