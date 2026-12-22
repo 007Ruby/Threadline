@@ -54,7 +54,8 @@ def test_filed_emails_are_sorted_into_their_events(user):
     found = tabs(user)
     assert found["Your parcel is on its way"] == "not_relevant"
     assert found["Notice of claim under Sub-Clause 20.1 — closure of the northern access road"] == "you"
-    assert not any(tab == "action" for tab in found.values())
+    # Only the unfiled crane hire email waits, kept for trying Draft response.
+    assert {title for title, tab in found.items() if tab == "action"} == {"Mobile crane hire — extend to 31 December?"}
 
 
 def test_reset_starts_the_practice_project_again(user):

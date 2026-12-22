@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
+from drafting.models import Draft, Publication
 from core import practice_data as practice
 from core.practice_demo import deliver
 from core.scenario import Scenario, ScenarioError, load_contract
@@ -59,8 +60,11 @@ class Command(BaseCommand):
     @transaction.atomic
     def seed(self, user, email, old, emails):
         if old is not None:
-            # Only this account's practice project, and only in development (checked above). Emails first, as each
-            # email holds on to the project's mailbox.
+            # Only this account's practice project, and only in development (checked above). Emails before the
+            # project, as each email holds on to the project's mailbox.
+            # Published versions are protected from deletion in the app, so they go first, then the drafts.
+            Publication.objects.filter(project__in=old).delete()
+            Draft.objects.filter(project__in=old).delete()
             Item.objects.filter(project__in=old).delete()
             old.delete()
         project = create_project(user, **practice.PROJECT)
@@ -74,6 +78,10 @@ class Command(BaseCommand):
             status=MailboxConnection.Status.DISCONNECTED,
         )
         load_contract(user, project, practice.PART_PRIORITY)
+        if not user.company.email_domains:
+            # So drafts label BuildCo's own emails "Internal". Settings shows it, and an administrator can change it.
+            user.company.email_domains = [practice.COMPANY_DOMAIN]
+            user.company.save(update_fields=["email_domains"])
         scenario = Scenario(
             practice, user, project, mailbox, timezone.now().date(), id_prefix=f"practice-{project.pk}", mailboxes={"noor": theirs},
         )

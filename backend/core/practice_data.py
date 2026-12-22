@@ -2,7 +2,7 @@
 
 It starts part-way through a project, so there is history for the AI to work with. Two people share the project:
 you (the contracts manager) and Noor Khalil (the quantity surveyor). Each history email belongs to one of them
-("owner"), and two are kept private to their owner, so the privacy rules can be tried. The practice seed guide
+("owner"), two are kept private to their owner, and one is left unfiled, so the privacy and drafting rules can be tried. The practice seed guide
 describes every record and what each person sees. Names are fictional.
 """
 from core.demo_data import NOTICE_28, DETAILED_42, PART_I, PART_PRIORITY, PAYMENT_56  # noqa: F401
@@ -20,6 +20,9 @@ YOU = "Contracts manager <{you}>"
 # "{you}" is always the owner's own address, so Noor's sent emails come from hers.
 NOOR = "Noor Khalil, Quantity Surveyor <{you}>"
 LAWYER = "Maya Hadi, Hadi & Partners <m.hadi@hadilaw.example>"
+
+# The practice company's own domain, so its site team and Noor count as internal in drafts.
+COMPANY_DOMAIN = "buildco.example"
 
 # The colleague the seed adds to the project. Development only: seed_practice refuses to run without DEBUG.
 COLLEAGUE = {"username": "noor", "password": "Practice-Noor-2026", "display_name": "Noor Khalil", "address": "noor@buildco.example"}
@@ -120,6 +123,15 @@ EMAILS = [
          "3. Rate: do not rely on AED 2,400 a day without the signed hire agreement.",
          "4. Estimated settlement: 60 to 70 percent of the Cost claimed.",
      ])},
+    # Unfiled, for trying Draft response on an email nobody has filed: the crane event is only "possibly related".
+    {"key": "crane-hire", "subject": "Mobile crane hire — extend to 31 December?",
+     "from": "Faisal Qureshi, CraneServ Middle East <service@craneserv.example>", "to": YOU, "direction": "received",
+     "days_ago": 2,
+     "body": (
+         "Your 50 t mobile crane hire ends on Friday, and TC-1 won't be back in service before then. Do you want to "
+         "extend the hire to 31 December at the same day rate of AED 3,800? Please confirm by Thursday so we can keep "
+         "the crane on site."
+     )},
     {"key": "parking", "subject": "Office parking passes for January", "from": "Facilities <facilities@buildco.example>",
      "to": YOU, "direction": "received", "days_ago": 5, "not_relevant": True,
      "body": "Please renew your office parking pass before 31 December."},

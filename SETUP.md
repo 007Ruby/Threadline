@@ -184,7 +184,7 @@ It checks every 60 seconds (`--every 30` to change it, `--once` to check once). 
 
 ### Practise with your own Gmail
 
-The practice project starts part-way through a job, with four events, their emails and due dates, on your own account and connected to your Gmail. It also adds a colleague, Noor Khalil (username `noor`, password `Practice-Noor-2026`, development only), with her own mailbox and a private record, so you can sign in as each person and see what the other can't. The practice seed guide describes every record and what each person sees. Sign up in the app first, set up `sync_mail` as above, then:
+The practice project starts part-way through a job, with four events, their emails and due dates, on your own account and connected to your Gmail. It also adds a colleague, Noor Khalil (username `noor`, password `Practice-Noor-2026`, development only), with her own mailbox and a private record, so you can sign in as each person and see what the other can't. For trying drafting, it leaves one email unfiled (the mobile crane hire), keeps one of yours private (the TC-1 service record), and sets your company's email domain to `buildco.example` if none is set, so the site team's emails are labelled internal. The practice seed guide describes every record and what each person sees. Sign up in the app first, set up `sync_mail` as above, then:
 
 ```bash
 cd backend
