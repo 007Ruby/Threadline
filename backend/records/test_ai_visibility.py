@@ -208,3 +208,27 @@ def test_private_wording_pasted_into_a_comment_is_caught_before_publishing(team,
         publishing.publish(colleague, draft)
     assert PRIVATE_MARK in caught.value.warnings["private_wording"][0]["wording"]
     assert not draft.publications.exists()
+
+
+def test_the_claim_pdf_leaves_out_a_cited_record_made_private_before_publishing(team, project, colleague, monkeypatch):
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    from drafting import export, publishing, sources, writer
+    from drafting.models import Draft
+
+    monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
+    log = services.create_manual_item(colleague, project, "Pump log", f"Pump P2 ran 20 hours. {PRIVATE_MARK} margin note.", date(2026, 12, 9))
+    services.file_item(colleague, log, [team.event])
+    monkeypatch.setattr(writer, "get_provider", lambda: Recorder(lambda prompt: (
+        '{"title": "Claim", "sections": [{"heading": "", "sentences": [{"text": "The pump ran 20 hours.", "facts": ["N1"]}]}],'
+        ' "facts": [{"key": "N1", "statement": "Pump hours", "source": "R2", "quote": "Pump P2 ran 20 hours"}]}'
+    )))
+    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=colleague)
+    writer.write_version(str(draft.pk))
+    assert draft.facts.get().item == log
+    services.set_private(colleague, log, True)
+    publication = publishing.publish(colleague, draft, override=True)
+    text = " ".join(page.extract_text() or "" for page in PdfReader(BytesIO(export.build_pdf(publication))).pages)
+    assert "The pump ran 20 hours." in text and PRIVATE_MARK not in text and "Pump log" not in text
