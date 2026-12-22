@@ -331,5 +331,6 @@ def manifest(publication):
 
 def file_name(publication, extension):
     publication = latest(publication)
-    safe = re.sub(r"[^\w .-]+", "", publication.title or "Claim").strip()[:80] or "Claim"
+    title = (publication.title or "Claim").replace("—", "-").replace("–", "-")
+    safe = re.sub(r"\s+", " ", re.sub(r"[^\w .-]+", "", title)).strip()[:80] or "Claim"
     return f"{safe} - published version {publication.number}.{extension}"

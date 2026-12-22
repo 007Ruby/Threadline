@@ -81,7 +81,8 @@ class Scenario:
                 # Test emails reply to these IDs, so they join the right thread.
                 internet_message_id=f"{self.id_prefix}-{spec['key']}@buildco.example",
                 # "{you}" stands for the project's own address, so sent emails come from it.
-                from_to_cc={"from": _fill(spec["from"], you), "to": _fill(spec["to"], you)},
+                # Recipients are a list, as the real intake stores them.
+                from_to_cc={"from": _fill(spec["from"], you), "to": _fill(spec["to"] if isinstance(spec["to"], list) else [spec["to"]], you)},
             )
             if spec.get("attachment"):
                 name, lines = spec["attachment"]

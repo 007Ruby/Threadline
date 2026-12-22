@@ -110,3 +110,20 @@ def test_what_would_make_this_stronger_names_only_real_clauses(written, ruby, ba
 
 def test_only_claims_and_rfis_start_on_an_event(site, ruby, base):
     assert ruby.post(f"{base}/events/{site.event.pk}/drafts/", {"kind": "response"}, format="json").status_code == 400
+
+
+def test_a_clause_heading_that_repeats_its_part_is_named_once():
+    from drafting.sources import clause_label
+
+    assert clause_label("Contract Agreement", "Contract Agreement") == "Contract Agreement"
+    assert clause_label("General Conditions", "20.1 Claims") == "General Conditions, 20.1 Claims"
+
+
+def test_download_names_keep_dashes_and_single_spaces():
+    from types import SimpleNamespace
+
+    from drafting import export
+
+    publication = SimpleNamespace(title="Claim: TC-1 out of service — slewing gearbox", number=2)
+    publication.draft = SimpleNamespace(publications=SimpleNamespace(order_by=lambda field: SimpleNamespace(first=lambda: publication)))
+    assert export.file_name(publication, "pdf") == "Claim TC-1 out of service - slewing gearbox - published version 2.pdf"

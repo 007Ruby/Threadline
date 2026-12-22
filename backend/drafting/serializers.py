@@ -1,6 +1,7 @@
 """How a draft is sent to its author's page."""
 from drafting.models import DraftFact
 from drafting.services import changes_since_last_version
+from drafting.sources import clause_label
 
 
 def _fact(fact):
@@ -12,8 +13,7 @@ def _fact(fact):
         link = fact.item.event_links.filter(unlinked_at__isnull=True).first()
         data["record"] = {"id": str(fact.item_id), "title": fact.item.title, "event_id": str(link.event_id) if link else None}
     elif fact.source == DraftFact.Source.CLAUSE and fact.chunk_id:
-        part = fact.chunk.part.name if fact.chunk.part else ""
-        data["clause"] = {"chunk_id": str(fact.chunk_id), "label": f"{part}, {fact.chunk.heading}".strip(", ")}
+        data["clause"] = {"chunk_id": str(fact.chunk_id), "label": clause_label(fact.chunk.part.name if fact.chunk.part else "", fact.chunk.heading)}
     return data
 
 

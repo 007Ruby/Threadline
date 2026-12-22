@@ -107,3 +107,9 @@ def test_reset_works_after_a_claim_was_published(user, seeded):
         call_command("seed_practice", username="oid-1", email=GMAIL, reset=True, stdout=out)
     assert not Publication.objects.exists()
     assert Project.objects.filter(owner=user, name=practice.PROJECT["name"]).count() == 1
+
+
+def test_history_recipients_are_a_list_like_real_emails(seeded):
+    """Screens list recipients one by one, so a single recipient must still be a list."""
+    site = Item.objects.get(project=seeded, title="TC-1 out of service — slewing gearbox").email
+    assert site.from_to_cc["to"] == [f"Contracts manager <{GMAIL}>"]
