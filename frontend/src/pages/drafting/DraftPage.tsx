@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { projectPath, useDraft, useProjectMutation } from "../../api/queries";
+import type { Draft } from "../../api/types";
+import { Breadcrumbs } from "../../app/Breadcrumbs";
+import { LoadingButton } from "../../app/LoadingButton";
+import { useProject } from "../../app/ProjectContext";
+import { Failed, Loading } from "../../app/Status";
+import { useToast } from "../../app/Toast";
+import { api, sendJson } from "../../lib/api";
+import { CommentsPanel } from "./CommentsPanel";
+import { DraftText, draftAsText } from "./DraftText";
+import { FactList } from "./FactList";
+import { StrongerPanel } from "./StrongerPanel";
+
+export const KIND_LABEL = { claim: "Claim", rfi: "RFI", response: "Response" } as const;
+
+function homeCrumbs(draft: Draft) {
+  if (draft.event) return [{ label: "Events", to: "/events" }, { label: draft.event.title, to: `/events/${draft.event.id}` }];
+  return [{ label: "Inbox", to: draft.item ? `/?item=${draft.item.id}` : "/" }];
+}
+
+/** The page shared by claims, RFIs and email responses: the AI drafts, the author steers, Threadline never sends. */
+export function DraftPage() {
+  const project = useProject();
+  const toast = useToast();
+  const { draftId = "" } = useParams();
+  const [viewing, setViewing] = useState<number | null>(null);
+  const query = useDraft(project.id, draftId, viewing);
+  const path = (suffix = "") => projectPath(project.id, `drafts/${draftId}/${suffix}`);
+
+  const reject = useProjectMutation(project.id, ({ key, rejected }: { key: string; rejected: boolean }) =>
+    sendJson<Draft>(path(`facts/${key}/`), "POST", { rejected }),
+  );
+  const addComment = useProjectMutation(project.id, (text: string) => sendJson<Draft>(path("comments/"), "POST", { text }));
+  const upload = useProjectMutation(project.id, ({ file, keepPrivate }: { file: File; keepPrivate: boolean }) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("keep_private", keepPrivate ? "true" : "false");
+    return api<Draft>(path("uploads/"), { method: "POST", body: form });
+  });
+  const remove = useProjectMutation(project.id, (commentId: string) => sendJson<Draft>(path(`comments/${commentId}/`), "DELETE"));
+  const redraft = useProjectMutation(project.id, () => sendJson<Draft>(path("redraft/"), "POST"));
+  const stronger = useProjectMutation(project.id, () => sendJson<Draft>(path("stronger/"), "POST"));
+
+  // Rejecting greys out every sentence using the fact, and the toast offers a quick undo.
+  const onReject = (key: string, rejected: boolean) =>
+    reject.mutate({ key, rejected }, {
+      onSuccess: () => {
+        if (rejected) toast({ message: `Rejected ${key}.`, actionLabel: "Undo", onAction: () => reject.mutate({ key, rejected: false }) });
+      },
+    });
+
+  if (query.isPending) return <Loading />;
+  if (query.isError) return <Failed error={query.error} />;
+  const draft = query.data;
+  const latest = viewing === null || viewing === draft.latest;
+  const facts = Object.values(draft.facts).filter((fact) => draft.version?.sections.some((s) => s.sentences.some((x) => x.facts.includes(fact.key))));
+
+  return (
+    <div className="draft-page">
+      <Breadcrumbs trail={[...homeCrumbs(draft), { label: draft.title || KIND_LABEL[draft.kind] }]} />
+      <header className="page-head row">
+        <div className="stack">
+          <span className="tag">{KIND_LABEL[draft.kind]}</span>
+          <h1>{draft.title || `New ${KIND_LABEL[draft.kind].toLowerCase()}`}</h1>
+        </div>
+        {draft.versions.length > 1 && (
+          <label className="field push-right">
+            Version
+            <select value={viewing ?? draft.latest ?? ""} onChange={(event) => setViewing(Number(event.target.value))}>
+              {draft.versions.map((number) => (
+                <option key={number} value={number}>Version {number}{number === draft.latest ? " (latest)" : ""}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </header>
+
+      {draft.status === "writing" && <p role="status" className="notice notice-ok">The AI is writing. This usually takes under a minute.</p>}
+      {draft.status === "failed" && <p role="alert" className="notice">{draft.error || "The draft couldn't be written."}</p>}
+      {!latest && <p className="notice">You're looking at an earlier version. Changes apply to the latest one.</p>}
+
+      <div className="draft-layout">
+        <div className="stack">
+          <DraftText draft={draft} />
+          {draft.version && (
+            <div className="row">
+              <LoadingButton
+                type="button"
+                className="btn btn-primary"
+                pending={redraft.isPending}
+                disabled={!draft.can_redraft || !latest}
+                title={draft.can_redraft ? undefined : "Reject a fact or add a comment first."}
+                onClick={() => redraft.mutate(undefined)}
+              >
+                Redraft
+              </LoadingButton>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => navigator.clipboard.writeText(draftAsText(draft)).then(() => toast({ message: "Copied. Threadline never sends anything." }))}
+              >
+                Copy text
+              </button>
+              {redraft.isError && <Failed error={redraft.error} />}
+            </div>
+          )}
+          {draft.status === "failed" && !draft.version && (
+            <div><LoadingButton type="button" className="btn" pending={redraft.isPending} onClick={() => redraft.mutate(undefined)}>Try again</LoadingButton></div>
+          )}
+          {latest && <CommentsPanel draft={draft} addComment={addComment} upload={upload} remove={remove} />}
+        </div>
+        <aside className="stack" aria-label="Sources">
+          <section className="panel">
+            <h2>Facts used</h2>
+            <p className="quiet small">Facts are accepted unless you reject them. A rejected fact never comes back in a redraft.</p>
+            <FactList facts={facts} busy={reject.isPending || !latest} onReject={onReject} />
+            {reject.isError && <Failed error={reject.error} />}
+          </section>
+          <StrongerPanel draft={draft} ask={{ mutate: () => stronger.mutate(undefined), isPending: stronger.isPending, error: stronger.error }} />
+        </aside>
+      </div>
+    </div>
+  );
+}

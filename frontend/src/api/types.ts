@@ -316,3 +316,62 @@ export interface Note {
   note_type: "preference" | "contract_statement";
   text: string;
 }
+
+/** One of the AI's facts: a statement with the exact words it rests on. See backend/drafting/serializers.py. */
+export interface DraftFact {
+  key: string;
+  statement: string;
+  quote: string;
+  source: "record" | "clause" | "comment";
+  rejected: boolean;
+  internal: boolean;
+  record?: { id: string; title: string; event_id: string | null };
+  clause?: { chunk_id: string; label: string };
+}
+
+export interface DraftSentence {
+  id: string;
+  text: string;
+  facts: string[];
+  unsourced: boolean;
+  from_comments: boolean;
+  rejected: boolean;
+}
+
+export interface DraftComment {
+  id: string;
+  text: string;
+  upload_name: string;
+  used: boolean;
+}
+
+export interface StrongerSuggestion {
+  text: string;
+  why: string;
+  clause: { chunk_id: string; label: string } | null;
+}
+
+export interface Draft {
+  id: string;
+  kind: "claim" | "rfi" | "response";
+  title: string;
+  status: "writing" | "ready" | "failed";
+  error: string;
+  event?: { id: string; title: string };
+  item?: { id: string; title: string };
+  follow_up: boolean;
+  follow_up_suggested: boolean;
+  versions: number[];
+  latest: number | null;
+  version: { number: number; note: string; created_at: string; sections: { heading: string; sentences: DraftSentence[] }[] } | null;
+  facts: Record<string, DraftFact>;
+  comments: DraftComment[];
+  can_redraft: boolean;
+  stronger: { version?: number; items?: StrongerSuggestion[] };
+}
+
+export interface CompanyDomains {
+  domains: string[];
+  suggested: string[];
+  can_edit: boolean;
+}

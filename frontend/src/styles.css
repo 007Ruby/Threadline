@@ -522,3 +522,36 @@ a.bin-title:hover { color: var(--line); }
 /* A copy of something already in Threadline: informative, with the decision left to the person. */
 .duplicate-note { display: grid; gap: 6px; padding: 0.6rem 0.75rem; border-radius: var(--radius-control); background: var(--attention-tint); }
 .duplicate-note p { margin: 0; }
+
+/* Drafting page: the AI's text on the left, its facts beside it. Text can't be edited; it is steered by rejections and comments. */
+.draft-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 60rem) { .draft-layout { grid-template-columns: 1fr; } }
+.draft-text { display: grid; gap: 1rem; padding: 1.25rem 1.5rem; background: var(--sheet); border-radius: var(--radius); box-shadow: var(--shadow-card); line-height: 1.65; }
+.draft-section { display: grid; gap: 0.35rem; }
+.sentence { border-radius: 3px; transition: color var(--medium) var(--ease-out), background-color var(--medium) var(--ease-out); }
+/* Unsourced: nothing on file supports it, or only the author's own comments do. */
+.sentence-unsourced { background: var(--attention-tint); box-shadow: 0 0 0 2px var(--attention-tint); }
+/* Rejected: a line is drawn through from left to right while the sentence greys out. */
+.sentence-rejected {
+  color: var(--ink-soft);
+  background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%;
+  background-size: 100% 1px; animation: strike var(--medium) var(--ease-out);
+}
+@keyframes strike { from { background-size: 0 1px; color: var(--ink); } to { background-size: 100% 1px; } }
+.fact-chip {
+  display: inline-block; margin-left: 2px; padding: 0 4px; border-radius: 4px; background: var(--line-tint); color: var(--line);
+  font-size: 0.6875rem; font-weight: 650; line-height: 1.4; vertical-align: super; text-decoration: none;
+}
+.fact-chip:hover { background: var(--line); color: #fff; }
+.fact-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.fact { display: grid; gap: 0.3rem; padding: 0.6rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-control); transition: opacity var(--medium) var(--ease-out); }
+.fact:target, .fact:focus { border-color: var(--line); box-shadow: 0 0 0 3px var(--line-tint); outline: none; }
+.fact-rejected { opacity: 0.6; }
+.fact-rejected .fact-statement { text-decoration: line-through; }
+.fact-key { font-size: 0.75rem; font-weight: 700; color: var(--line); }
+.fact-quote { margin: 0; padding-left: 0.6rem; border-left: 2px solid var(--rule); color: var(--ink-soft); font-size: 0.8125rem; }
+.suggestions { margin: 0; padding-left: 1.1rem; }
+@media (prefers-reduced-motion: reduce) {
+  .sentence, .fact { transition: none; }
+  .sentence-rejected { animation: none; }
+}
