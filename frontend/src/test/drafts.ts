@@ -26,6 +26,7 @@ export function sampleDraft(changes: Partial<Draft> = {}): Draft {
     comments: [{ id: "c1", text: "The standby cost was AED 18,000.", upload_name: "", used: true }],
     can_redraft: false,
     stronger: {},
+    publications: [],
     ...changes,
   };
 }

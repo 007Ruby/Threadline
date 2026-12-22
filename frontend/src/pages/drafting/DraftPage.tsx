@@ -11,6 +11,7 @@ import { api, sendJson } from "../../lib/api";
 import { CommentsPanel } from "./CommentsPanel";
 import { DraftText, draftAsText } from "./DraftText";
 import { FactList } from "./FactList";
+import { PublishPanel } from "./PublishPanel";
 import { StrongerPanel } from "./StrongerPanel";
 
 export const KIND_LABEL = { claim: "Claim", rfi: "RFI", response: "Response" } as const;
@@ -138,6 +139,7 @@ export function DraftPage() {
             <FactList facts={facts} busy={reject.isPending || !latest} onReject={onReject} />
             {reject.isError && <Failed error={reject.error} />}
           </section>
+          {latest && draft.version && <PublishPanel draft={draft} />}
           <StrongerPanel draft={draft} ask={{ mutate: () => stronger.mutate(undefined), isPending: stronger.isPending, error: stronger.error }} />
         </aside>
       </div>

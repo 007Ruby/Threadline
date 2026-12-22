@@ -11,6 +11,7 @@ import type {
   ContractSummary,
   Draft,
   DraftSummary,
+  HistoryEntry,
   DueDateSource,
   EventDetail,
   EventSummary,
@@ -19,6 +20,7 @@ import type {
   Member,
   MyReport,
   Note,
+  Publication,
   Project,
   StaffReport,
   StaffReportDetail,
@@ -85,6 +87,10 @@ export const useEventDrafts = (projectId: string, eventId: string) =>
 
 export const useItemResponses = (projectId: string, itemId: string, enabled: boolean) =>
   useProjectQuery<DraftSummary[]>(projectId, `items/${itemId}/responses/`, enabled);
+
+export const useDraftHistory = (projectId: string, draftId: string) => useProjectQuery<HistoryEntry[]>(projectId, `drafts/${draftId}/history/`);
+export const useEventPublished = (projectId: string, eventId: string) => useProjectQuery<Publication[]>(projectId, `events/${eventId}/published/`);
+export const usePublication = (projectId: string, publicationId: string) => useProjectQuery<Publication>(projectId, `published/${publicationId}/`);
 
 const DRAFT_POLL_MS = 1500;
 

@@ -10,6 +10,7 @@ import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
 import { EventDrafts, WriteButtons } from "./event/EventDrafts";
+import { EventPublished } from "./event/EventPublished";
 import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
@@ -433,6 +434,7 @@ export function EventDetailPage() {
             {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
           </section>
         )}
+        <EventPublished eventId={event.id} />
         {!binned && <EventDrafts eventId={event.id} />}
         {!binned && <div className="event-add">
           <details>
