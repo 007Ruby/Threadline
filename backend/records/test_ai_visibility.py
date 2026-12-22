@@ -191,3 +191,20 @@ def test_a_response_never_reads_the_owners_other_private_items(team, project, co
     # Noor's own private record and unfiled email stay out, even though they're hers; the shared record comes in.
     assert "Confirm the dewatering rate." in provider.prompts[0] and "Water at -4.2 m" in provider.prompts[0]
     assert not provider.leaked()
+
+
+def test_private_wording_pasted_into_a_comment_is_caught_before_publishing(team, project, colleague, monkeypatch):
+    from drafting import publishing, sources, writer
+    from drafting.models import Draft
+    from drafting.services import add_comment
+
+    monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
+    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=colleague)
+    add_comment(colleague, draft, f"Add this: Rate AED 1,950 a day. {PRIVATE_MARK}. Ref NCR-777.")
+    echo = Recorder(lambda prompt: '{"title": "Claim", "sections": [{"heading": "", "sentences": [{"text": "Rate AED 1,950 a day. %s. Ref NCR-777.", "facts": []}]}], "facts": []}' % PRIVATE_MARK)
+    monkeypatch.setattr(writer, "get_provider", lambda: echo)
+    writer.write_version(str(draft.pk))
+    with pytest.raises(publishing.NeedsConfirmation) as caught:
+        publishing.publish(colleague, draft)
+    assert PRIVATE_MARK in caught.value.warnings["private_wording"][0]["wording"]
+    assert not draft.publications.exists()
