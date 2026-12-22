@@ -28,9 +28,10 @@ def test_setup_guide_explains_how_emails_are_sorted():
     assert "## How emails are sorted" in guide and "Move back to Action required" in guide
 
 
-def test_setup_guide_says_skills_and_events_are_optional():
+def test_setup_guide_says_events_are_optional_and_the_chatbot_only_answers():
     guide = (ROOT / "SETUP.md").read_text()
-    assert "attaching an event is optional" in guide and "how Threadline itself works" in guide
+    assert "Attaching an event is optional" in guide and "how Threadline itself works" in guide
+    assert "only answers and links" in guide and "skill" not in guide.lower()
 
 
 def test_setup_guide_explains_sources_reports_and_review():

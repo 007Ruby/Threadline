@@ -53,7 +53,7 @@ def test_a_dismissed_suggestion_is_frozen_with_its_record(user, ai_deadline):
 
 
 def test_a_chat_report_keeps_the_question_answer_and_marks_it_unhelpful(project, user):
-    _, reply, _ = ask(user, project, FakeProvider(), "What is the notice period?")
+    _, reply = ask(user, project, FakeProvider(), "What is the notice period?")
     saved = report(user, "chat_answer", chat_message=reply, comment="Missed the Particular Conditions")
     assert saved.snapshot["question"] == "What is the notice period?" and saved.snapshot["answer"] == "Fake answer."
     reply.refresh_from_db()

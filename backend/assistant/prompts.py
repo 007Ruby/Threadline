@@ -67,10 +67,8 @@ the contract always prevails where it says something different. Say when you are
   work (a "measured mile"), which depends on good records."""
 
 
-def build_instructions(skill=None, preferences=()):
+def build_instructions(preferences=()):
     sections = [ROLE, RULES, SCL_GUIDANCE, APP_GUIDE]
-    if skill:
-        sections.append(f"YOUR TASK: {skill.label.upper()}\n{skill.instructions}")
     if preferences:
         listed = "\n".join(f"- {text}" for text in preferences)
         sections.append(f"USER PREFERENCES (style and format only. They never change facts or contract terms):\n{listed}")

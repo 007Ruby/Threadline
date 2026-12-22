@@ -16,7 +16,6 @@ from core.scanned_pdf import scanned_pdf
 from core.simple_pdf import simple_pdf
 from records import services
 from records.due_dates import refresh_due_dates
-from records.facts import refresh_facts
 from records.intake import receive_email
 
 ENGINEER = "Layla Nasser <l.nasser@engineer.example>"
@@ -224,7 +223,7 @@ def deliver(user, project, mailbox, events, mode, colleague=None):
     """
     order = [step for step in _timeline() if colleague is not None or step[1] == "ruby"]
     start = timezone.now() - timedelta(hours=2 * len(order))
-    touched, read = [], []
+    touched = []
     received.clear()
     for number, (spec, whose, sent) in enumerate(order):
         at = start + timedelta(hours=2 * number)
@@ -238,12 +237,7 @@ def deliver(user, project, mailbox, events, mode, colleague=None):
         if mode == "filed":
             if spec["expect"]["type"] == "not_relevant" and item.not_relevant:
                 continue  # The AI or the phishing check already set it aside.
-            added = _file(owner, project, item, spec["expect"], events)
-            touched += added
-            read += [(event, item) for event in added]
-    # Read each filed email for facts, as filing in the app would, so the fact sheets are ready to review.
-    for event, item in read:
-        refresh_facts(str(event.pk), str(item.pk))
+            touched += _file(owner, project, item, spec["expect"], events)
     # Look for contract due dates in the events that gained records, as filing in the app would.
     for event in {event.pk: event for event in touched}.values():
         refresh_due_dates(str(event.pk))

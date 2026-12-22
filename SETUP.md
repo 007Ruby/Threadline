@@ -124,7 +124,7 @@ With `DJANGO_DEBUG=true`, run `.venv/bin/python manage.py seed_demo` from `backe
 
 ## Use the chatbot
 
-Open **Chatbot** and ask a question. It can answer about the contract, your events, items still waiting in the inbox, and how Threadline itself works. Choosing a skill (notice of claim, detailed claim, request for information, follow-up or event chronology) or attaching an event is optional, and makes the answer more precise. If you use a skill without attaching an event, the chatbot suggests the closest event for the draft, and you confirm it or choose another. Each answer cites its sources: select a contract citation to read the clause, or an event or record citation to open it. A skill's output is saved to its event as a draft document. Nothing is ever sent.
+Open **Chatbot** and ask a question. It can answer about the contract, your events, items still waiting in the inbox, and how Threadline itself works. Attaching an event is optional, and makes the answer more precise. Each answer cites its sources: select a contract citation to read the clause, or an event or record citation to open it. The chatbot only answers and links; it doesn't write claims, RFIs or letters. Nothing is ever sent.
 
 To try the screens without an OpenAI key, add `AI_PROVIDER=fake` to `backend/.env` and restart the backend. Every answer is then "Fake answer.", which is only useful for checking the screens work.
 
@@ -198,7 +198,7 @@ To show the app without sending anything, deliver the 27 practice emails (18 to 
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting
 ```
 
-With `OPENAI_API_KEY` set, each email is sorted by the AI and the scanned pumping log is read from its page images, so this makes about 35 AI calls (more with `filed`, which also looks for facts and due dates).
+With `OPENAI_API_KEY` set, each email is sorted by the AI and the scanned pumping log is read from its page images, so this makes about 35 AI calls (more with `filed`, which also looks for due dates).
 
 Otherwise, send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
 
@@ -216,10 +216,6 @@ Each wrong answer shows what was expected, what the AI chose and its reason. The
 ### Attachments
 
 Every email attachment is kept as it arrived in `backend/private_media/`, which is never committed and never served directly. Members download attachments through the app. The text of PDFs is read when the email arrives: from the PDF's text layer where there is one, and by the AI for scanned pages (up to `OCR_MAX_PAGES`, 10 by default). After pulling this change, install the new package with `.venv/bin/pip install -r requirements-dev.txt`.
-
-### Claim packs
-
-Claims and RFIs are drafted privately on an event (**Draft a claim**, **Draft an RFI**) from shared records only, and **Publish to the event** issues a fixed version everyone sees. Publishing is refused if a cited record isn't shared or the text copies eight or more words in a row from the author's private or unfiled records. **Export claim pack** then downloads a zip with `claim.docx` and an `appendices` folder: the latest published claim with its [S1]-style citations turned into appendix numbers, the relevant contract clauses, a chronology, the confirmed facts, any gaps from the last evidence check and an appendix index. Each cited record becomes a numbered appendix in date order, with its attachments as they arrived (`Appendix 02a - …`). Word files are written with `python-docx`, so install it after pulling: `.venv/bin/pip install -r requirements-dev.txt`.
 
 ## How emails are sorted
 

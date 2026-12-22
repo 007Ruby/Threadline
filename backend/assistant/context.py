@@ -17,7 +17,6 @@ from records.event_search import similar_events
 from records.models import AISuggestion, Event, Item, ItemEventLink
 from records.selectors import events_with_summary
 from records.visibility import links_for_audience
-from django.db.models import Q
 
 # How a record only the asker can see is labelled in the prompt. The instructions say what to do with it.
 PRIVATE_MARK = "(PRIVATE: only the person asking can see this)"
@@ -143,11 +142,6 @@ class ContextBuilder:
             )
             mark = f" {PRIVATE_MARK}" if item.private else ""
             lines.append(f"[{item_key}]{mark} {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
-        # Facts a person has confirmed, with the record each came from, so drafts can cite them.
-        facts = event.facts.filter(status="confirmed").filter(Q(item__private=False) | Q(item__owner=self.audience))
-        for fact in facts.select_related("item").order_by("kind", "value_date"):
-            mark = f" {PRIVATE_MARK}" if fact.item.private else ""
-            lines.append(f"Confirmed {fact.get_kind_display().lower()}:{mark} {fact.label}: {fact.value} (from \"{fact.item.title}\")")
         for deadline in event.deadlines.order_by("due_date"):
             lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
         return "\n".join(lines)
