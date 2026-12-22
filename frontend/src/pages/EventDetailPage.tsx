@@ -9,6 +9,7 @@ import { Breadcrumbs } from "../app/Breadcrumbs";
 import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
+import { EventDrafts, WriteButtons } from "./event/EventDrafts";
 import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
@@ -392,6 +393,7 @@ export function EventDetailPage() {
           </div>
           {!binned && (
             <div className="event-actions">
+              <WriteButtons eventId={event.id} />
               <DueDateCheck eventId={event.id} />
               <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
                 {event.status === "open" ? "Close event" : "Reopen event"}
@@ -429,6 +431,7 @@ export function EventDetailPage() {
             {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
           </section>
         )}
+        {!binned && <EventDrafts eventId={event.id} />}
         {!binned && <div className="event-add">
           <details>
             <summary className="btn">Record an action</summary>

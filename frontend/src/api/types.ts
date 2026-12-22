@@ -375,3 +375,11 @@ export interface CompanyDomains {
   suggested: string[];
   can_edit: boolean;
 }
+
+export interface DraftSummary {
+  id: string;
+  kind: Draft["kind"];
+  title: string;
+  status: Draft["status"];
+  created_at: string;
+}

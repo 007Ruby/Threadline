@@ -10,6 +10,7 @@ import type {
   CompanyDomains,
   ContractSummary,
   Draft,
+  DraftSummary,
   DueDateSource,
   EventDetail,
   EventSummary,
@@ -78,6 +79,9 @@ export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
 export const useCompanyDomains = () =>
   useQuery({ queryKey: ["company-domains"], queryFn: () => api<CompanyDomains>("/api/auth/company/domains/") });
+
+export const useEventDrafts = (projectId: string, eventId: string) =>
+  useProjectQuery<DraftSummary[]>(projectId, `events/${eventId}/drafts/`);
 
 const DRAFT_POLL_MS = 1500;
 
