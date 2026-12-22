@@ -5,6 +5,7 @@ import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
 import { AiFeedback } from "./AiFeedback";
+import { CompanyDomains } from "./CompanyDomains";
 import { ContractPriority } from "./ContractPriority";
 import { EmailForwarding } from "./EmailForwarding";
 import { HoldButton } from "../app/HoldButton";
@@ -128,6 +129,7 @@ export function SettingsPage() {
       <ProjectDetails project={project} />
       {project.can_manage && <Members project={project} />}
       <EmailForwarding projectId={project.id} />
+      <CompanyDomains />
       <ContractPriority projectId={project.id} />
       <section className="panel" aria-label="Chatbot notes">
         <h2>Chatbot notes</h2>
