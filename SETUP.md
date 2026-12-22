@@ -65,6 +65,8 @@ MICROSOFT_CLIENT_SECRET=replace-me
 
 Then run `cd backend && .venv/bin/python -m pytest && cd ..`.
 
+On the hosted version the frontend and the API have different addresses, so two more settings matter there and are left unset in development. In the backend's `.env`, `COOKIE_DOMAIN` is the shared parent domain (such as `.threadlinecm.com`), so the frontend can read the CSRF cookie the API sets. In the frontend's build settings, `VITE_API_URL` is the API's address. `FRONTEND_URL` must be the hosted frontend's address, because only it may call the API with the login cookie.
+
 ### After script 03
 
 Run `cd backend && .venv/bin/python -m pytest && cd ..`.
