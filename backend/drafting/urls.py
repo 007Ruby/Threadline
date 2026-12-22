@@ -17,4 +17,6 @@ urlpatterns = [
     path("events/<uuid:event_id>/published/", api.EventPublishedView.as_view()),
     path("published/<uuid:publication_id>/", api.PublicationView.as_view()),
     path("published/<uuid:publication_id>/sent-version/", api.SentVersionView.as_view()),
+    path("published/<uuid:publication_id>/download/", api.DownloadView.as_view()),
+    path("published/<uuid:publication_id>/download/manifest/", api.ManifestView.as_view()),
 ]

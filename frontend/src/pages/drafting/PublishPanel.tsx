@@ -8,6 +8,7 @@ import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { formatDate } from "../../data/dates";
 import { ApiError, sendJson } from "../../lib/api";
+import { DownloadClaim } from "./DownloadClaim";
 import { PublishWarning } from "./PublishWarning";
 
 const HISTORY_LABEL: Record<string, string> = {
@@ -70,6 +71,9 @@ export function PublishPanel({ draft }: { draft: Draft }) {
             </li>
           ))}
         </ul>
+      )}
+      {draft.kind !== "response" && draft.publications.length > 0 && (
+        <DownloadClaim publicationId={draft.publications.at(-1)!.id} kind={draft.kind} />
       )}
       {warnings && (
         <PublishWarning

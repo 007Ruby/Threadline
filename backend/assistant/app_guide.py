@@ -103,6 +103,10 @@ Claims, RFIs and responses
   doesn't share the record. An unshared cited record can be shared there; otherwise its link is removed. Overrides
   are kept in the draft's History, with the private details shown only to you.
 - On a published version, "Add the sent version" keeps the document as you finally sent it, as a record on the event.
+- "Download claim" (or "Download RFI") gives one PDF of the latest published version with every cited record as an
+  appendix. Each fact links to the exact appendix page, and each appendix links back to where it's cited. "Word copy"
+  is the same text for final edits. Files that can't become pages, such as spreadsheets, are listed in the appendix
+  index and downloaded separately.
 - Threadline never sends anything. "Copy text" copies a draft for your own email or letter.
 
 Calendar

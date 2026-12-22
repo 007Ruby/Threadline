@@ -1,4 +1,4 @@
-"""The fact sheet, evidence check, claim pack, old drafts and chatbot skills are gone, along with their data."""
+"""The fact sheet, evidence check, old claim export, old drafts and chatbot skills are gone, along with their data."""
 import pytest
 
 from records import services
@@ -12,7 +12,6 @@ def test_their_addresses_no_longer_exist(manager_api, project, user):
     gone = [
         ("post", f"{base}/events/{event.pk}/facts/find/"),
         ("post", f"{base}/events/{event.pk}/evidence-check/"),
-        ("post", f"{base}/events/{event.pk}/claim-pack/"),
         ("get", f"{base}/chat/skills/"),
     ]
     for method, url in gone:
