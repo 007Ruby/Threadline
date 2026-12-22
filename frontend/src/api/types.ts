@@ -358,7 +358,7 @@ export interface Draft {
   status: "writing" | "ready" | "failed";
   error: string;
   event?: { id: string; title: string };
-  item?: { id: string; title: string };
+  item?: { id: string; title: string; private: boolean; events: { id: string; title: string }[] };
   follow_up: boolean;
   follow_up_suggested: boolean;
   versions: number[];
@@ -382,4 +382,6 @@ export interface DraftSummary {
   title: string;
   status: Draft["status"];
   created_at: string;
+  follow_up: boolean;
+  item_id: string | null;
 }

@@ -19,7 +19,23 @@ export const KIND_NOUN = { claim: "claim", rfi: "RFI", response: "response" } as
 
 function homeCrumbs(draft: Draft) {
   if (draft.event) return [{ label: "Events", to: "/events" }, { label: draft.event.title, to: `/events/${draft.event.id}` }];
-  return [{ label: "Inbox", to: draft.item ? `/?item=${draft.item.id}` : "/" }];
+  return [{ label: "Inbox", to: "/" }, { label: draft.item!.title, to: `/?item=${draft.item!.id}` }];
+}
+
+/** Mark as follow-up, for responses. The AI suggests ticking it when the email chases something unanswered. */
+function FollowUp({ draft, path }: { draft: Draft; path: string }) {
+  const project = useProject();
+  const save = useProjectMutation(project.id, (follow_up: boolean) => sendJson<Draft>(path, "PATCH", { follow_up }));
+  return (
+    <div className="stack">
+      <label className="row">
+        <input type="checkbox" checked={draft.follow_up} disabled={save.isPending} onChange={(event) => save.mutate(event.target.checked)} />
+        Mark as follow-up
+      </label>
+      {draft.follow_up_suggested && !draft.follow_up && <p className="quiet small">The AI suggests ticking this: the email chases something unanswered.</p>}
+      {save.isError && <Failed error={save.error} />}
+    </div>
+  );
 }
 
 /** The page shared by claims, RFIs and email responses: the AI drafts, the author steers, Threadline never sends. */
@@ -86,6 +102,8 @@ export function DraftPage() {
       <div className="draft-layout">
         <div className="stack">
           <DraftText draft={draft} />
+          {draft.version?.note && <p className="notice small" role="note">{draft.version.note}</p>}
+          {draft.kind === "response" && draft.version && <FollowUp draft={draft} path={path()} />}
           {draft.version && (
             <div className="row">
               <LoadingButton

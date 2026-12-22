@@ -46,12 +46,12 @@ test("your saved claims and RFIs are listed, private to you", async () => {
   stubApi({
     "GET /api/projects/p1/events/e1/": EVENT,
     "GET /api/projects/p1/events/e1/drafts/": [
-      { id: "d1", kind: "claim", title: "Claim: TC-1 breakdown", status: "ready", created_at: "2026-12-14T08:00:00Z" },
-      { id: "d2", kind: "rfi", title: "", status: "writing", created_at: "2026-12-15T08:00:00Z" },
+      { id: "d1", kind: "claim", title: "Claim: TC-1 breakdown", status: "ready", created_at: "2026-12-14T08:00:00Z", follow_up: false, item_id: null },
+      { id: "d2", kind: "rfi", title: "", status: "writing", created_at: "2026-12-15T08:00:00Z", follow_up: false, item_id: null },
     ],
   });
   open();
-  const list = await screen.findByRole("region", { name: "Claims and RFIs" });
+  const list = await screen.findByRole("region", { name: "Claims, RFIs and responses" });
   expect(screen.getByRole("link", { name: "Claim: TC-1 breakdown" })).toHaveAttribute("href", "/drafts/d1");
   expect(screen.getByRole("link", { name: "Untitled RFI" })).toHaveAttribute("href", "/drafts/d2");
   expect(list).toHaveTextContent("Only you can see these.");
