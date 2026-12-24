@@ -53,3 +53,14 @@ def test_members_own_addresses_count_as_the_company_even_at_a_public_provider():
     domains, addresses = ["buildco.example"], {"ruby@gmail.com"}
     assert is_internal(email(**{"from": "Hamad <h@buildco.example>", "to": ["Ruby <ruby@gmail.com>"]}), domains, addresses)
     assert not is_internal(email(**{"from": "someone@gmail.com", "to": ["ruby@gmail.com"]}), domains, addresses)
+
+
+def test_a_public_provider_is_refused_and_never_counts(user):
+    user.role = "admin"
+    user.save()
+    response = api_client(user).put(URL, {"domains": ["buildco.example", "gmail.com"]}, format="json")
+    assert response.status_code == 400 and "gmail.com is a public email provider" in str(response.json())
+    user.company.email_domains = ["gmail.com"]  # Saved before public providers were refused.
+    user.company.save()
+    assert company_domains(user.company) == []
+    assert is_internal(email(**{"from": "x@gmail.com", "to": ["y@gmail.com"]}), company_domains(user.company))  # Can't tell: internal.
