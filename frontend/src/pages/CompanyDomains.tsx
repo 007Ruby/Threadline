@@ -46,15 +46,15 @@ function DomainsForm({ data }: { data: Domains }) {
   );
 }
 
-/** The company's own email domains. A record only these domains sent and received is labelled internal in drafts. */
+/** The company's own email domains. Threadline uses them to tell which emails stayed inside the company. */
 export function CompanyDomains() {
   const domains = useCompanyDomains();
   return (
     <section className="panel" aria-label="Company email domains">
       <h2>Company email domains</h2>
       <p className="quiet small">
-        Drafts label a source internal when only your company sent and received it, or it was typed into Threadline, so you can
-        check before quoting it to the other side.
+        Threadline uses these, with your team’s own addresses, to tell which emails stayed inside your company.
+        Public providers such as gmail.com can’t be added.
       </p>
       {domains.isError && <Failed error={domains.error} />}
       {domains.data && <DomainsForm data={domains.data} />}

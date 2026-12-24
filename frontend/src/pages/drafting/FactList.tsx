@@ -21,9 +21,6 @@ export function FactList({ facts, onReject, busy }: { facts: DraftFact[]; onReje
           <div className="row">
             <span className="fact-key">{fact.key}</span>
             <span className="fact-statement">{fact.statement}</span>
-            {fact.internal && (
-              <span className="tag tag-attention" title="Only your company has seen this. Check before quoting it to the other side.">Internal</span>
-            )}
             {fact.source === "comment" && <span className="tag">Unsourced</span>}
           </div>
           <blockquote className="fact-quote">“{fact.quote}”</blockquote>

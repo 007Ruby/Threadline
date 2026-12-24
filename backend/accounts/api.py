@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.domains import suggested_domains
+from accounts.domains import PUBLIC_DOMAINS, suggested_domains
 from accounts.models import Company, User, normalize_username
 from audit.services import record_audit
 from accounts.throttles import AuthAddressThrottle, LoginUsernameThrottle
@@ -137,3 +137,10 @@ class DomainsSerializer(serializers.Serializer):
     domains = serializers.ListField(
         child=serializers.RegexField(r"^@?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", max_length=253), max_length=20, allow_empty=True,
     )
+
+    def validate_domains(self, value):
+        # A public provider such as gmail.com isn't any company's own: it would make strangers count as colleagues.
+        public = sorted({d.strip().lower().lstrip("@") for d in value} & PUBLIC_DOMAINS)
+        if public:
+            raise serializers.ValidationError(f"{', '.join(public)} is a public email provider, not your company's own domain.")
+        return value
