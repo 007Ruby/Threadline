@@ -4,6 +4,7 @@ import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { api, downloadFile } from "../../lib/api";
+import { useApproval } from "./ApprovalDialog";
 
 interface Manifest {
   appendices: { letter: string; title: string; item_id: string; separate: { id: string; filename: string }[] }[];
@@ -21,15 +22,24 @@ export function DownloadClaim({ publicationId, kind }: { publicationId: string; 
   const label = kind === "rfi" ? "RFI" : "claim";
   const path = (suffix: string) => projectPath(project.id, `published/${publicationId}/download/${suffix}`);
 
+  // The server asks for approval first when the claim uses internal content; the popup then retries.
+  const approval = useApproval(projectPath(project.id, `published/${publicationId}/approval/`), true);
   const download = async (type: "pdf" | "docx") => {
     setBusy(type);
     setError(null);
     try {
+      await approval.run(() => saveFile(type));
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const saveFile = async (type: "pdf" | "docx") => {
+    try {
       await downloadFile(path(`?type=${type}`), `${label}.${type}`, "GET");
       // After the PDF, list what it couldn't include, so nothing is missed.
       if (type === "pdf") setManifest(await api<Manifest>(path("manifest/")));
-    } catch (failure) {
-      setError(failure);
     } finally {
       setBusy(null);
     }
@@ -47,6 +57,7 @@ export function DownloadClaim({ publicationId, kind }: { publicationId: string; 
       </div>
       <p className="quiet small">The latest published version, with every cited record as an appendix. Use the Word copy for final edits.</p>
       {Boolean(error) && <Failed error={error} />}
+      {approval.dialog}
       {separate.length > 0 && (
         <section className="stack" aria-label="Provided separately">
           <p className="small">These files can't be shown as pages, so they're listed in the appendix index. Download them to send with it:</p>

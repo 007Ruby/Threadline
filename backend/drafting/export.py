@@ -329,6 +329,15 @@ def manifest(publication):
     }
 
 
+def plain_text(content):
+    """The text as the author pastes it into an email or letter: headings, then each section's sentences."""
+    parts = []
+    for section in content.get("sections", []):
+        body = " ".join(s["text"] for s in section["sentences"])
+        parts.append(f"{section['heading']}\n{body}" if section.get("heading") else body)
+    return "\n\n".join(parts)
+
+
 def file_name(publication, extension):
     publication = latest(publication)
     title = (publication.title or "Claim").replace("—", "-").replace("–", "-")

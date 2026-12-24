@@ -46,7 +46,15 @@ def published(site, user, script):
     })
     draft = Draft.objects.create(project=site.event.project, kind="claim", event=site.event, author=user)
     write_version(str(draft.pk))
-    return publish(user, draft)
+    return approved(user, publish(user, draft))
+
+
+def approved(user, publication):
+    """Approve every internal fact the published version uses, as the author does in the popup."""
+    from drafting.approval import approval_needed, approve
+
+    approve(user, publication.version, [f["key"] for f in approval_needed(publication.version)["facts"]], [])
+    return publication
 
 
 def links(reader):
@@ -111,7 +119,7 @@ def test_the_download_is_always_the_latest_published_version(published, user, si
 
     add_comment(user, draft, "Add a closing line.")
     write_version(str(draft.pk))
-    second = publish(user, draft)
+    second = approved(user, publish(user, draft))
     response = api_client(user).get(f"/api/projects/{published.project_id}/published/{published.pk}/download/")
     reader = PdfReader(BytesIO(response.content))
     assert "A later sentence." in text_of(reader, 0) and second.number == 2

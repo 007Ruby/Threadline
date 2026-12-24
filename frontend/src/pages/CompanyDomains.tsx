@@ -54,7 +54,8 @@ export function CompanyDomains() {
       <h2>Company email domains</h2>
       <p className="quiet small">
         Threadline uses these, with your team’s own addresses, to tell which emails stayed inside your company.
-        Public providers such as gmail.com can’t be added.
+        Public providers such as gmail.com can’t be added. Before you download or copy anything that uses content which
+        stayed inside the company, Threadline asks you to approve it.
       </p>
       {domains.isError && <Failed error={domains.error} />}
       {domains.data && <DomainsForm data={domains.data} />}

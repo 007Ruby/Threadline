@@ -87,6 +87,11 @@ Claims, RFIs and responses
 - Threadline quietly works out which sources stayed inside your company: an email nobody outside the company sent
   or received (using the company email domains in Settings and members' own addresses), or a note typed into
   Threadline. It shows no label for this; private or not private is the only distinction on screen.
+- Before you download a claim, or download or copy an RFI or response, that uses internal content, a popup asks:
+  "These facts come from internal emails or notes. Do you approve using them here?" Each fact has a tick box.
+  Approved facts appear without a citation; unticking one rejects it, so you redraft first. Files attached to
+  internal emails or notes, such as photos, are listed too, and only the ones you pick become appendices. The
+  approval covers that version only, and is kept in the draft's history.
 - You don't edit the AI's text. Add comments or upload files under "Comments or additions", then Redraft. Redraft
   is available once you've rejected a fact or added something, and only the affected parts change. Earlier versions
   stay readable.

@@ -137,3 +137,17 @@ class Publication(ProjectOwnedModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["draft", "number"], name="one_publication_number_per_draft")]
+
+
+class InternalApproval(CompanyOwnedModel):
+    """The author's approval to use internal content (emails that stayed inside the company, notes typed into
+    Threadline) in one version, before it's downloaded or copied. Kept per version: a redraft needs its own.
+    """
+
+    company_parent = "version"
+
+    version = models.OneToOneField(DraftVersion, on_delete=models.CASCADE, related_name="internal_approval")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    facts = models.JSONField(default=list)  # The internal fact keys approved, such as ["F2"].
+    # Files attached to internal records that the author chose as appendices. Others never leave Threadline.
+    appendix_files = ArrayField(models.UUIDField(), default=list, blank=True)

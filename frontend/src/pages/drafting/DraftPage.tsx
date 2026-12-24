@@ -9,7 +9,8 @@ import { Failed, Loading } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { api, sendJson } from "../../lib/api";
 import { CommentsPanel } from "./CommentsPanel";
-import { DraftText, draftAsText } from "./DraftText";
+import { useApproval } from "./ApprovalDialog";
+import { DraftText } from "./DraftText";
 import { FactList } from "./FactList";
 import { PublishPanel } from "./PublishPanel";
 import { StrongerPanel } from "./StrongerPanel";
@@ -61,6 +62,16 @@ export function DraftPage() {
   const remove = useProjectMutation(project.id, (commentId: string) => sendJson<Draft>(path(`comments/${commentId}/`), "DELETE"));
   const redraft = useProjectMutation(project.id, () => sendJson<Draft>(path("redraft/"), "POST"));
   const stronger = useProjectMutation(project.id, () => sendJson<Draft>(path("stronger/"), "POST"));
+
+  // Copy text goes through the server, which asks for approval first when the draft uses internal content.
+  const copy = useApproval(path("approval/"), false);
+  const [copyError, setCopyError] = useState<unknown>(null);
+  const copyText = async () => {
+    setCopyError(null);
+    const { text } = await api<{ text: string }>(path("copy/"));
+    await navigator.clipboard.writeText(text);
+    toast({ message: "Copied. Threadline never sends anything." });
+  };
 
   // Rejecting greys out every sentence using the fact, and the toast offers a quick undo.
   const onReject = (key: string, rejected: boolean) =>
@@ -122,13 +133,11 @@ export function DraftPage() {
               >
                 Redraft
               </LoadingButton>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => navigator.clipboard.writeText(draftAsText(draft)).then(() => toast({ message: "Copied. Threadline never sends anything." }))}
-              >
+              <button type="button" className="btn" disabled={locked || !latest} onClick={() => void copy.run(copyText).catch(setCopyError)}>
                 Copy text
               </button>
+              {Boolean(copyError) && <Failed error={copyError} />}
+              {copy.dialog}
               {redraft.isError && <Failed error={redraft.error} />}
             </div>
           )}
