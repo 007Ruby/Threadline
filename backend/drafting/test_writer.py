@@ -86,7 +86,7 @@ def test_a_redraft_changes_only_sentences_relying_on_a_rejected_fact(site, user,
             "S1": [{"text": "The AI tried to rewrite an accepted sentence.", "facts": ["F1"]}],
             "S2": [{"text": "Crews were redeployed to other work.", "facts": []}],
         },
-        "additions": [{"after": "S4", "heading": "", "sentences": [{"text": "Full particulars will follow.", "facts": []}]}],
+        "additions": [{"after": "S4", "heading": "", "sentences": [{"text": "The Contractor relies on its notice.", "facts": []}]}],
         "facts": [],
     })
     write_version(str(draft.pk))
@@ -96,7 +96,7 @@ def test_a_redraft_changes_only_sentences_relying_on_a_rejected_fact(site, user,
         ("Crews were redeployed to other work.", []),
         ("The crane was struck by lightning.", []),
         ("The Contractor reserves its rights.", []),
-        ("Full particulars will follow.", []),
+        ("The Contractor relies on its notice.", []),
     ]
     assert list(draft.versions.values_list("number", flat=True).order_by("number")) == [1, 2]
     assert not changes_since_last_version(draft)
