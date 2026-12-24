@@ -267,7 +267,7 @@ DOWNLOAD_TYPES = {
 
 
 class DownloadView(PublicationView):
-    """Download claim: the latest published version as one PDF with appendices, or as a Word copy for editing."""
+    """Download claim: the latest published version as a PDF with appendices, or as a Word file with the same text."""
 
     def get(self, request, project_id, publication_id):
         publication = self.get_publication(publication_id)
