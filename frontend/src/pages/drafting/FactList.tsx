@@ -27,6 +27,7 @@ export function FactList({ facts, onReject, busy }: { facts: DraftFact[]; onReje
             {fact.source === "comment" && <span className="tag">Unsourced</span>}
           </div>
           <blockquote className="fact-quote">“{fact.quote}”</blockquote>
+          {fact.rejected && <p className="quiet small">Rejected. Undo to let the next redraft use it again.</p>}
           <div className="row small">
             <SourceLink fact={fact} />
             <button
