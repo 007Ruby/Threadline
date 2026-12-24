@@ -12,7 +12,12 @@ function SourceLink({ fact }: { fact: DraftFact }) {
 }
 
 /** Every fact the draft uses. Facts are accepted unless rejected; a rejection can be undone. */
-export function FactList({ facts, onReject, busy }: { facts: DraftFact[]; onReject: (key: string, rejected: boolean) => void; busy: boolean }) {
+export function FactList({ facts, onReject, busy, restored = new Set() }: {
+  facts: DraftFact[];
+  onReject: (key: string, rejected: boolean) => void;
+  busy: boolean;
+  restored?: Set<string>;  // Restored since this version: the next redraft may use them.
+}) {
   if (facts.length === 0) return <p className="quiet small">The draft doesn't rely on any facts yet.</p>;
   return (
     <ol className="fact-list" aria-label="Facts">
@@ -25,6 +30,7 @@ export function FactList({ facts, onReject, busy }: { facts: DraftFact[]; onReje
           </div>
           <blockquote className="fact-quote">“{fact.quote}”</blockquote>
           {fact.rejected && <p className="quiet small">Rejected. Undo to let the next redraft use it again.</p>}
+          {!fact.rejected && restored.has(fact.key) && <p className="quiet small">Restored. Redraft to use it again.</p>}
           <div className="row small">
             <SourceLink fact={fact} />
             <button

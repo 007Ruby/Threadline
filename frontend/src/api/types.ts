@@ -363,7 +363,7 @@ export interface Draft {
   follow_up_suggested: boolean;
   versions: number[];
   latest: number | null;
-  version: { number: number; note: string; created_at: string; sections: { heading: string; sentences: DraftSentence[] }[] } | null;
+  version: { number: number; note: string; created_at: string; rejected_facts?: string[]; sections: { heading: string; sentences: DraftSentence[] }[] } | null;
   facts: Record<string, DraftFact>;
   comments: DraftComment[];
   can_redraft: boolean;
