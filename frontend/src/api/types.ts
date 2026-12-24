@@ -427,3 +427,14 @@ export interface HistoryEntry {
   changes: Record<string, unknown>;
   private_details: { private_wording: PublishWarnings["private_wording"]; unshared: PublishWarnings["unshared"] } | null;
 }
+
+/** The approval popup: internal facts a version uses, and files on internal records that could be appendices. */
+export interface InternalApproval {
+  version: number;
+  needed: boolean;
+  approved: boolean;
+  facts: { key: string; statement: string; quote: string; record: string }[];
+  files: { id: string; filename: string; record: string }[];
+  appendix_files: string[];
+  rejected?: string[];
+}

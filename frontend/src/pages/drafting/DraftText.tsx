@@ -37,11 +37,3 @@ export function DraftText({ draft }: { draft: Draft }) {
     </article>
   );
 }
-
-/** The draft as plain text, for pasting into an email or letter. */
-export function draftAsText(draft: Draft) {
-  const sections = draft.version?.sections ?? [];
-  return sections
-    .map((section) => [section.heading, section.sentences.filter((s) => !s.rejected).map((s) => s.text).join(" ")].filter(Boolean).join("\n"))
-    .join("\n\n");
-}
