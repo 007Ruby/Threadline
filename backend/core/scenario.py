@@ -27,6 +27,20 @@ def _fill(addresses, you):
     return addresses.replace("{you}", you)
 
 
+def site_photo(width=320, height=200):
+    """A small real PNG (a grey site-coloured block), so the PDF can place it like any photo."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    row = b"\x00" + bytes((150, 140, 120)) * width
+    raw = zlib.compress(row * height)
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", raw) + chunk(b"IEND", b"")
+
+
 class ScenarioError(Exception):
     """The scenario's data doesn't match the contract, so it was not loaded."""
 
@@ -96,9 +110,12 @@ class Scenario:
 
     def load_actions(self):
         for spec in self.data.ACTIONS:
-            self.items[spec["title"]] = services.record_action(
+            item = services.record_action(
                 self.user, self.events[spec["event"]], spec["title"], spec["body"], self.day(spec["days_ago"])
             )
+            if spec.get("photo"):  # A site photo on a note typed into Threadline, for trying appendix picking.
+                store_attachments(item, [(spec["photo"], "image/png", site_photo())])
+            self.items[spec["title"]] = item
 
     def load_deadlines(self):
         for spec in self.data.DEADLINES:
