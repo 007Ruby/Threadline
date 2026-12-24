@@ -66,3 +66,9 @@ def test_until_then_the_ai_cant_use_it(redrafted, user, script):
     write_version(str(redrafted.pk))
     assert "Two crews stood by for three days." not in [text for text, _ in sentences(redrafted)]
     assert "<restored_facts>\nNone." in script.provider.prompts[0]
+
+
+def test_a_restored_fact_is_still_sent_until_the_redraft(redrafted, user):
+    set_rejected(user, redrafted.facts.get(key="F2"), False)
+    body = draft_data(redrafted, user)
+    assert body["version"]["rejected_facts"] == ["F2"] and body["facts"]["F2"]["rejected"] is False
