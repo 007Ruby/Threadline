@@ -21,7 +21,12 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "display_name", "role", "company_name", "is_staff"]
+        fields = ["id", "username", "email", "display_name", "role", "company_name", "is_staff", "microsoft_connected"]
+
+    microsoft_connected = serializers.SerializerMethodField()
+
+    def get_microsoft_connected(self, user):
+        return bool(user.entra_user_id)
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, sendJson } from "../lib/api";
+import { api, API_BASE, ApiError, sendJson } from "../lib/api";
 
 export interface CurrentUser {
   id: string;
@@ -9,7 +9,19 @@ export interface CurrentUser {
   role: "admin" | "member";
   company_name: string;
   is_staff?: boolean;
+  microsoft_connected?: boolean;
 }
+
+/** What the sign-in page offers. Microsoft only appears when it's set up on the server. */
+export function useSignInOptions() {
+  return useQuery({ queryKey: ["sign-in-options"], queryFn: () => api<{ microsoft: boolean }>("/api/auth/options/"), retry: false });
+}
+
+/** The browser goes to the API, which sends it on to Microsoft. purpose "connect" links the signed-in account. */
+export const microsoftLink = (purpose: "signin" | "connect") => `${API_BASE}/api/auth/microsoft/login/?purpose=${purpose}`;
+
+export const useFinishMicrosoft = () =>
+  useStartSession<{ username: string; company_name: string }>("/api/auth/microsoft/pending/");
 
 async function fetchSession(): Promise<CurrentUser | null> {
   try {

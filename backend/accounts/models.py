@@ -10,7 +10,8 @@ class Company(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
-    # Kept for a later return to Microsoft sign-in. Empty for username accounts.
+    # The Microsoft organisation (Entra tenant) whose people join this company when they sign in with Microsoft.
+    # Empty for companies made by username sign-up, and always empty for personal Microsoft accounts.
     entra_tenant_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
     # The email domains that are the company's own, such as buildco.example. A record that only these domains sent
     # and received is internal. Empty means suggested from members' addresses; see accounts/domains.py.
@@ -52,8 +53,10 @@ class User(AbstractBaseUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="users")
     username = models.CharField(max_length=30, unique=True)
-    # Kept for a later return to Microsoft sign-in. Empty for username accounts.
-    entra_user_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    # The Microsoft account this person signs in with: its organisation (tenant ID) and its object ID there. An
+    # object ID is only unique within its organisation, so the pair identifies the person. Empty without Microsoft.
+    entra_tenant_id = models.CharField(max_length=64, null=True, blank=True)
+    entra_user_id = models.CharField(max_length=64, null=True, blank=True)
     email = models.EmailField(blank=True)
     display_name = models.CharField(max_length=200, blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
@@ -65,6 +68,14 @@ class User(AbstractBaseUser):
     objects = UserManager()
 
     USERNAME_FIELD = "username"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["entra_tenant_id", "entra_user_id"], condition=models.Q(entra_user_id__isnull=False),
+                name="one_user_per_microsoft_account",
+            ),
+        ]
 
     def __str__(self):
         return self.username

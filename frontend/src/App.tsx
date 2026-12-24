@@ -10,6 +10,7 @@ import { InboxPage } from "./pages/InboxPage";
 import { NewEventPage } from "./pages/NewEventPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { MicrosoftFinishPage } from "./pages/MicrosoftFinishPage";
 import { SignInPage } from "./pages/SignInPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { BinPage } from "./pages/BinPage";
@@ -20,6 +21,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/sign-in/microsoft" element={<MicrosoftFinishPage />} />
       <Route path="/sign-up" element={<SignUpPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
