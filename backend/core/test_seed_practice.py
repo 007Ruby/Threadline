@@ -113,3 +113,13 @@ def test_history_recipients_are_a_list_like_real_emails(seeded):
     """Screens list recipients one by one, so a single recipient must still be a list."""
     site = Item.objects.get(project=seeded, title="TC-1 out of service — slewing gearbox").email
     assert site.from_to_cc["to"] == [f"Contracts manager <{GMAIL}>"]
+
+
+def test_a_site_note_with_a_photo_is_ready_for_the_approval_popup(user, seeded):
+    """Typed into Threadline, so internal: drafts may use it after approval, and the photo can become an appendix."""
+    from accounts.domains import company_addresses, company_domains, is_internal
+
+    note = Item.objects.get(project=seeded, title="Lifting crews on standby")
+    photo = note.attachments.get()
+    assert photo.filename == "TC-1 standby crews.png" and photo.file.read(8) == b"\x89PNG\r\n\x1a\n"
+    assert not note.private and is_internal(note, company_domains(user.company), company_addresses(user.company))

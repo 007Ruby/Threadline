@@ -140,6 +140,10 @@ EMAILS = [
 ACTIONS = [
     {"event": "groundwater", "title": "Dewatering pumps mobilised", "days_ago": 19,
      "body": "Two 6-inch submersible pumps and a settlement tank hired from AquaMove at AED 2,400 a day."},
+    # A note typed into Threadline, so internal, with a site photo: drafts may use it after approval, and the photo
+    # can be picked as an appendix in the approval popup.
+    {"event": "crane", "title": "Lifting crews on standby", "days_ago": 7, "photo": "TC-1 standby crews.png",
+     "body": "Two lifting crews stood by for 3 days while TC-1 was out of service. Photo of the idle crews attached."},
 ]
 
 DEADLINES = [

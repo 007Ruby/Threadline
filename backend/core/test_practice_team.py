@@ -56,8 +56,9 @@ def test_none_mode_private_history_shows_only_to_its_owner(people):
     noor_gw, noor_count = timeline(noor, project, "Unforeseen groundwater at Building D")
     assert (ruby_count, noor_count) == (4, 5)
     assert "Groundwater claim — our advice (privileged)" in noor_gw and "Groundwater claim — our advice (privileged)" not in ruby_gw
-    assert timeline(ruby, project, "Tower crane TC-1 breakdown")[1] == 2
-    assert timeline(noor, project, "Tower crane TC-1 breakdown")[1] == 1
+    # The crane event: the site report and the shared site note with its photo, plus Ruby's private service record.
+    assert timeline(ruby, project, "Tower crane TC-1 breakdown")[1] == 3
+    assert timeline(noor, project, "Tower crane TC-1 breakdown")[1] == 2
     # Each inbox holds only its owner's history, and nobody sees the other's. Only the unfiled crane hire email,
     # kept for trying Draft response, waits in Action required.
     noor_inbox, ruby_inbox = inbox(noor, project), inbox(ruby, project)
