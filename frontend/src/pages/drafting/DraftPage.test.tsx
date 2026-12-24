@@ -19,7 +19,7 @@ function withRejected(draft: Draft, key: string): Draft {
   return { ...draft, version: { ...draft.version!, sections }, facts: { ...draft.facts, [key]: { ...draft.facts[key]!, rejected: true } }, can_redraft: true };
 }
 
-test("the draft links every fact to its source and marks internal and unsourced text", async () => {
+test("the draft links every fact to its source and marks unsourced text, with no internal label", async () => {
   stubApi({ [`GET ${URL}`]: sampleDraft() });
   open();
   expect(await screen.findByRole("heading", { name: "Claim: TC-1 breakdown" })).toBeInTheDocument();
@@ -27,7 +27,7 @@ test("the draft links every fact to its source and marks internal and unsourced 
   const facts = screen.getByRole("list", { name: "Facts" });
   expect(within(facts).getByRole("link", { name: "TC-1 gearbox" })).toHaveAttribute("href", "/events/e1?item=i1");
   const standby = screen.getByText("Two crews on standby").closest("li")!;
-  expect(within(standby).getByText("Internal")).toBeInTheDocument();
+  expect(within(standby).queryByText("Internal")).not.toBeInTheDocument();  // Worked out quietly, never shown.
   expect(screen.getByText("The crane was struck by lightning.").closest(".sentence")).toHaveClass("sentence-unsourced");
   expect(screen.getByText("(Unsourced: from your comments)")).toBeInTheDocument();
   // No way to type into the AI's text.
