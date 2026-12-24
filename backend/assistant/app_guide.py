@@ -81,7 +81,8 @@ Claims, RFIs and responses
 - The AI drafts straight away, following the document type's instructions. Every fact links to the record or clause
   it came from, and Threadline checks each quote is really there.
 - Facts are accepted unless you reject one. Rejecting draws a line through every sentence that uses it; Undo puts it
-  back. A rejected fact never returns in a redraft.
+  back. A rejected fact stays listed, crossed out, in every later version, and no redraft uses it until you undo
+  the rejection.
 - Highlighted sentences are unsourced: nothing on file supports them, or only your own comments do.
 - "Internal" marks a source only your company has seen: an email only your company's domains sent and received, or
   something typed into Threadline. Check before quoting it to the other side.

@@ -3,7 +3,8 @@
 The AI answers in JSON: sections of sentences, each naming the facts it relies on, and the facts themselves with
 their source and exact quote. Every answer is checked in code before it's saved:
 - a fact must quote its source word for word, or it's dropped;
-- a fact matching one the author rejected is dropped, with every sentence that relied on it;
+- a fact matching one the author has rejected is dropped, with every sentence that relied on it, until the author
+  undoes the rejection, when the next redraft may use it again;
 - on a redraft, every sentence not affected by a rejection keeps its text exactly, whatever the AI returns.
 A sentence left with no facts, or only facts from the author's comments, shows as unsourced.
 """
@@ -44,7 +45,7 @@ FIRST = """Reply with JSON only:
 
 REDRAFT = """This is a redraft. The previous version is below, each sentence with its id. Sentences marked AFFECTED rely
 on a rejected fact: rewrite each without it, or drop it. Keep every other sentence; you can't change them. Add new
-sentences only where the author's new comments call for them.
+sentences only where the author's new comments call for them, or to use a restored fact where it belongs.
 Reply with JSON only:
 {"replacements": {"S3": [{"text": "...", "facts": ["F2", "N1"]}]},
  "additions": [{"after": "S5 or null for the end", "heading": "... or empty", "sentences": [{"text": "...", "facts": []}]}],
@@ -168,12 +169,18 @@ def _redraft(draft, sources, provider, previous):
     rejected_keys = {fact.key for fact in book.rejected}
     accepted = "\n".join(f"[{f.key}] {f.statement}" for f in book.existing.values() if not f.rejected)
     rejected = "\n".join(f"- {f.statement} (\u201c{f.quote}\u201d)" for f in book.rejected)
+    # Facts the author rejected before and has since accepted again. They're usable once more, by their F key.
+    restored = "\n".join(
+        f"[{f.key}] {f.statement} (\u201c{f.quote}\u201d)" for f in book.existing.values()
+        if not f.rejected and f.key in set(previous.rejected_facts)
+    )
     new_comments = set(str(c) for c in draft.comments.values_list("pk", flat=True)) - set(previous.comments_used)
     fresh = "\n".join(f"[{key}] {c.text}" for key, c in sources.comments.items() if str(c.pk) in new_comments) or "None."
     extra = FOLLOW_UP if draft.kind == Draft.Kind.RESPONSE else ""
     prompt = (
         sources.prompt() + f"\n\n<previous_version>\n{_previous_text(previous, rejected_keys)}\n</previous_version>"
         + f"\n\n<accepted_facts>\n{accepted or 'None.'}\n</accepted_facts>\n\n<rejected_facts>\n{rejected or 'None.'}\n</rejected_facts>"
+        + f"\n\n<restored_facts>\n{restored or 'None.'}\n</restored_facts>"
         + f"\n\n<new_comments>\n{fresh}\n</new_comments>"
     )
     data = _json(provider.complete(BY_KIND[draft.kind] + "\n\n" + RULES + "\n\n" + REDRAFT % extra, prompt))
