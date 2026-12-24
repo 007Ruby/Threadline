@@ -48,7 +48,7 @@ export function PublishPanel({ draft }: { draft: Draft }) {
     });
   const conflict = publish.error instanceof ApiError && publish.error.status === 409;
   return (
-    <section className="panel" aria-label={action === "Share" ? "Share with the project" : "Publish"}>
+    <section className={draft.status === "writing" ? "panel is-locked" : "panel"} aria-label={action === "Share" ? "Share with the project" : "Publish"}>
       <h2>{action === "Share" ? "Share with the project" : "Publish"}</h2>
       <p className="quiet small">
         {action === "Share"
@@ -57,7 +57,7 @@ export function PublishPanel({ draft }: { draft: Draft }) {
       </p>
       {blocked && <p className="small">{blocked}</p>}
       <div>
-        <LoadingButton type="button" className="btn" pending={publish.isPending && !warnings} disabled={Boolean(blocked) || draft.status !== "ready"} onClick={() => run({})}>
+        <LoadingButton type="button" className="btn" pending={publish.isPending && !warnings} disabled={Boolean(blocked) || draft.status === "writing"} onClick={() => run({})}>
           {action === "Share" ? "Share response" : `Publish ${draft.kind === "rfi" ? "RFI" : "claim"}`}
         </LoadingButton>
       </div>

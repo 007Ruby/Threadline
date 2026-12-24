@@ -74,6 +74,8 @@ export function DraftPage() {
   if (query.isError) return <Failed error={query.error} />;
   const draft = query.data;
   const latest = viewing === null || viewing === draft.latest;
+  // While the AI writes, every change is paused. The status comes from the server, so this survives a refresh.
+  const locked = draft.status === "writing";
   // The facts this version uses, then every rejected fact, so a rejection can be undone after any redraft.
   const used = (key: string) => Boolean(draft.version?.sections.some((s) => s.sentences.some((x) => x.facts.includes(key))));
   const all = Object.values(draft.facts);
@@ -99,7 +101,7 @@ export function DraftPage() {
         )}
       </header>
 
-      {draft.status === "writing" && <p role="status" className="notice notice-ok">The AI is writing. This usually takes under a minute.</p>}
+      {draft.status === "writing" && <p role="status" className="notice notice-ok">The AI is writing. This usually takes under a minute, and changes are paused until it's done.</p>}
       {draft.status === "failed" && <p role="alert" className="notice">{draft.error || "The draft couldn't be written."}</p>}
       {!latest && <p className="notice">You're looking at an earlier version. Changes apply to the latest one.</p>}
 
@@ -114,7 +116,7 @@ export function DraftPage() {
                 type="button"
                 className="btn btn-primary"
                 pending={redraft.isPending}
-                disabled={!draft.can_redraft || !latest}
+                disabled={locked || !draft.can_redraft || !latest}
                 title={draft.can_redraft ? undefined : "Reject a fact or add a comment first."}
                 onClick={() => redraft.mutate(undefined)}
               >
@@ -133,13 +135,13 @@ export function DraftPage() {
           {draft.status === "failed" && !draft.version && (
             <div><LoadingButton type="button" className="btn" pending={redraft.isPending} onClick={() => redraft.mutate(undefined)}>Try again</LoadingButton></div>
           )}
-          {latest && <CommentsPanel draft={draft} addComment={addComment} upload={upload} remove={remove} />}
+          {latest && <CommentsPanel draft={draft} locked={locked} addComment={addComment} upload={upload} remove={remove} />}
         </div>
         <aside className="stack" aria-label="Sources">
-          <section className="panel">
+          <section className={locked ? "panel is-locked" : "panel"}>
             <h2>Facts used</h2>
             <p className="quiet small">Facts are accepted unless you reject them. Rejected facts stay listed here, and no redraft uses one until you undo it.</p>
-            <FactList facts={facts} busy={reject.isPending || !latest} onReject={onReject} />
+            <FactList facts={facts} busy={reject.isPending || !latest || locked} onReject={onReject} />
             {reject.isError && <Failed error={reject.error} />}
           </section>
           {latest && draft.version && <PublishPanel draft={draft} />}
