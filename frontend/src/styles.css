@@ -572,3 +572,4 @@ a.bin-title:hover { color: var(--line); }
 /* Paused while the AI writes: greyed out, and every control in it is disabled too. */
 .is-locked { opacity: 0.55; transition: opacity var(--medium) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .is-locked { transition: none; } }
+.signin-or { text-align: center; margin: 0; }

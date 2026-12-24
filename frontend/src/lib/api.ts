@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? "";
+// Where the API lives: empty locally (Vite forwards /api), the API's own address when hosted.
+export const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
 export class ApiError extends Error {
   // data is the error's whole JSON body, for errors that carry more than a message (such as publish warnings).
