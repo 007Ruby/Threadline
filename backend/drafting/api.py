@@ -7,9 +7,9 @@ from rest_framework import status as http
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
+from audit.services import record_audit
 from core.ai import AINotConfigured, AIServiceError, get_provider
-from drafting import services
-from drafting import export, publishing
+from drafting import approval, export, publishing, services
 from drafting.models import Draft, DraftComment, Publication
 from drafting.responses import CannotRespond, check_can_respond
 from drafting.serializers import draft_data, publication_data
@@ -235,6 +235,31 @@ class SentVersionView(PublicationView):
         return Response(publication_data(publication, request.user), status=201)
 
 
+APPROVAL_QUESTION = "These facts come from internal emails or notes. Do you approve using them here?"
+
+
+def approval_required(needed):
+    """409 with what the approval popup lists. The screen shows it, then tries again once approved."""
+    return Response({"detail": APPROVAL_QUESTION, "approval": needed.needed}, status=409)
+
+
+class ApprovalSerializer(serializers.Serializer):
+    facts = serializers.ListField(child=serializers.CharField(max_length=10), max_length=500)
+    files = serializers.ListField(child=serializers.UUIDField(), max_length=200, required=False, default=list)
+
+
+def save_approval(request, version):
+    data = ApprovalSerializer(data=request.data)
+    data.is_valid(raise_exception=True)
+    try:
+        rejected = approval.approve(request.user, version, data.validated_data["facts"], data.validated_data["files"])
+    except PermissionError as error:
+        raise ValidationError({"detail": str(error)}) from error
+    except services.Locked as error:
+        raise DraftLocked(str(error)) from error
+    return Response({"rejected": rejected, **approval.approval_needed(version)})
+
+
 DOWNLOAD_TYPES = {
     "pdf": "application/pdf",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -251,6 +276,10 @@ class DownloadView(PublicationView):
         kind = request.query_params.get("type", "pdf")  # Not "format": DRF reserves that name.
         if kind not in DOWNLOAD_TYPES:
             raise ValidationError({"type": "Choose pdf or docx."})
+        try:
+            approval.require_approval(export.latest(publication).version)
+        except approval.NeedsApproval as needed:
+            return approval_required(needed)
         content = export.build_pdf(publication) if kind == "pdf" else export.build_docx(publication)
         response = HttpResponse(content, content_type=DOWNLOAD_TYPES[kind])
         response["Content-Disposition"] = f'attachment; filename="{export.file_name(publication, kind)}"'
@@ -263,3 +292,44 @@ class ManifestView(PublicationView):
 
     def get(self, request, project_id, publication_id):
         return Response(export.manifest(self.get_publication(publication_id)))
+
+
+class DraftApprovalView(DraftView):
+    """The approval popup for the draft's latest version: what it lists, and the author's answer."""
+
+    def get(self, request, project_id, draft_id):
+        version = self.get_draft(draft_id).current()
+        if version is None:
+            raise ValidationError({"detail": "Wait until the draft is written."})
+        return Response(approval.approval_needed(version))
+
+    def post(self, request, project_id, draft_id):
+        version = self.get_unlocked_draft(draft_id).current()
+        if version is None:
+            raise ValidationError({"detail": "Wait until the draft is written."})
+        return save_approval(request, version)
+
+
+class PublicationApprovalView(PublicationView):
+    """The same, for the version a published claim or RFI downloads (always the latest published one)."""
+
+    def get(self, request, project_id, publication_id):
+        return Response(approval.approval_needed(export.latest(self.get_publication(publication_id)).version))
+
+    def post(self, request, project_id, publication_id):
+        return save_approval(request, export.latest(self.get_publication(publication_id)).version)
+
+
+class CopyView(DraftView):
+    """Copy text: the latest version as plain text, given only once its internal content is approved."""
+
+    def get(self, request, project_id, draft_id):
+        version = self.get_draft(draft_id).current()
+        if version is None:
+            raise ValidationError({"detail": "Wait until the draft is written."})
+        try:
+            approval.require_approval(version)
+        except approval.NeedsApproval as needed:
+            return approval_required(needed)
+        record_audit(request.user, "draft.copied", version.draft, version=version.number)
+        return Response({"text": export.plain_text(version.content)})
