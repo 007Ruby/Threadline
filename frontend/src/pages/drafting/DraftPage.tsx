@@ -87,10 +87,12 @@ export function DraftPage() {
   const latest = viewing === null || viewing === draft.latest;
   // While the AI writes, every change is paused. The status comes from the server, so this survives a refresh.
   const locked = draft.status === "writing";
-  // The facts this version uses, then every rejected fact, so a rejection can be undone after any redraft.
+  // The facts this version uses, then every rejected fact, so a rejection can be undone after any redraft, and any
+  // fact restored since this version, so it can be rejected again before the redraft that would use it.
   const used = (key: string) => Boolean(draft.version?.sections.some((s) => s.sentences.some((x) => x.facts.includes(key))));
+  const restored = new Set((draft.version?.rejected_facts ?? []).filter((key) => draft.facts[key] && !draft.facts[key]!.rejected));
   const all = Object.values(draft.facts);
-  const facts = [...all.filter((fact) => used(fact.key)), ...all.filter((fact) => fact.rejected && !used(fact.key))];
+  const facts = [...all.filter((fact) => used(fact.key)), ...all.filter((fact) => !used(fact.key) && (fact.rejected || restored.has(fact.key)))];
 
   return (
     <div className="draft-page">
@@ -150,7 +152,7 @@ export function DraftPage() {
           <section className={locked ? "panel is-locked" : "panel"}>
             <h2>Facts used</h2>
             <p className="quiet small">Facts are accepted unless you reject them. Rejected facts stay listed here, and no redraft uses one until you undo it.</p>
-            <FactList facts={facts} busy={reject.isPending || !latest || locked} onReject={onReject} />
+            <FactList facts={facts} restored={restored} busy={reject.isPending || !latest || locked} onReject={onReject} />
             {reject.isError && <Failed error={reject.error} />}
           </section>
           {latest && draft.version && <PublishPanel draft={draft} />}
