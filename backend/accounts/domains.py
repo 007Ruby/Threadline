@@ -32,7 +32,8 @@ def company_addresses(company):
 
 def company_domains(company):
     """The saved list, or the suggestion while none has been saved."""
-    return list(company.email_domains) or suggested_domains(company)
+    # Public providers never count, even if one was saved before they were refused.
+    return [d for d in company.email_domains if d not in PUBLIC_DOMAINS] or suggested_domains(company)
 
 
 def _people(email):

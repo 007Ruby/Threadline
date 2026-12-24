@@ -84,8 +84,9 @@ Claims, RFIs and responses
   back. A rejected fact stays listed, crossed out, in every later version, and no redraft uses it until you undo
   the rejection.
 - Highlighted sentences are unsourced: nothing on file supports them, or only your own comments do.
-- "Internal" marks a source only your company has seen: an email only your company's domains sent and received, or
-  something typed into Threadline. Check before quoting it to the other side.
+- Threadline quietly works out which sources stayed inside your company: an email nobody outside the company sent
+  or received (using the company email domains in Settings and members' own addresses), or a note typed into
+  Threadline. It shows no label for this; private or not private is the only distinction on screen.
 - You don't edit the AI's text. Add comments or upload files under "Comments or additions", then Redraft. Redraft
   is available once you've rejected a fact or added something, and only the affected parts change. Earlier versions
   stay readable.
@@ -143,8 +144,9 @@ Settings
 - Your email forwarding: each member turns it on for their own mailbox, to get a secret URL for an inbound email
   service such as Postmark. Emails belong to the person whose mailbox they arrive in.
 - Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
-- Company email domains: your company's own domains, suggested from your team's addresses. Drafts use them to label
-  sources internal. Company administrators change them.
+- Company email domains: your company's own domains, suggested from your team's addresses (public providers such
+  as gmail.com are never suggested or accepted). Threadline uses them to tell which emails stayed inside the
+  company. Company administrators change them.
 - Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
 
 Bin
