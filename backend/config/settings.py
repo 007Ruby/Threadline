@@ -56,6 +56,12 @@ MIDDLEWARE += [
 
 FRONTEND_URL = required("FRONTEND_URL")
 
+# Optional: "Sign in with Microsoft". Without all three, the button is hidden and the app runs as usual.
+# The redirect address is the callback as Microsoft calls it: through Vite locally, on the API's address when hosted.
+MICROSOFT_CLIENT_ID = os.environ.get("MICROSOFT_CLIENT_ID", "").strip()
+MICROSOFT_CLIENT_SECRET = os.environ.get("MICROSOFT_CLIENT_SECRET", "").strip()
+MICROSOFT_REDIRECT_URI = os.environ.get("MICROSOFT_REDIRECT_URI", "").strip()
+
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

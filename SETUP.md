@@ -244,3 +244,18 @@ cd backend
 ```
 
 A **Review** link appears in the menu. It lists escalated reports from every company, with what the AI did, what it relied on and the person's comment. Set a status and a team note on each. Every report a staff member opens is recorded in that company's history. `make_staff <username> --remove` takes access away.
+
+## Sign in with Microsoft (optional)
+
+Threadline can offer "Sign in with Microsoft" beside username and password. It asks Microsoft only who the person is (basic sign-in), never for email, and keeps no Microsoft tokens. Without these settings the button is hidden and nothing else changes.
+
+1. In the Azure portal, open **Microsoft Entra ID → App registrations → New registration**.
+2. Name it Threadline. Under **Supported account types**, choose accounts in any organisational directory and personal Microsoft accounts.
+3. Under **Redirect URI**, choose **Web** and enter `http://localhost:5173/api/auth/microsoft/callback/`. Register.
+4. Open **Authentication**, add a second Web redirect URI `https://api.threadlinecm.com/api/auth/microsoft/callback/`, and save.
+5. From **Overview**, copy the **Application (client) ID** into `MICROSOFT_CLIENT_ID`.
+6. Open **Certificates & secrets → New client secret**. Copy its **Value** straight into `MICROSOFT_CLIENT_SECRET` in `backend/.env`. Never commit it or paste it anywhere else, and note its expiry date so you can replace it in time.
+7. Under **API permissions**, the default Microsoft Graph `User.Read` can be removed: sign-in doesn't need it.
+8. Set `MICROSOFT_REDIRECT_URI` to the callback for that machine: `http://localhost:5173/api/auth/microsoft/callback/` on your laptop, `https://api.threadlinecm.com/api/auth/microsoft/callback/` on the server. Restart the backend.
+
+The first person from an organisation chooses a username and names the company; colleagues from the same organisation join it as members, and see a project once someone adds them. Personal Microsoft accounts each get a company of their own. Someone with a username account can connect Microsoft from Settings.
