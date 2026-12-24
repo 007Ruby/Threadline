@@ -36,3 +36,13 @@ test("a fact rejected in an earlier version stays listed, crossed out, and can b
   expect(api.sent(`POST ${URL}facts/F2/`)).toEqual([{ rejected: false }]);
   expect(await screen.findByRole("button", { name: "Redraft" })).toBeEnabled();
 });
+
+test("a restored fact stays listed until the redraft, so it can be rejected again", async () => {
+  const base = redrafted(false);
+  const draft = { ...base, version: { ...base.version!, rejected_facts: ["F2"] } };
+  stubApi({ [`GET ${URL}`]: draft, [`GET ${URL}history/`]: [] });
+  renderInProject(<Routes><Route path="/drafts/:draftId" element={<DraftPage />} /></Routes>, "/drafts/d1");
+  const item = (await screen.findByText("Two crews on standby")).closest("li")!;
+  expect(item).toHaveTextContent("Restored. Redraft to use it again.");
+  expect(within(item).getByRole("button", { name: /^Reject F2/ })).toBeEnabled();
+});
