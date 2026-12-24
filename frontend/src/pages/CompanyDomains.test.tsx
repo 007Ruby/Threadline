@@ -29,3 +29,11 @@ test("members see the domains but can't change them", async () => {
   expect(await screen.findByLabelText("Domains, separated by commas")).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Save domains" })).not.toBeInTheDocument();
 });
+
+test("the setting explains what the domains are for, without labelling anything internal", async () => {
+  stubApi({ [`GET ${URL}`]: { domains: ["buildco.example"], suggested: [], can_edit: true } });
+  renderApp(<CompanyDomains />);
+  const panel = await screen.findByRole("region", { name: "Company email domains" });
+  expect(panel).toHaveTextContent("tell which emails stayed inside your company");
+  expect(panel).toHaveTextContent("Public providers such as gmail.com can’t be added.");
+});
