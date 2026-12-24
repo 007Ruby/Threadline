@@ -51,6 +51,8 @@ def draft_data(draft, viewer, number=None):
         "latest": versions[-1].number if versions else None,
         "version": {
             "number": version.number, "note": version.note, "created_at": version.created_at,
+            # Facts rejected when this version was written: one restored since stays listed until the next redraft.
+            "rejected_facts": list(version.rejected_facts),
             "sections": [
                 {"heading": s.get("heading", ""), "sentences": [_sentence(x, facts) for x in s["sentences"]]}
                 for s in version.content.get("sections", [])
