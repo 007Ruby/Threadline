@@ -74,7 +74,10 @@ export function DraftPage() {
   if (query.isError) return <Failed error={query.error} />;
   const draft = query.data;
   const latest = viewing === null || viewing === draft.latest;
-  const facts = Object.values(draft.facts).filter((fact) => draft.version?.sections.some((s) => s.sentences.some((x) => x.facts.includes(fact.key))));
+  // The facts this version uses, then every rejected fact, so a rejection can be undone after any redraft.
+  const used = (key: string) => Boolean(draft.version?.sections.some((s) => s.sentences.some((x) => x.facts.includes(key))));
+  const all = Object.values(draft.facts);
+  const facts = [...all.filter((fact) => used(fact.key)), ...all.filter((fact) => fact.rejected && !used(fact.key))];
 
   return (
     <div className="draft-page">
@@ -135,7 +138,7 @@ export function DraftPage() {
         <aside className="stack" aria-label="Sources">
           <section className="panel">
             <h2>Facts used</h2>
-            <p className="quiet small">Facts are accepted unless you reject them. A rejected fact never comes back in a redraft.</p>
+            <p className="quiet small">Facts are accepted unless you reject them. Rejected facts stay listed here, and no redraft uses one until you undo it.</p>
             <FactList facts={facts} busy={reject.isPending || !latest} onReject={onReject} />
             {reject.isError && <Failed error={reject.error} />}
           </section>
