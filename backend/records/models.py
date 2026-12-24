@@ -87,6 +87,7 @@ class EmailDetail(CompanyOwnedModel):
 
     item = models.OneToOneField(Item, on_delete=models.CASCADE, related_name="email")
     mailbox = models.ForeignKey("projects.MailboxConnection", on_delete=models.PROTECT, related_name="emails")
+    # Outlook's own id for the message once Outlook is connected; otherwise the Message-ID header, or a seed's key.
     graph_message_id = models.CharField(max_length=500)
     internet_message_id = models.CharField(max_length=500, blank=True)
     conversation_id = models.CharField(max_length=500, blank=True)
@@ -102,6 +103,8 @@ class EmailDetail(CompanyOwnedModel):
             # A repeated notification or job can never create a second copy.
             models.UniqueConstraint(fields=["mailbox", "graph_message_id"], name="unique_email_per_mailbox")
         ]
+        # Finds the same email arriving by a second route (forwarding and Outlook, say) by its Message-ID header.
+        indexes = [models.Index(fields=["mailbox", "internet_message_id"], name="email_message_id_lookup")]
 
 
 def attachment_path(attachment, filename):

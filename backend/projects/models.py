@@ -40,6 +40,9 @@ class MailboxConnection(ProjectOwnedModel):
     delta_token = models.TextField(blank=True)
     # Where sync_mail got to in each IMAP folder: {"INBOX": {"uidvalidity": 1, "last_uid": 42}}.
     sync_state = models.JSONField(default=dict, blank=True)
+    # For a later Outlook connection, a separate step from sign-in with its own Mail.Read permission. The refresh
+    # token will never be stored here in plain text: it's encrypted with a key kept outside the database (AWS KMS),
+    # and this field only points at the encrypted copy. Empty until then.
     token_ref = models.CharField(max_length=500, blank=True, help_text="Reference to the encrypted Outlook token.")
 
     class Meta:
