@@ -40,11 +40,11 @@ test("Download claim saves the PDF, then lists files that couldn't become pages"
   expect(paths).toContain("/api/projects/p1/items/i1/attachments/x1/");
 });
 
-test("the Word copy downloads for editing, and RFIs are named as such", async () => {
+test("the Word file downloads, and RFIs are named as such", async () => {
   const { paths, saved } = serve();
   renderInProject(<DownloadClaim publicationId="pub1" kind="rfi" />);
   expect(screen.getByRole("button", { name: "Download RFI" })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Word copy" }));
+  await userEvent.click(screen.getByRole("button", { name: "Word file" }));
   await vi.waitFor(() => expect(saved).toEqual(["Claim - published version 1.docx"]));
   expect(paths).toEqual([`${BASE}?type=docx`]);
 });
