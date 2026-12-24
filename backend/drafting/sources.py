@@ -35,9 +35,12 @@ class Sources:
             return self.comments[key].text
         return ""
 
-    def prompt(self):
+    def prompt(self, mark_internal=False):
+        """The sources as the AI reads them. mark_internal flags records only the company's own team has seen."""
         records = "\n\n".join(
-            f"[{key}] {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{item_text(item, MAX_RECORD_CHARS)}"
+            f"[{key}] {item.occurred_at.date()} {item.get_type_display()}"
+            + (" (internal)" if mark_internal and key in self.internal else "")
+            + f": {item.title}\n{item_text(item, MAX_RECORD_CHARS)}"
             for key, item in self.records.items()
         )
         clauses = "\n\n".join(f"[{key}] {p.part}, {p.heading}\n{p.text[:MAX_CLAUSE_CHARS]}" for key, p in self.clauses.items())

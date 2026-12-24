@@ -17,13 +17,19 @@ from audit.services import record_audit
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from drafting.instructions import BY_KIND
 from drafting.models import Draft, DraftFact, DraftVersion
+from drafting.review import review
 from drafting.sources import gather
 from records.quotes import normalise, quote_in
 
 logger = logging.getLogger(__name__)
 
 RULES = """Rules:
+- The text is the document itself, as its recipient will read it. Write only what you would say to them. Never put
+  instructions, reminders, doubts, checks or notes about missing evidence in the text: each goes in "advice", one
+  sentence each, for the author.
+- Never write placeholders such as "to be provided", "TBC" or "[amount]".
 - Use only the records, contract passages and author comments given. Never invent a date, amount, record or clause.
+- Cite a fact only where its quoted words support what the sentence says.
 - Every factual statement relies on facts. A fact is one short statement with the exact words it comes from,
   copied word for word from one source: a record [R1], a contract passage [C1] or the author's comments [U1].
 - Write in sentences. Each sentence lists the keys of the facts it relies on; a sentence of plain argument or
@@ -33,7 +39,8 @@ RULES = """Rules:
 
 FIRST = """Reply with JSON only:
 {"title": "...", "sections": [{"heading": "... or empty", "sentences": [{"text": "...", "facts": ["N1"]}]}],
- "facts": [{"key": "N1", "statement": "...", "source": "R1", "quote": "exact words"}]%s}"""
+ "facts": [{"key": "N1", "statement": "...", "source": "R1", "quote": "exact words"}],
+ "advice": ["one sentence for the author"]%s}"""
 
 REDRAFT = """This is a redraft. The previous version is below, each sentence with its id. Sentences marked AFFECTED rely
 on a rejected fact: rewrite each without it, or drop it. Keep every other sentence; you can't change them. Add new
@@ -41,7 +48,8 @@ sentences only where the author's new comments call for them.
 Reply with JSON only:
 {"replacements": {"S3": [{"text": "...", "facts": ["F2", "N1"]}]},
  "additions": [{"after": "S5 or null for the end", "heading": "... or empty", "sentences": [{"text": "...", "facts": []}]}],
- "facts": [{"key": "N1", "statement": "...", "source": "R1", "quote": "exact words"}]%s}
+ "facts": [{"key": "N1", "statement": "...", "source": "R1", "quote": "exact words"}],
+ "advice": ["one sentence for the author, about the whole document as it will now read"]%s}
 Existing facts are cited by their F keys; new facts get N keys."""
 
 FOLLOW_UP = ', "follow_up": true or false (true when this chases something nobody answered)'
@@ -140,8 +148,8 @@ def _first(draft, sources, provider):
         if not isinstance(raw, dict):
             continue
         sentences = [s for s in (book.sentence(r) for r in raw.get("sentences", []) if isinstance(raw.get("sentences"), list)) if s]
-        sections.append({"heading": str(raw.get("heading") or "")[:200], "sentences": sentences})
-    return {"title": str(data.get("title") or "")[:300], "sections": _numbered(sections)}, data
+        sections.append({"heading": str(raw.get("heading") or "")[:200], "sentences": [dict(s, new=True) for s in sentences]})
+    return {"title": str(data.get("title") or "")[:300], "sections": _numbered(sections)}, data, book
 
 
 def _previous_text(version, rejected_keys):
@@ -181,25 +189,25 @@ def _redraft(draft, sources, provider, previous):
             if set(sentence["facts"]) & rejected_keys:
                 # Only affected sentences change. Dropping one is allowed.
                 raw = replacements.get(sentence["id"], [])
-                kept += [s for s in (book.sentence(r) for r in (raw if isinstance(raw, list) else [])) if s]
+                kept += [dict(s, new=True) for s in (book.sentence(r) for r in (raw if isinstance(raw, list) else [])) if s]
             else:
                 kept.append({"text": sentence["text"], "facts": list(sentence["facts"])})
             for addition in [a for a in additions if a.get("after") == sentence["id"] and not a.get("heading")]:
-                kept += [s for s in (book.sentence(r) for r in addition.get("sentences", []) if isinstance(addition.get("sentences"), list)) if s]
+                kept += [dict(s, new=True) for s in (book.sentence(r) for r in addition.get("sentences", []) if isinstance(addition.get("sentences"), list)) if s]
         sections.append({"heading": section.get("heading", ""), "sentences": kept})
         # A new section goes after the section holding the sentence it follows.
         ids = {s["id"] for s in section["sentences"]}
         for addition in [a for a in additions if a.get("heading") and a.get("after") in ids]:
-            sentences = [s for s in (book.sentence(r) for r in addition.get("sentences", []) if isinstance(addition.get("sentences"), list)) if s]
+            sentences = [dict(s, new=True) for s in (book.sentence(r) for r in addition.get("sentences", []) if isinstance(addition.get("sentences"), list)) if s]
             sections.append({"heading": str(addition["heading"])[:200], "sentences": sentences})
     known = {s["id"] for section in previous.content.get("sections", []) for s in section["sentences"]}
     for addition in [a for a in additions if a.get("after") not in known]:
-        sentences = [s for s in (book.sentence(r) for r in addition.get("sentences", []) if isinstance(addition.get("sentences"), list)) if s]
+        sentences = [dict(s, new=True) for s in (book.sentence(r) for r in addition.get("sentences", []) if isinstance(addition.get("sentences"), list)) if s]
         if addition.get("heading") or not sections:
             sections.append({"heading": str(addition.get("heading") or "")[:200], "sentences": sentences})
         else:
             sections[-1]["sentences"] += sentences
-    return {"title": previous.content.get("title", ""), "sections": _numbered(sections)}, data
+    return {"title": previous.content.get("title", ""), "sections": _numbered(sections)}, data, book
 
 
 def write_version(draft_id):
@@ -210,19 +218,25 @@ def write_version(draft_id):
         provider = get_provider()
         sources = gather(draft, provider)
         with transaction.atomic():
-            content, data = _redraft(draft, sources, provider, previous) if previous else _first(draft, sources, provider)
+            content, data, book = _redraft(draft, sources, provider, previous) if previous else _first(draft, sources, provider)
+            new_ids = {s["id"] for sec in content["sections"] for s in sec["sentences"] if s.pop("new", False)}
+            content, checked = review(content, new_ids, book.existing, provider)
+            content["sections"] = _numbered(content["sections"])
             number = (previous.number if previous else 0) + 1
             DraftVersion.objects.create(
                 draft=draft, number=number, content=content,
                 rejected_facts=list(draft.facts.filter(rejected=True).values_list("key", flat=True)),
                 comments_used=[str(pk) for pk in draft.comments.values_list("pk", flat=True)], note=sources.note[:500],
             )
+            # Advice for the author goes to "What would make this stronger", never into the document.
+            given = [str(a).strip()[:400] for a in data.get("advice", []) if str(a).strip()] if isinstance(data.get("advice"), list) else []
+            draft.stronger = {"version": number, "items": [{"text": a, "why": "", "clause": None} for a in (given + checked)[:12]]}
             if content.get("title") and not draft.title:
                 draft.title = content["title"]
             if draft.kind == Draft.Kind.RESPONSE and "follow_up" in data:
                 draft.follow_up_suggested = bool(data.get("follow_up"))
             draft.status, draft.error = Draft.Status.READY, ""
-            draft.save(update_fields=["title", "status", "error", "follow_up_suggested", "updated_at"])
+            draft.save(update_fields=["title", "status", "error", "follow_up_suggested", "stronger", "updated_at"])
             record_audit(draft.author, "draft.written", draft, version=number)
     except (AINotConfigured, AIServiceError) as error:
         logger.warning("Draft %s could not be written: %s", draft_id, error)
