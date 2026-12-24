@@ -111,7 +111,7 @@ def unshared_citations(draft, actor):
 
 
 def check(draft, actor):
-    if draft.status != Draft.Status.READY or draft.current() is None:
+    if draft.locked or draft.current() is None:
         raise CannotPublish("Wait until the draft is written.")
     if changes_since_last_version(draft):
         raise CannotPublish("Redraft first, so the published text includes your rejections and comments.")

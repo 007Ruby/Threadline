@@ -32,6 +32,10 @@ class Draft(ProjectOwnedModel):
     title = models.CharField(max_length=300, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.WRITING)
     error = models.CharField(max_length=500, blank=True)
+    # While the AI writes, the draft is locked. Each run has its own id, so a late answer from a run that was given up
+    # on can never overwrite what came after it.
+    writing_run = models.UUIDField(null=True, blank=True)
+    writing_since = models.DateTimeField(null=True, blank=True)
     # Responses only: the author decides whether it's a follow-up; the AI may suggest ticking it.
     follow_up = models.BooleanField(default=False)
     follow_up_suggested = models.BooleanField(default=False)
@@ -45,6 +49,10 @@ class Draft(ProjectOwnedModel):
                 name="draft_has_one_home",
             ),
         ]
+
+    @property
+    def locked(self):
+        return self.status == self.Status.WRITING
 
     def current(self):
         return self.versions.order_by("-number").first()

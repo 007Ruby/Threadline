@@ -91,6 +91,9 @@ Claims, RFIs and responses
   stay readable.
 - Uploads on an event become records on it, shared unless you tick Keep private (a private upload can't be cited).
   On an unfiled or private email, uploads stay with that email, visible only to you.
+- While the AI writes or redrafts, the page is locked: comments, uploads, Reject, Undo reject, Redraft, Publish
+  and "What would make this stronger" are greyed out until it's done. If it fails or takes over 3 minutes, the page
+  unlocks with the previous version and your comments kept.
 - "What would make this stronger" holds the AI's advice for the author, never part of the document: missing
   evidence, doubts, and any condition of a clause the records can't yet support. It fills in with each draft, and
   "Ask again" gives fresh suggestions. Where something is still outstanding, the draft ends with one line saying

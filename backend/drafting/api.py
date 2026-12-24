@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework import status as http
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
 from core.ai import AINotConfigured, AIServiceError, get_provider
@@ -18,6 +18,11 @@ from projects.access import ProjectAPIView
 from records.models import Event, Item
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
+class DraftLocked(APIException):
+    status_code = 409
+    default_code = "draft_locked"
 
 
 def summary(draft):
@@ -58,9 +63,19 @@ class DraftView(ProjectAPIView):
         # Someone else's draft is "not found", so drafts stay private to their author.
         return get_object_or_404(Draft, pk=draft_id, project=self.project, author=self.request.user)
 
+    def get_unlocked_draft(self, draft_id):
+        """The draft, refusing with 409 while the AI writes it. A stalled run is given up on first."""
+        draft = self.get_draft(draft_id)
+        try:
+            services.ensure_unlocked(draft)
+        except services.Locked as error:
+            raise DraftLocked(str(error)) from error
+        return draft
+
     def get(self, request, project_id, draft_id):
         version = request.query_params.get("version")
-        return Response(draft_data(self.get_draft(draft_id), request.user, int(version) if version and version.isdigit() else None))
+        draft = services.unlock_if_stalled(self.get_draft(draft_id))
+        return Response(draft_data(draft, request.user, int(version) if version and version.isdigit() else None))
 
     def patch(self, request, project_id, draft_id):
         """Tick or untick Mark as follow-up on a response."""
@@ -83,7 +98,7 @@ class FactView(DraftView):
     """Reject a fact, or click again to restore it."""
 
     def post(self, request, project_id, draft_id, key):
-        draft = self.get_draft(draft_id)
+        draft = self.get_unlocked_draft(draft_id)
         fact = get_object_or_404(draft.facts, key=key)
         services.set_rejected(request.user, fact, bool(request.data.get("rejected")))
         return Response(draft_data(draft, request.user))
@@ -91,7 +106,7 @@ class FactView(DraftView):
 
 class CommentsView(DraftView):
     def post(self, request, project_id, draft_id):
-        draft = self.get_draft(draft_id)
+        draft = self.get_unlocked_draft(draft_id)
         text = str(request.data.get("text") or "").strip()
         if not text or len(text) > 5000:
             raise ValidationError({"text": "Write a comment of up to 5,000 characters."})
@@ -101,7 +116,7 @@ class CommentsView(DraftView):
 
 class UploadView(DraftView):
     def post(self, request, project_id, draft_id):
-        draft = self.get_draft(draft_id)
+        draft = self.get_unlocked_draft(draft_id)
         upload = request.FILES.get("file")
         if upload is None:
             raise ValidationError({"file": "Choose a file."})
@@ -114,7 +129,7 @@ class UploadView(DraftView):
 
 class CommentView(DraftView):
     def delete(self, request, project_id, draft_id, comment_id):
-        comment = get_object_or_404(DraftComment, pk=comment_id, draft=self.get_draft(draft_id))
+        comment = get_object_or_404(DraftComment, pk=comment_id, draft=self.get_unlocked_draft(draft_id))
         try:
             services.remove_comment(request.user, comment)
         except services.NotReady as error:
@@ -125,7 +140,7 @@ class CommentView(DraftView):
 class RedraftView(DraftView):
     def post(self, request, project_id, draft_id):
         try:
-            draft = services.redraft(request.user, self.get_draft(draft_id))
+            draft = services.redraft(request.user, self.get_unlocked_draft(draft_id))
         except services.NotReady as error:
             raise ValidationError({"detail": str(error)}) from error
         return Response(draft_data(draft, request.user))
@@ -133,7 +148,7 @@ class RedraftView(DraftView):
 
 class StrongerView(DraftView):
     def post(self, request, project_id, draft_id):
-        draft = self.get_draft(draft_id)
+        draft = self.get_unlocked_draft(draft_id)
         try:
             suggest(draft, get_provider())
         except AINotConfigured as error:
@@ -168,7 +183,7 @@ class PublishView(DraftView):
     """Publish a claim or RFI, or share a response. Warnings come back with 409 until the author confirms."""
 
     def post(self, request, project_id, draft_id):
-        draft = self.get_draft(draft_id)
+        draft = self.get_unlocked_draft(draft_id)
         share = request.data.get("share_items") or []
         try:
             publication = publishing.publish(

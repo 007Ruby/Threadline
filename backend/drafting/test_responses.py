@@ -63,7 +63,7 @@ def test_a_filed_private_email_reads_itself_and_says_what_it_left_out(emails, si
 
 
 def test_an_upload_to_an_unfiled_email_stays_with_it_and_is_read(emails, user, script):
-    draft = Draft.objects.create(project=emails.query.project, kind="response", item=emails.query, author=user)
+    draft = Draft.objects.create(project=emails.query.project, kind="response", item=emails.query, author=user, status="ready")  # Not being written, so files can be added.
     add_upload(user, draft, SimpleUploadedFile("hire.txt", b"Hire rate AED 4,200 a day.", "text/plain"))
     assert emails.query.attachments.filter(filename="hire.txt").exists()
     script.provider = Script(REPLY)
