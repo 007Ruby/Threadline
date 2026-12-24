@@ -217,14 +217,27 @@ def _redraft(draft, sources, provider, previous):
     return {"title": previous.content.get("title", ""), "sections": _numbered(sections)}, data, book
 
 
-def write_version(draft_id):
-    """Write the next version: the first draft, or a redraft. Runs in the background; failures are saved on the draft."""
+class Superseded(Exception):
+    """This run was given up on (it stalled) or replaced, so its answer is thrown away."""
+
+
+def write_version(draft_id, run_id=None):
+    """Write the next version: the first draft, or a redraft. Runs in the background; failures are saved on the draft.
+
+    run_id is the run the draft was locked for. The version is saved only while that run is still the current one,
+    so a run that stalled and was given up on can't overwrite the draft later.
+    """
     draft = Draft.objects.select_related("event", "item", "project", "author").get(pk=draft_id)
+    current_run = Draft.objects.filter(pk=draft_id)
+    if run_id:  # Called without a run (from a shell, say), it simply writes.
+        current_run = current_run.filter(status=Draft.Status.WRITING, writing_run=run_id)
     previous = draft.current()
     try:
         provider = get_provider()
         sources = gather(draft, provider)
         with transaction.atomic():
+            if not current_run.select_for_update().exists():
+                raise Superseded()
             content, data, book = _redraft(draft, sources, provider, previous) if previous else _first(draft, sources, provider)
             new_ids = {s["id"] for sec in content["sections"] for s in sec["sentences"] if s.pop("new", False)}
             content, checked = review(content, new_ids, book.existing, provider)
@@ -242,16 +255,20 @@ def write_version(draft_id):
                 draft.title = content["title"]
             if draft.kind == Draft.Kind.RESPONSE and "follow_up" in data:
                 draft.follow_up_suggested = bool(data.get("follow_up"))
-            draft.status, draft.error = Draft.Status.READY, ""
-            draft.save(update_fields=["title", "status", "error", "follow_up_suggested", "stronger", "updated_at"])
+            draft.status, draft.error, draft.writing_run, draft.writing_since = Draft.Status.READY, "", None, None
+            draft.save(update_fields=[
+                "title", "status", "error", "writing_run", "writing_since", "follow_up_suggested", "stronger", "updated_at",
+            ])
             record_audit(draft.author, "draft.written", draft, version=number)
+    except Superseded:
+        logger.info("Draft %s: run %s was given up on; its answer is discarded", draft_id, run_id)
     except (AINotConfigured, AIServiceError) as error:
         logger.warning("Draft %s could not be written: %s", draft_id, error)
-        Draft.objects.filter(pk=draft_id).update(
-            status=Draft.Status.FAILED,
+        current_run.update(
+            writing_run=None, status=Draft.Status.FAILED,
             error=str(error)[:500] if isinstance(error, AINotConfigured) else "The AI service didn't respond. Try again in a moment.",
         )
     except Exception:
         # Never leave a draft stuck as "writing".
         logger.exception("Draft %s failed", draft_id)
-        Draft.objects.filter(pk=draft_id).update(status=Draft.Status.FAILED, error="Something went wrong writing this draft. Try again.")
+        current_run.update(writing_run=None, status=Draft.Status.FAILED, error="Something went wrong writing this draft. Try again.")

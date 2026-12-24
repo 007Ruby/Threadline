@@ -5,20 +5,21 @@ import { LoadingButton } from "../../app/LoadingButton";
 
 interface Props {
   draft: Draft;
+  locked: boolean;  // The AI is writing: everything here is greyed out until it's done.
   addComment: { mutate: (text: string, options?: { onSuccess?: () => void }) => void; isPending: boolean; error: unknown };
   upload: { mutate: (input: { file: File; keepPrivate: boolean }, options?: { onSuccess?: () => void }) => void; isPending: boolean; error: unknown };
   remove: { mutate: (commentId: string) => void; error: unknown };
 }
 
 /** Comments and uploads the next redraft will use. Typed facts are marked unsourced, because they come from you. */
-export function CommentsPanel({ draft, addComment, upload, remove }: Props) {
+export function CommentsPanel({ draft, locked, addComment, upload, remove }: Props) {
   const [text, setText] = useState("");
   const [keepPrivate, setKeepPrivate] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   // Uploads on an event become records; on an unfiled or private email they stay with that email.
   const becomesRecord = Boolean(draft.event) || Boolean(draft.item && draft.item.events.length > 0 && !draft.item.private);
   return (
-    <section className="panel" aria-label="Comments or additions">
+    <section className={locked ? "panel is-locked" : "panel"} aria-label="Comments or additions" aria-disabled={locked}>
       <h2>Comments or additions</h2>
       <form
         className="stack"
@@ -29,9 +30,9 @@ export function CommentsPanel({ draft, addComment, upload, remove }: Props) {
       >
         <label className="field">
           What should change or be added?
-          <textarea rows={3} value={text} maxLength={5000} onChange={(event) => setText(event.target.value)} />
+          <textarea rows={3} value={text} maxLength={5000} disabled={locked} onChange={(event) => setText(event.target.value)} />
         </label>
-        <div><LoadingButton type="submit" className="btn" pending={addComment.isPending} disabled={!text.trim()}>Add comment</LoadingButton></div>
+        <div><LoadingButton type="submit" className="btn" pending={addComment.isPending} disabled={locked || !text.trim()}>Add comment</LoadingButton></div>
       </form>
       <div className="row">
         <input
@@ -45,10 +46,10 @@ export function CommentsPanel({ draft, addComment, upload, remove }: Props) {
             event.target.value = "";
           }}
         />
-        <LoadingButton type="button" className="btn" pending={upload.isPending} onClick={() => fileInput.current?.click()}>Upload a file</LoadingButton>
+        <LoadingButton type="button" className="btn" pending={upload.isPending} disabled={locked} onClick={() => fileInput.current?.click()}>Upload a file</LoadingButton>
         {becomesRecord && (
           <label className="row small">
-            <input type="checkbox" checked={keepPrivate} onChange={(event) => setKeepPrivate(event.target.checked)} />
+            <input type="checkbox" checked={keepPrivate} disabled={locked} onChange={(event) => setKeepPrivate(event.target.checked)} />
             Keep private
           </label>
         )}
@@ -67,7 +68,7 @@ export function CommentsPanel({ draft, addComment, upload, remove }: Props) {
               {comment.used ? (
                 <span className="quiet small">Used in the draft</span>
               ) : (
-                <button type="button" className="btn btn-quiet" aria-label={`Remove: ${comment.upload_name || comment.text}`} onClick={() => remove.mutate(comment.id)}>
+                <button type="button" className="btn btn-quiet" disabled={locked} aria-label={`Remove: ${comment.upload_name || comment.text}`} onClick={() => remove.mutate(comment.id)}>
                   Remove
                 </button>
               )}

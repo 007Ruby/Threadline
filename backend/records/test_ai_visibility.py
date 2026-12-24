@@ -165,7 +165,7 @@ def test_an_upload_kept_private_is_never_read_by_the_draft(team, project, user, 
     from drafting.models import Draft
 
     monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
-    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=user)
+    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=user, status="ready")  # Not being written, so files can be added.
     drafting.add_upload(user, draft, SimpleUploadedFile(f"Notes {PRIVATE_MARK}.txt", PRIVATE_MARK.encode(), "text/plain"), keep_private=True)
     drafting.add_comment(user, draft, "Mention the pump hire.")
     provider = Recorder('{"title": "Draft", "sections": [], "facts": []}')
@@ -199,7 +199,7 @@ def test_private_wording_pasted_into_a_comment_is_caught_before_publishing(team,
     from drafting.services import add_comment
 
     monkeypatch.setattr(sources, "contract_strategy", lambda provider: SimpleNamespace(passages=lambda p, q: []))
-    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=colleague)
+    draft = Draft.objects.create(project=project, kind="claim", event=team.event, author=colleague, status="ready")  # Not being written, so comments can be added.
     add_comment(colleague, draft, f"Add this: Rate AED 1,950 a day. {PRIVATE_MARK}. Ref NCR-777.")
     echo = Recorder(lambda prompt: '{"title": "Claim", "sections": [{"heading": "", "sentences": [{"text": "Rate AED 1,950 a day. %s. Ref NCR-777.", "facts": []}]}], "facts": []}' % PRIVATE_MARK)
     monkeypatch.setattr(writer, "get_provider", lambda: echo)

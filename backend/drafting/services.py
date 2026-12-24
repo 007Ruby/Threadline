@@ -1,4 +1,7 @@
 """Everything a person does to a draft. Each change is saved with an audit entry; slow AI work runs afterwards."""
+import uuid
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -11,8 +14,44 @@ from records.attachments import store_attachments
 from records.models import Item
 
 
+STALLED_AFTER = timedelta(minutes=3)  # A draft takes under a minute; this long means the work was lost.
+STALLED_MESSAGE = "The AI took too long and was stopped. Your previous version and comments are kept. Try again."
+
+
 class NotReady(ValueError):
     """The draft is still being written, or nothing has changed since its last version."""
+
+
+class Locked(NotReady):
+    """The AI is writing, so nothing on the draft can change until it finishes or fails."""
+
+    def __init__(self):
+        super().__init__("The AI is writing. Try again when it's finished.")
+
+
+def _start_writing(draft):
+    """Lock the draft and start a run. The writer saves its version only if this run is still the current one."""
+    draft.status, draft.error = Draft.Status.WRITING, ""
+    draft.writing_run, draft.writing_since = uuid.uuid4(), timezone.now()
+    draft.save(update_fields=["status", "error", "writing_run", "writing_since", "updated_at"])
+    run_after_commit(write_version, str(draft.pk), str(draft.writing_run))
+
+
+def unlock_if_stalled(draft):
+    """A run that never finished (the server restarted, say) is given up on, so the draft unlocks."""
+    if draft.locked and draft.writing_since and timezone.now() - draft.writing_since > STALLED_AFTER:
+        updated = Draft.objects.filter(pk=draft.pk, writing_run=draft.writing_run, status=Draft.Status.WRITING).update(
+            status=Draft.Status.FAILED, error=STALLED_MESSAGE, writing_run=None,
+        )
+        if updated:
+            draft.status, draft.error, draft.writing_run = Draft.Status.FAILED, STALLED_MESSAGE, None
+    return draft
+
+
+def ensure_unlocked(draft):
+    draft.refresh_from_db(fields=["status", "error", "writing_run", "writing_since"])  # The database decides, not a stale copy.
+    if unlock_if_stalled(draft).locked:
+        raise Locked()
 
 
 @transaction.atomic
@@ -20,7 +59,7 @@ def start_draft(author, kind, event=None, item=None):
     """Create a draft and have the AI write it straight away. The page shows progress until it's ready."""
     draft = Draft.objects.create(project=(event or item).project, kind=kind, event=event, item=item, author=author)
     record_audit(author, "draft.started", draft, kind=kind)
-    run_after_commit(write_version, str(draft.pk))
+    _start_writing(draft)
     return draft
 
 
@@ -36,6 +75,7 @@ def changes_since_last_version(draft):
 
 @transaction.atomic
 def set_rejected(actor, fact, rejected):
+    ensure_unlocked(fact.draft)
     fact.rejected = rejected
     fact.save(update_fields=["rejected", "updated_at"])
     record_audit(actor, "draft.fact_rejected" if rejected else "draft.fact_restored", fact.draft, fact=fact.key)
@@ -44,6 +84,7 @@ def set_rejected(actor, fact, rejected):
 
 @transaction.atomic
 def add_comment(actor, draft, text):
+    ensure_unlocked(draft)
     comment = DraftComment.objects.create(draft=draft, text=text.strip())
     record_audit(actor, "draft.comment_added", draft)
     return comment
@@ -57,6 +98,7 @@ def add_upload(actor, draft, upload, keep_private=False):
     cite it and exports include it. On an unfiled or private email it's attached to that email, so only its owner
     sees it.
     """
+    ensure_unlocked(draft)
     content = upload.read()
     files = [(upload.name, upload.content_type or "application/octet-stream", content)]
     if draft.event:
@@ -83,6 +125,7 @@ def add_upload(actor, draft, upload, keep_private=False):
 def remove_comment(actor, comment):
     """Undo a comment or file the draft hasn't used yet. A removed file's record is deleted with it."""
     draft = comment.draft
+    ensure_unlocked(draft)
     version = draft.current()
     if version and str(comment.pk) in version.comments_used:
         raise NotReady("This was already used in a version, so it stays with the draft's history.")
@@ -97,14 +140,11 @@ def remove_comment(actor, comment):
 
 @transaction.atomic
 def redraft(actor, draft):
-    if draft.status == Draft.Status.WRITING:
-        raise NotReady("This draft is still being written.")
+    ensure_unlocked(draft)
     if not changes_since_last_version(draft) and draft.status != Draft.Status.FAILED:
         raise NotReady("Reject a fact, or add a comment or file, before redrafting.")
-    draft.status, draft.error = Draft.Status.WRITING, ""
-    draft.save(update_fields=["status", "error", "updated_at"])
     record_audit(actor, "draft.redraft_requested", draft)
-    run_after_commit(write_version, str(draft.pk))
+    _start_writing(draft)
     return draft
 
 

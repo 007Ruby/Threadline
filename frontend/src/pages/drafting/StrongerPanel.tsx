@@ -8,10 +8,10 @@ export function StrongerPanel({ draft, ask }: { draft: Draft; ask: { mutate: () 
   const items = draft.stronger.items;
   const stale = items && draft.stronger.version !== draft.latest;
   return (
-    <section className="panel" aria-label="What would make this stronger">
+    <section className={draft.status === "writing" ? "panel is-locked" : "panel"} aria-label="What would make this stronger">
       <div className="row">
         <h2>What would make this stronger</h2>
-        <LoadingButton type="button" className="btn push-right" pending={ask.isPending} disabled={draft.status !== "ready"} onClick={() => ask.mutate()}>
+        <LoadingButton type="button" className="btn push-right" pending={ask.isPending} disabled={draft.status === "writing" || !draft.version} onClick={() => ask.mutate()}>
           {items ? "Ask again" : "Suggest additions"}
         </LoadingButton>
       </div>
