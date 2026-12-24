@@ -1,7 +1,7 @@
 """Turn a raw email into an inbox item. Every route in, real or for testing, goes through receive_email."""
 import logging
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 
 from audit.services import record_audit
 from records.email_parsing import parse_email
@@ -26,10 +26,19 @@ def _parent(mailbox, message_ids):
     return next((found[message_id] for message_id in message_ids if message_id in found), None)
 
 
-def receive_email(mailbox, raw):
-    """Store one email. Returns (item, created). Receiving the same email again changes nothing."""
+def receive_email(mailbox, raw, graph_message_id=None):
+    """Store one email. Returns (item, created). Receiving the same email again changes nothing.
+
+    Every route hands over the email's original form (MIME): forwarding, IMAP, and later Outlook, whose Graph API
+    gives each message's MIME. Outlook also passes its own message id. Duplicates are found by the email's
+    Message-ID header, so the same email arriving by two routes is still kept once.
+    """
     parsed = parse_email(raw)
-    existing = EmailDetail.objects.filter(mailbox=mailbox, graph_message_id=parsed.message_id).first()
+    graph_id = graph_message_id or parsed.message_id  # Without Outlook, the header doubles as the stored id.
+    same = models.Q(graph_message_id=graph_id)
+    if parsed.message_id:
+        same |= models.Q(internet_message_id=parsed.message_id)
+    existing = EmailDetail.objects.filter(same, mailbox=mailbox).first()
     if existing:
         return existing.item, False
     project = mailbox.project
@@ -41,14 +50,14 @@ def receive_email(mailbox, raw):
                 occurred_at=parsed.sent_at, responds_to=_parent(mailbox, parsed.replies_to),
             )
             EmailDetail.objects.create(
-                item=item, mailbox=mailbox, graph_message_id=parsed.message_id, internet_message_id=parsed.message_id,
+                item=item, mailbox=mailbox, graph_message_id=graph_id, internet_message_id=parsed.message_id,
                 direction=EmailDetail.Direction.SENT if sent else EmailDetail.Direction.RECEIVED,
                 from_to_cc={"from": parsed.sender, "to": parsed.to, "cc": parsed.cc, "attachments": parsed.attachments},
             )
             record_audit(None, "email.received", item, company=project.company, message_id=parsed.message_id)
     except IntegrityError:
         # The same email arrived twice at once. The unique constraint kept one copy.
-        return EmailDetail.objects.get(mailbox=mailbox, graph_message_id=parsed.message_id).item, False
+        return EmailDetail.objects.filter(same, mailbox=mailbox).first().item, False
     _keep_attachments(item, parsed.attachment_files)
     refresh_references(item)
     _suggest(item)
