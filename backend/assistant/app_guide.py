@@ -116,9 +116,11 @@ Claims, RFIs and responses
   doesn't share the record. An unshared cited record can be shared there; otherwise its link is removed. Overrides
   are kept in the draft's History, with the private details shown only to you.
 - On a published version, "Add the sent version" keeps the document as you finally sent it, as a record on the event.
-- "Download claim" (or "Download RFI") gives one PDF of the latest published version with every cited record as an
-  appendix. Each fact links to the exact appendix page, and each appendix links back to where it's cited. "Word copy"
-  is the same text for final edits. Files that can't become pages, such as spreadsheets, are listed in the appendix
+- "Download claim" (or "Download RFI") gives the latest published version as a PDF, and "Word file" gives the same
+  text in Word. Citations read "(Appendix A, page 4)", once per appendix in a sentence, and jump to the page holding
+  the fact's words. Appendices are the emails exchanged with the other side that it cites, plus any files picked in
+  the approval popup. Internal emails and notes are never cited, indexed or attached, and the contract is cited by
+  clause number, not attached. Files that can't become pages, such as spreadsheets, are listed in the appendix
   index and downloaded separately.
 - Threadline never sends anything. "Copy text" copies a draft for your own email or letter.
 
@@ -153,6 +155,9 @@ Settings
   as gmail.com are never suggested or accepted). Threadline uses them to tell which emails stayed inside the
   company. Company administrators change them.
 - Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
+- Microsoft sign-in, when it's set up: "Connect Microsoft" lets a username account also sign in with Microsoft.
+  "Sign in with Microsoft" is on the sign-in page; someone new chooses a username, and people from the same
+  Microsoft organisation join the same company. Threadline never reads email through it.
 
 Bin
 - Project managers can move an event, or an item not filed under any event, to the Bin. They hold "Move to Bin" for

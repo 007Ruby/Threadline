@@ -11,8 +11,8 @@ interface Manifest {
 }
 
 /**
- * Download claim (or RFI): one PDF of the latest published version with its appendices, where every fact links to
- * its appendix page. The Word copy is for final edits. Files that can't become pages download one by one.
+ * Download claim (or RFI): the latest published version, as a PDF whose citations jump to the cited page, or as a
+ * Word file with the same text. Files that can't become pages download one by one.
  */
 export function DownloadClaim({ publicationId, kind }: { publicationId: string; kind: "claim" | "rfi" }) {
   const project = useProject();
@@ -52,10 +52,10 @@ export function DownloadClaim({ publicationId, kind }: { publicationId: string; 
           Download {label}
         </LoadingButton>
         <LoadingButton type="button" className="btn" pending={busy === "docx"} disabled={busy !== null} onClick={() => void download("docx")}>
-          Word copy
+          Word file
         </LoadingButton>
       </div>
-      <p className="quiet small">The latest published version, with every cited record as an appendix. Use the Word copy for final edits.</p>
+      <p className="quiet small">The latest published version. The emails it cites and any files you picked are its appendices; the Word file has the same text.</p>
       {Boolean(error) && <Failed error={error} />}
       {approval.dialog}
       {separate.length > 0 && (
