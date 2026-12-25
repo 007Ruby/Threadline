@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useContractText } from "../api/queries";
 import type { ContractChunkText } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -57,6 +57,7 @@ export function ContractPage() {
       </nav>
       <article className="contract-text">
         <h1>Contract</h1>
+        <p><Link to="/settings?tab=contract-dates">Dates read from this contract, and reading it again</Link></p>
         {parts.map((part) => (
           <section key={part.id ?? part.name} id={`part-${part.id}`} aria-label={part.name}>
             <h2>{part.name}</h2>

@@ -148,7 +148,7 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "contract-dates" ? "contract-dates" : "project";
   return (
-    <div className="settings">
+    <div className="settings page">
       <h1>Settings</h1>
       <Segmented<Tab>
         kind="tabs"

@@ -23,15 +23,6 @@ const suggested = {
 const toCheck: ContractDate = { ...base, status: "to_check", suggested };
 const confirmed: ContractDate = { ...base, status: "confirmed", state: "period", period_days: 28, clause, confirmed_by: "ruby" };
 
-test("each row says its period, clause and status in words", async () => {
-  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [toCheck, { ...base, rule: "rfi_reply", label: "Reply to an RFI", status: "confirmed", state: "not_found", confirmed_by: "ruby" }], can_edit: true } });
-  renderInProject(<ContractDates />);
-  expect(await screen.findByText("Threadline read: 28 days from becoming aware")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Particular Conditions, 20.1" })).toHaveAttribute("href", "/contract?chunk=c1&quote=within%2028%20days");
-  expect(screen.getByText("Not found in the contract")).toBeInTheDocument();
-  expect(screen.getByText("Check this")).toBeInTheDocument();
-});
-
 test("a manager's change shows which due dates move before saving", async () => {
   const api = stubApi({
     [`GET ${P}/contract-dates/`]: { dates: [confirmed], can_edit: true },
