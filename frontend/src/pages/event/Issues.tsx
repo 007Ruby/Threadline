@@ -59,7 +59,23 @@ const OUTCOMES = [
   { id: "dropped", label: "Dropped" },
 ];
 
-function NextStep({ issue }: { issue: Issue }) {
+/** While the effects continue: record the day they ended, which starts the final claim's due date. */
+function EffectsEnded({ eventId }: { eventId: string }) {
+  const project = useProject();
+  const [onDate, setOnDate] = useState(toIso(new Date()));
+  const add = useProjectMutation(project.id, () =>
+    sendJson(projectPath(project.id, `events/${eventId}/milestones/`), "POST", { kind: "effects_ended", on_date: onDate }),
+  );
+  return (
+    <div className="row">
+      <label className="field">Effects ended on<input type="date" value={onDate} onChange={(event) => setOnDate(event.target.value)} /></label>
+      <button type="button" className="btn" onClick={() => add.mutate(undefined)}>Record that the effects ended</button>
+      {add.isError && <Failed error={add.error} />}
+    </div>
+  );
+}
+
+function NextStep({ issue, eventId }: { issue: Issue; eventId: string }) {
   const act = useIssueAction(issue.id);
   const today = toIso(new Date());
   const [answeredOn, setAnsweredOn] = useState(today);
@@ -80,6 +96,8 @@ function NextStep({ issue }: { issue: Issue }) {
         </div>
       )}
       {issue.rejection_disputed && issue.stage !== "settled" && <p className="small">The rejection is disputed, so this stays open.</p>}
+      {issue.stage === "interim" && <EffectsEnded eventId={eventId} />}
+      {issue.effects_ended_on && <p className="small">Effects ended {formatDate(issue.effects_ended_on)}.</p>}
       {issue.kind === "question" && issue.stage === "reply" && (
         <div className="row">
           <label className="field">Answered on<input type="date" value={answeredOn} onChange={(event) => setAnsweredOn(event.target.value)} /></label>
@@ -97,13 +115,13 @@ function NextStep({ issue }: { issue: Issue }) {
   );
 }
 
-function IssueCard({ issue }: { issue: Issue }) {
+function IssueCard({ issue, eventId }: { issue: Issue; eventId: string }) {
   const open = issue.due.filter((due) => due.status === "open" && due.due_date);
   return (
     <article className="issue-card" aria-label={issue.kind_label}>
       <h3>{issue.kind_label}</h3>
       <ProgressLine issue={issue} />
-      <NextStep issue={issue} />
+      <NextStep issue={issue} eventId={eventId} />
       {issue.kind === "notice" && issue.stage !== "settled" && <Awareness issue={issue} />}
       {issue.rule_needed && <ContractDateCheck rule={issue.rule_needed} />}
       {open.length > 0 && (
@@ -135,7 +153,7 @@ export function Issues({ eventId, eventOpen, onClose }: { eventId: string; event
         </div>
       )}
       {list.length === 0 && <p className="quiet small">Nothing tracked yet. An issue starts when you write a notice or RFI, or start one here.</p>}
-      {list.map((issue) => <IssueCard key={issue.id} issue={issue} />)}
+      {list.map((issue) => <IssueCard key={issue.id} issue={issue} eventId={eventId} />)}
       <div className="row small">
         {!openNotice && <button type="button" className="btn btn-quiet" onClick={() => start.mutate("notice")}>Track a notice and claim</button>}
         <button type="button" className="btn btn-quiet" onClick={() => start.mutate("question")}>Track a question</button>

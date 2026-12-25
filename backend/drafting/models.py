@@ -28,6 +28,8 @@ class Draft(ProjectOwnedModel):
     kind = models.CharField(max_length=20, choices=Kind.choices)
     # Records the author chose that the document must use. Each is cited at least once.
     required_items = ArrayField(models.UUIDField(), default=list, blank=True)
+    # For a claim: detailed, interim or final, from where its issue is. Empty for other kinds.
+    claim_stage = models.CharField(max_length=10, blank=True)
     # A claim or RFI belongs to an event; a response belongs to the email it answers.
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="drafts")
     item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.CASCADE, related_name="drafts")

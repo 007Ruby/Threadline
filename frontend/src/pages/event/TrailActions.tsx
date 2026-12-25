@@ -9,7 +9,8 @@ import { formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 
 export const DOCUMENT_KINDS: Record<string, string> = {
-  notice: "Notice", claim: "Claim", rfi: "RFI", statement: "Statement", invoice: "Tax invoice", response: "Response",
+  notice: "Notice", claim: "Detailed claim", interim_claim: "Interim claim", final_claim: "Final claim", rfi: "RFI",
+  statement: "Statement", invoice: "Tax invoice", response: "Response",
 };
 const METHODS: Record<string, string> = { email: "Email", letter: "Letter", hand: "By hand", portal: "Project portal", other: "Other" };
 export const EVENT_MILESTONES: Record<string, string> = {

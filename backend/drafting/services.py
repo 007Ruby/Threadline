@@ -55,10 +55,21 @@ def ensure_unlocked(draft):
 
 
 @transaction.atomic
+def _claim_stage(event):
+    """Which claim the event's notice issue is at: interim while the effects continue, final once they end."""
+    from tracking.issues import stage
+    from tracking.models import Issue
+
+    issue = Issue.objects.filter(event=event, kind=Issue.Kind.NOTICE, outcome="").first() if event else None
+    current = stage(issue) if issue else ""
+    return {"interim": "interim", "final_claim": "final"}.get(current, "detailed")
+
+
 def start_draft(author, kind, event=None, item=None, required_items=()):
     """Create a draft and have the AI write it straight away. The page shows progress until it's ready."""
     draft = Draft.objects.create(
         project=(event or item).project, kind=kind, event=event, item=item, author=author, required_items=list(required_items),
+        claim_stage=_claim_stage(event) if kind == Draft.Kind.CLAIM else "",
     )
     record_audit(author, "draft.started", draft, kind=kind, required=[str(pk) for pk in required_items])
     if event is not None and kind in {Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI}:

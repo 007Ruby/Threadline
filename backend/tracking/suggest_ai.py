@@ -33,6 +33,8 @@ From the event's records and the contract passages, list what the contractor may
 - "rfi_answered": an email answers an open RFI listed in <issues>.
 - "settled_check": an email suggests an open issue in <issues> was agreed or resolved.
 - "reopen_event": the event is closed, and a new record shows it isn't over.
+- "effects_ended": a record says the event's effects have ended (for example the crane is repaired and working),
+  while <issues> shows them as ongoing.
 - "out_of_date": a record shows a date Threadline holds in <issues> is wrong. Give "field" as "aware_on" (the
   contractor became aware earlier or later) or "effects_ended_on" (the effects of the event ended), and "date" as
   the date the record states, YYYY-MM-DD.
@@ -117,6 +119,9 @@ def validate(proposal, record_keys, clause_keys, issue_keys):
         # The first source's date is the starting guess for when the contractor became aware.
         first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
         fields["ai_values"] = {"aware_on": first.occurred_at.date().isoformat()}
+    if proposal["type"] == "effects_ended":
+        first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
+        fields["ai_values"] = {"ended_on": first.occurred_at.date().isoformat()}  # Asked for, starting from the email's date.
     if proposal["type"] in ("rfi_answered", "settled_check", "out_of_date"):
         issue = issue_keys.get(proposal.get("issue"))
         if issue is None:
@@ -163,6 +168,8 @@ def suggest_for_event(event, provider):
             continue
         if fields["type"] == "reopen_event" and event.status == Event.Status.OPEN:
             continue
+        if fields["type"] == "effects_ended" and event.milestones.filter(kind="effects_ended", undone_at__isnull=True).exists():
+            continue  # Already recorded; a different date comes as "out of date".
         found = suggestions.propose(
             event, fields["type"], sources=fields["sources"], reason=fields["reason"], clause=fields.get("clause"),
             issue=fields.get("issue"), ai_values=fields.get("ai_values"), changes=fields.get("changes"),

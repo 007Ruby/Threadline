@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from records.models import AISuggestion, Deadline, EmailDetail, Event, ItemEventLink
 from records.visibility import link_shared
-from tracking import suggestions
+from tracking import issues, suggestions
 from tracking.models import Issue, SentRecord
 
 T = AISuggestion.Type
@@ -26,6 +26,16 @@ def check_issue(issue, today):
         if due:
             suggestions.propose(event, T.DETAILED_CLAIM_DUE, sources=_source(issue.notice), issue=issue,
                                 reason=f"The detailed claim is due on {due.due_date:%d %B %Y}.")
+    due = issue.deadlines.filter(contract_rule="interim_claims", status=Deadline.Status.OPEN, due_date__lte=today + timedelta(days=CLAIM_WARNING_DAYS)).first()
+    if due:
+        suggestions.propose(event, T.INTERIM_CLAIM_DUE, sources=_source(issue.last_interim or issue.detailed_claim), issue=issue,
+                            reason=f"The next interim claim is due on {due.due_date:%d %B %Y}.")
+    if issue.kind == Issue.Kind.NOTICE and issues.stage(issue) == "final_claim":
+        # Suggested as soon as the effects end, whatever the period, so the final claim is never missed.
+        due = issue.deadlines.filter(contract_rule="final_claim", status=Deadline.Status.OPEN).first()
+        when = f" It's due on {due.due_date:%d %B %Y}." if due else ""
+        suggestions.propose(event, T.FINAL_CLAIM_DUE, sources=_source(issue.last_interim or issue.detailed_claim), issue=issue,
+                            reason=f"The effects have ended, so the final claim is next.{when}")
     late = issue.deadlines.filter(contract_rule__in=["engineer_reply", "rfi_reply"], status=Deadline.Status.OPEN, due_date__lt=today).first()
     if late:
         sent = issue.detailed_claim or issue.rfi

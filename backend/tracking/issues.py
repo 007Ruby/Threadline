@@ -14,7 +14,10 @@ from tracking import contract_dates, milestones
 from tracking.models import Issue, SentRecord
 
 # The steps of each kind of issue, in order, as the progress line shows them.
-NOTICE_STEPS = [("notice", "Notice"), ("want_claim", "Claim?"), ("detailed_claim", "Detailed claim"), ("reply", "Reply"), ("settled", "Settled")]
+NOTICE_STEPS = [
+    ("notice", "Notice"), ("want_claim", "Claim?"), ("detailed_claim", "Detailed claim"), ("interim", "Interim claims"),
+    ("final_claim", "Final claim"), ("reply", "Reply"), ("settled", "Settled"),
+]
 QUESTION_STEPS = [("rfi", "RFI"), ("reply", "Answer"), ("settled", "Settled")]
 
 # Each due date an issue brings: (step, rule, action, what it counts from).
@@ -32,7 +35,18 @@ def stage(issue):
         return "want_claim"
     if issue.detailed_claim_id is None:
         return "detailed_claim"
-    return "reply"
+    ended = effects_ended(issue)
+    if ended is not None and ended <= issue.detailed_claim.sent_on:
+        return "reply"  # The effects had ended by the detailed claim, which is then the final one.
+    if ended is None:
+        return "interim"
+    return "final_claim" if issue.final_claim_id is None else "reply"
+
+
+def effects_ended(issue):
+    """The date the effects ended, from the event's milestone, or None while they continue."""
+    found = milestones.current(issue.event, "effects_ended")
+    return found.on_date if found else None
 
 
 def steps(issue):
@@ -48,9 +62,9 @@ def earliest_record_date(event):
     return link.item.occurred_at.date() if link else None
 
 
-def _due(issue, rule, action, start_key, start_date, actor=None):
-    """Add the issue's due date for a rule, once, if the rule is confirmed and the start is known."""
-    if start_date is None or issue.deadlines.filter(contract_rule=rule).exists():
+def _due(issue, rule, action, start_key, start_date, actor=None, repeat=False):
+    """Add the issue's due date for a rule, once (or again, for a repeating one), if the rule is confirmed."""
+    if start_date is None or (not repeat and issue.deadlines.filter(contract_rule=rule).exists()):
         return None
     period = contract_dates.for_due_date(issue.project, rule)
     if period is None:
@@ -74,8 +88,19 @@ def ensure_due_dates(issue, actor=None):
                 continue
             _due(issue, rule, action, start, issue.aware_on, actor)
         if issue.detailed_claim_id:
-            claim = issue.detailed_claim
-            _due(issue, "engineer_reply", "Engineer's reply to the claim", "claim_received", claim.received_on or claim.sent_on, actor)
+            claim = issue.final_claim or issue.detailed_claim
+            current = stage(issue)
+            if current == "interim":
+                # Each interim claim is due a period after the previous claim; one is open at a time.
+                previous = issue.last_interim or issue.detailed_claim
+                if not issue.deadlines.filter(contract_rule="interim_claims", status=Deadline.Status.OPEN).exists():
+                    _due(issue, "interim_claims", "Send the next interim claim", "previous_claim", previous.sent_on, actor, repeat=True)
+            if current == "final_claim":
+                issue.deadlines.filter(contract_rule="interim_claims", status=Deadline.Status.OPEN).update(
+                    status=Deadline.Status.NOT_APPLICABLE, status_reason="The effects ended, so the final claim is next.")
+                _due(issue, "final_claim", "Send the final claim", "effects_ended", effects_ended(issue), actor)
+            if current == "reply":
+                _due(issue, "engineer_reply", "Engineer's reply to the claim", "claim_received", claim.received_on or claim.sent_on, actor)
     elif issue.rfi_id:
         rfi = issue.rfi
         _due(issue, "rfi_reply", "Reply to the RFI", "rfi_sent", rfi.received_on or rfi.sent_on, actor)
@@ -193,6 +218,17 @@ def on_sent(actor, sent):
         issue = start(actor, sent.event, Issue.Kind.NOTICE)
         if issue.detailed_claim_id is None:
             issue.detailed_claim, issue.wants_claim = sent, True
+    elif sent.kind == SentRecord.Kind.INTERIM_CLAIM:
+        issue = start(actor, sent.event, Issue.Kind.NOTICE)
+        issue.last_interim = sent
+        # This interim claim was the one due; the next one is counted from it.
+        issue.deadlines.filter(contract_rule="interim_claims", status=Deadline.Status.OPEN).update(
+            status=Deadline.Status.DONE, status_reason=f"Sent on {sent.sent_on:%d %B %Y}.")
+    elif sent.kind == SentRecord.Kind.FINAL_CLAIM:
+        issue = start(actor, sent.event, Issue.Kind.NOTICE)
+        issue.final_claim = sent
+        issue.deadlines.filter(contract_rule="final_claim", status=Deadline.Status.OPEN).update(
+            status=Deadline.Status.DONE, status_reason=f"Sent on {sent.sent_on:%d %B %Y}.")
     elif sent.kind == SentRecord.Kind.RFI:
         # Each RFI is its own question.
         issue = Issue.objects.filter(event=sent.event, kind=Issue.Kind.QUESTION, outcome="", rfi__isnull=True).first() \
@@ -207,7 +243,7 @@ def on_sent(actor, sent):
 
 def on_unsent(sent):
     """Undoing "mark as sent" steps its issue back."""
-    for field in ("notice", "detailed_claim", "rfi"):
+    for field in ("notice", "detailed_claim", "last_interim", "final_claim", "rfi"):
         Issue.objects.filter(**{field: sent}).update(**{field: None})
 
 
@@ -220,10 +256,12 @@ NEXT = {
     "notice": "Send the notice. It protects your right to more time or money; you don't have to claim later.",
     "want_claim": "Do you want to claim?",
     "detailed_claim": "Write and send the detailed claim.",
+    "interim": "The effects continue: send interim claims until they end, then record the date they ended.",
+    "final_claim": "The effects have ended. Write and send the final claim.",
     "reply": "Waiting for the Engineer's reply.",
     "rfi": "Send the RFI.",
 }
-RULE_FOR_STEP = {"notice": "notice", "detailed_claim": "detailed_claim"}
+RULE_FOR_STEP = {"notice": "notice", "detailed_claim": "detailed_claim", "interim": "interim_claims", "final_claim": "final_claim"}
 
 
 def rule_needed(issue):
@@ -252,6 +290,7 @@ def data(issue):
                   for index, (key, label) in enumerate(steps(issue))],
         "next_step": next_step, "aware_on": issue.aware_on, "aware_confirmed": issue.aware_confirmed,
         "wants_claim": issue.wants_claim, "rejection_disputed": issue.rejection_disputed,
+        "effects_ended_on": effects_ended(issue) if issue.kind == Issue.Kind.NOTICE else None,
         "outcome": issue.outcome or None, "outcome_label": issue.get_outcome_display() if issue.outcome else None,
         "settled_by": (person.display_name or person.username) if person else None, "settled_on": issue.settled_on,
         "rule_needed": rule_needed(issue),
