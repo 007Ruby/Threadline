@@ -591,3 +591,9 @@ a.bin-title:hover { color: var(--line); }
 .progress-line li.is-done { background: var(--ok-tint); color: var(--ok); }
 .progress-line li.is-current { background: var(--line); color: #fff; }
 .next-step { margin: 0; }
+
+/* Today and suggestion cards. */
+.today { max-width: 760px; }
+.suggestion-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); display: grid; gap: 6px; position: relative; }
+.suggestion-card p { margin: 0; }
+.suggestion-card .changes { list-style: none; padding: 0; margin: 0; }

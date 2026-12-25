@@ -36,7 +36,7 @@ function EnvelopeIcon() {
   );
 }
 
-/** What's waiting behind each page: emails to sort, and suggested due dates to review. */
+/** What's waiting behind each page: emails to sort, and suggestions to review. */
 function useWaiting(project: Project | undefined) {
   // With no project yet, nothing is looked up and no counts show.
   const brief = useBrief(project?.id ?? "", project !== undefined);
@@ -44,7 +44,7 @@ function useWaiting(project: Project | undefined) {
   if (!project) return { toSort: 0, toReview: 0 };
   return {
     toSort: brief.data?.decisions_needed ?? 0,
-    toReview: (events.data ?? []).reduce((sum, event) => sum + (event.suggested_due_date_count ?? 0), 0),
+    toReview: (events.data ?? []).reduce((sum, event) => sum + (event.suggestion_count ?? 0), 0),
   };
 }
 
@@ -94,8 +94,9 @@ export function AppShell() {
           </label>
         )}
         <nav className="nav" aria-label="Main">
-          <NavLink to="/" end><EnvelopeIcon /> Inbox<Count value={waiting.toSort} label="emails to sort" /></NavLink>
-          <NavLink to="/events">Events<Count value={waiting.toReview} label="suggested due dates to review" attention /></NavLink>
+          <NavLink to="/" end>Today</NavLink>
+          <NavLink to="/inbox"><EnvelopeIcon /> Inbox<Count value={waiting.toSort} label="emails to sort" /></NavLink>
+          <NavLink to="/events">Events<Count value={waiting.toReview} label="suggestions to review" attention /></NavLink>
           <NavLink to="/calendar">Calendar</NavLink>
           <NavLink to="/chatbot">Chatbot</NavLink>
           <NavLink to="/contract">Contract</NavLink>

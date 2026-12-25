@@ -12,7 +12,6 @@ const P = "/api/projects/p1";
 const deadline = (id: string, origin: "ai" | "manual") => ({
   id, kind: "deadline", date: "2026-12-01", title: `Due ${id}`, body: "", responds_to_id: null, status: "open", origin,
 });
-const SUGGESTION = { ...AI_SOURCE, id: "s1", origin: "suggested" };
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -44,17 +43,6 @@ test("a manual due date that doesn't apply can be escalated too", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Not applicable" }));
   expect(api.sent(`POST ${P}/reports/`)).toEqual([{ kind: "due_date_not_applicable", target_id: "d1", comment: "", escalate: true }]);
 });
-
-test("dismissing a suggestion reports it with the reason and the tick", async () => {
-  const api = renderEvent([], { [`POST ${P}/due-date-suggestions/s1/dismiss/`]: undefined, [`POST ${P}/reports/`]: {} }, [SUGGESTION]);
-  await userEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-  await userEvent.type(screen.getByLabelText("Why doesn't it apply? (optional)"), "Not a claim event");
-  await userEvent.click(screen.getByRole("button", { name: "Dismiss suggestion" }));
-  expect(api.sent(`POST ${P}/reports/`)).toEqual([
-    { kind: "due_date_dismissed", target_id: "s1", comment: "Not a claim event", escalate: false },
-  ]);
-});
-
 test("an AI source can be reported as wrong from its Why? popup", async () => {
   const api = stubApi({ [`GET ${P}/deadlines/d1/source/`]: AI_SOURCE, [`POST ${P}/reports/`]: {} });
   renderInProject(<WhyButton deadlineId="d1" />);

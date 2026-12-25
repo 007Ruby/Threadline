@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
@@ -36,38 +36,11 @@ function renderEvent(routes: Record<string, unknown>, route = "/events/e1") {
   renderInProject(<Routes><Route path="/events/:eventId" element={<EventDetailPage />} /></Routes>, route);
   return api;
 }
-
-test("a suggested due date shows its source and can be confirmed", async () => {
-  const api = renderEvent({ [`POST ${P}/due-date-suggestions/s1/confirm/`]: { id: "d9" } });
-  const card = await screen.findByRole("article", { name: "Suggested: Give notice of claim" });
-  expect(card).toHaveTextContent("due 01 Dec 2026");
-  expect(card).toHaveTextContent("As per Part I, 20.1: “not later than 28 days”");
-  expect(card).toHaveTextContent("Suggested by the AI. Confirm it to add it to your due dates.");
-  await userEvent.click(within(card).getByRole("button", { name: "Confirm due date" }));
-  expect(api.sent(`POST ${P}/due-date-suggestions/s1/confirm/`)).toEqual([{}]);
-});
-
-test("a suggestion can be dismissed with an optional reason", async () => {
-  const api = renderEvent({ [`POST ${P}/due-date-suggestions/s1/dismiss/`]: undefined });
-  await userEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-  await userEvent.type(screen.getByLabelText("Why doesn't it apply? (optional)"), "Already notified");
-  await userEvent.click(screen.getByRole("button", { name: "Dismiss suggestion" }));
-  expect(api.sent(`POST ${P}/due-date-suggestions/s1/dismiss/`)).toEqual([{ reason: "Already notified" }]);
-});
-
 test("only open due dates get a Why? button", async () => {
   renderEvent({});
   await screen.findByText("Due: Give notice");
   expect(screen.getAllByRole("button", { name: "Why is this due?" })).toHaveLength(1);
 });
-
-test("checking for due dates reports what was found", async () => {
-  const api = renderEvent({ [`POST ${P}/events/e1/suggest-due-dates/`]: { found: 2 } });
-  await userEvent.click(await screen.findByRole("button", { name: "Check for due dates" }));
-  expect(await screen.findByText("Found 2 new suggested due dates.")).toBeInTheDocument();
-  expect(api.sent(`POST ${P}/events/e1/suggest-due-dates/`)).toHaveLength(1);
-});
-
 test("a manual due date can name the record that starts it", async () => {
   const api = renderEvent({ [`POST ${P}/events/e1/deadlines/`]: {} });
   await userEvent.type(await screen.findByLabelText("Due action"), "Reply to RFI");
@@ -78,16 +51,6 @@ test("a manual due date can name the record that starts it", async () => {
   expect(api.sent(`POST ${P}/events/e1/deadlines/`)).toEqual([
     { action: "Reply to RFI", start_date: "2026-11-01", period_days: 7, source_item_id: "m1" },
   ]);
-});
-
-test("following a record link on the same page highlights that record", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  renderEvent({});
-  await userEvent.click(await screen.findByRole("link", { name: "Site note" }));
-  expect(document.getElementById("item-m1")).toHaveClass("highlighted");
-  expect(screen.getByText("Original note")).toBeInTheDocument();
-  await act(async () => vi.advanceTimersByTime(2100));
-  expect(document.getElementById("item-m1")).not.toHaveClass("highlighted");
 });
 
 test("the events list offers a Why? beside the next due date", async () => {

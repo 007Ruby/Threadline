@@ -27,6 +27,13 @@ Who sees what
   spotted by subject and quoted text. Choose "Not needed" to set your copy aside, or "File anyway". The warning only
   compares with items you can already see, so it never reveals a colleague's private or unfiled copy.
 
+Today
+- Opens first. Up to five things that need someone, most urgent first; the rest are behind "Show more". Overdue items
+  and contract deadlines always show. Small, low-risk updates are grouped with one "Accept all".
+- Each suggestion card has a title, one-line reason, main action, Edit, Dismiss, Remind me later and Why?. Why? shows
+  the exact clause and emails. Edit offers only dates and choices. Dismiss asks for a reason from a fixed list. A
+  dismissed card only comes back when a new email adds evidence. Nothing changes until a person accepts.
+
 Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.
   Filed holds items linked to an event. Not relevant holds items set aside as noise. You holds emails the user sent.

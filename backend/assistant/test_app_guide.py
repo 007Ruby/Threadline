@@ -13,7 +13,7 @@ def test_every_menu_page_is_described():
     labels = re.findall(r"<NavLink[^>]*>(?:<\w+ />)?\s*([A-Z]\w+)(?:<Count[^>]*/>)?</NavLink>", SHELL.read_text())
     # Staff pages aren't for customers, so the chatbot doesn't describe them.
     labels = [label for label in labels if label not in STAFF_ONLY]
-    assert len(labels) == 7
+    assert len(labels) == 8
     for label in labels:
         assert f"\n{label}\n" in APP_GUIDE, f"{label} isn't described in the app guide"
 

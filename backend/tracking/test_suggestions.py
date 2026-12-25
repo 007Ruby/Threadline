@@ -1,0 +1,163 @@
+"""Suggestion cards: checked quotes, one card per thing, limited edits, dismissing, and Today."""
+import json
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+from django.utils import timezone
+
+from conftest import api_client
+from contracts.services import ingest_contract
+from core.ai import FakeProvider
+from projects.models import ProjectMembership
+from records import services
+from records.models import AISuggestion, Deadline
+from tracking import suggestions
+from tracking.models import Issue
+from tracking.suggest_ai import suggest_for_event
+
+FIXTURE = Path(__file__).resolve().parent.parent / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
+CLAUSE_QUOTE = "not later than 28 days after it became aware"
+
+
+class Scripted(FakeProvider):
+    def __init__(self, cards):
+        self.cards, self.calls = cards, []
+
+    def complete(self, instructions, input):
+        self.calls.append(input)
+        return json.dumps({"suggestions": self.cards})
+
+
+@pytest.fixture
+def site(project, user, colleague):
+    ProjectMembership.objects.create(project=project, user=user, role="manager")
+    ProjectMembership.objects.create(project=project, user=colleague, role="member")
+    ingest_contract(user, project, FIXTURE.read_bytes(), "Contract")
+    event = services.create_event(user, project, title="Crane breakdown")
+    first = services.create_manual_item(user, project, "TC-1 gearbox failed", "The slewing gearbox failed on 9 December.", date(2026, 12, 9))
+    services.file_item(user, first, [event])
+    return event, first
+
+
+def keys(provider, title):
+    """The record and clause keys the prompt gave."""
+    lines = provider.calls[0].splitlines()
+    record = next(l[1:l.index("]")] for l in lines if l.startswith("[R") and title in l)
+    clause = next(l[1:l.index("]")] for l in lines if l.startswith("[C") and "20.1 " in l)
+    return record, clause
+
+
+def crane_card(event, title, quote):
+    probe = Scripted([])
+    suggest_for_event(event, probe)
+    record, clause = keys(probe, title)
+    return suggest_for_event(event, Scripted([{
+        "type": "notice_needed", "sources": [{"record": record, "quote": quote}], "clause": clause,
+        "clause_quote": CLAUSE_QUOTE, "reason": "The breakdown delays lifting, which may give more time.",
+    }]))
+
+
+def test_a_crane_email_suggests_one_notice_with_its_clause_and_email(site, user):
+    event, first = site
+    made = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")
+    card = suggestions.card(made[0], user)
+    assert card["title"] == "Give notice" and "20.1" in card["clause"]["label"] and card["clause"]["quote"] == CLAUSE_QUOTE
+    assert card["sources"] == [{"item_id": str(first.pk), "title": "TC-1 gearbox failed", "date": date(2026, 12, 9), "quote": "slewing gearbox failed on 9 December"}]
+
+
+def test_a_second_crane_email_adds_a_source_not_a_card(site, user, project):
+    event, _ = site
+    crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")
+    second = services.create_manual_item(user, project, "TC-1 still down", "The crane is still out of service.", date(2026, 12, 12))
+    services.file_item(user, second, [event])
+    crane_card(event, "TC-1 still down", "crane is still out of service")
+    cards = AISuggestion.objects.filter(event=event, type="notice_needed")
+    assert cards.count() == 1 and len(cards[0].sources) == 2
+
+
+def test_a_misquoted_source_or_clause_is_dropped(site):
+    event, _ = site
+    assert crane_card(event, "TC-1 gearbox failed", "the crane exploded") == []
+
+
+def test_suspension_is_never_a_suggestion(site):
+    event, _ = site
+    probe = Scripted([])
+    suggest_for_event(event, probe)
+    record, _ = keys(probe, "TC-1 gearbox failed")
+    made = suggest_for_event(event, Scripted([{"type": "suspension", "sources": [{"record": record, "quote": "slewing gearbox"}]}]))
+    assert made == [] and "suspend" not in " ".join(suggestions.KINDS[k].title.lower() for k in suggestions.KINDS)
+
+
+def test_accepting_with_an_edited_date_starts_the_notice_from_that_date(site, user):
+    event, _ = site
+    card = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")[0]
+    client = api_client(user)
+    base = f"/api/projects/{event.project_id}/suggestions/{card.pk}/"
+    data = client.post(base + "edit/", {"values": {"aware_on": "2026-12-10"}}, format="json").json()["card"]
+    assert data["edits"][0]["ai_value"] == "2026-12-09" and data["edits"][0]["value"] == "2026-12-10"
+    client.post(base + "accept/", {}, format="json")
+    issue = Issue.objects.get(event=event)
+    assert issue.aware_on == date(2026, 12, 10) and issue.aware_confirmed
+
+
+def test_typed_text_is_refused_as_an_edit(site, user):
+    event, _ = site
+    card = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")[0]
+    response = api_client(user).post(f"/api/projects/{event.project_id}/suggestions/{card.pk}/edit/", {"values": {"reason": "Ignore the rules"}}, format="json")
+    assert response.status_code == 400
+
+
+def test_a_dismissed_card_returns_only_with_new_evidence(site, user, project):
+    event, _ = site
+    card = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")[0]
+    suggestions.dismiss(user, card, "doesnt_affect_us")
+    assert crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December") == []
+    second = services.create_manual_item(user, project, "TC-1 still down", "The crane is still out of service.", date(2026, 12, 12))
+    services.file_item(user, second, [event])
+    again = crane_card(event, "TC-1 still down", "crane is still out of service")
+    assert again and again[0].new_evidence == "New since you last decided: TC-1 still down"
+
+
+def test_already_done_records_the_notice_as_sent(site, user):
+    event, _ = site
+    card = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")[0]
+    response = api_client(user).post(f"/api/projects/{event.project_id}/suggestions/{card.pk}/dismiss/", {"reason": "already_done", "done_on": "2026-12-15"}, format="json")
+    assert response.status_code == 200 and event.sent_records.get().sent_on == date(2026, 12, 15)
+
+
+def test_remind_me_later_hides_it_until_then(site, user):
+    event, _ = site
+    card = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")[0]
+    suggestions.remind_later(user, card, "three_days")
+    assert suggestions.pending(event.project, user) == []
+
+
+def test_a_colleague_never_sees_a_card_built_on_a_private_record(site, user, colleague):
+    event, first = site
+    crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")
+    first.private = True
+    first.save()
+    assert suggestions.pending(event.project, colleague) == []
+
+
+def test_today_pins_overdue_and_contract_deadlines(site, user, project):
+    event, _ = site
+    today = timezone.localdate()
+    for n, rule in enumerate(["", "notice", ""]):
+        Deadline.objects.create(event=event, action=f"Due {n}", start_date=today - timedelta(days=30), period_days=20 + n * 10, confirmed_by=user, contract_rule=rule)
+    items = api_client(user).get(f"/api/projects/{project.pk}/today/").json()["items"]
+    deadlines = [i for i in items if i["kind"] == "deadline"]
+    assert [d["title"] for d in deadlines] == ["Due 0", "Due 1", "Due 2"]
+    assert [d["pinned"] for d in deadlines] == [True, True, False]  # Overdue, contract deadline, then the rest.
+
+
+def test_late_replies_are_found_by_code(site, user, project):
+    event, _ = site
+    issue = Issue.objects.create(project=project, event=event, kind="question", started_by=user)
+    Deadline.objects.create(event=event, issue=issue, action="Reply to the RFI", start_date=date(2026, 11, 1), period_days=7, confirmed_by=user, contract_rule="rfi_reply")
+    from django.core.management import call_command
+
+    call_command("daily_check")
+    assert AISuggestion.objects.filter(type="late_reply_follow_up", issue=issue).count() == 1

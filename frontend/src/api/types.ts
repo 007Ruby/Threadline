@@ -31,7 +31,8 @@ export interface EventSummary {
   next_due: string | null;
   next_due_id?: string | null;
   // Suggested due dates waiting for someone to confirm or dismiss them.
-  suggested_due_date_count?: number;
+  // Suggestion cards waiting for a decision.
+  suggestion_count?: number;
 }
 
 export interface SourceClause {
@@ -536,4 +537,50 @@ export interface Issue {
 export interface EventIssues {
   issues: Issue[];
   all_settled: boolean;
+}
+
+export interface SuggestionEdit {
+  key: string;
+  label: string;
+  kind: "date" | "choice";
+  value: string | null;
+  ai_value: string | null;
+  options?: { id: string; label: string }[];
+}
+
+export interface SuggestionCard {
+  id: string;
+  type: string;
+  title: string;
+  action: string;
+  small: boolean;
+  reason: string;
+  new_evidence: string;
+  event: EventRef | null;
+  issue_id: string | null;
+  sources: { item_id: string; title: string; date: string; quote: string }[];
+  clause: { chunk_id: string; label: string; quote: string } | null;
+  // "Threadline says … → Email says …", one tick each.
+  changes: { field: string; label: string; current: string; proposed: string }[];
+  edits: SuggestionEdit[];
+  edited: boolean;
+  due_date: string | null;
+  can_remind: boolean;
+  remind_at: string | null;
+  dismiss_reasons: { id: string; label: string }[];
+}
+
+export type TodayItem =
+  | ({ kind: "suggestion"; pinned: boolean } & SuggestionCard)
+  | { kind: "deadline"; id: string; title: string; due_date: string; event: EventRef; overdue: boolean; contract: boolean; pinned: boolean }
+  | { kind: "ask_manager"; id: string; rule: string; title: string; asked_by: string; due_date: null; pinned: boolean };
+
+export type SmallUpdate =
+  | ({ kind: "suggestion" } & SuggestionCard)
+  | { kind: "filing"; id: string; item: { id: string; title: string }; event: EventRef };
+
+export interface Today {
+  items: TodayItem[];
+  shown: number;
+  small: SmallUpdate[];
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { projectPath, useEvent, useProjectMutation } from "../api/queries";
-import type { DueDateSource, TimelineEntry } from "../api/types";
+import type { TimelineEntry } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, monthLabel, timeLeft, toIso } from "../data/dates";
@@ -11,13 +11,13 @@ import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
 import { EventDrafts, WriteButtons } from "./event/EventDrafts";
 import { Issues } from "./event/Issues";
+import { EventSuggestions } from "./today/SuggestionCard";
 import { AddMilestoneForm, MarkAsDocument, MarkSentForm, MilestoneActions, PublishedRowActions, SentDetails } from "./event/TrailActions";
 import { EventPublished } from "./event/EventPublished";
 import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
-import { SourceDetails } from "./sources/SourceDetails";
 import { WhyButton } from "./sources/WhyButton";
 
 const HIGHLIGHT_MS = 2000;
@@ -112,69 +112,6 @@ function AddDeadlineForm({ eventId, records }: { eventId: string; records: Timel
       <LoadingButton type="submit" className="btn" pending={add.isPending} disabled={!action.trim() || !startDate || period === ""}>Add due date</LoadingButton>
       {add.isError && <Failed error={add.error} />}
     </form>
-  );
-}
-
-function SuggestedDueDate({ suggestion }: { suggestion: DueDateSource }) {
-  const project = useProject();
-  const [dismissing, setDismissing] = useState(false);
-  const [reason, setReason] = useState("");
-  const [escalate, setEscalate] = useState(false);
-  const path = (action: string) => projectPath(project.id, `due-date-suggestions/${suggestion.id}/${action}/`);
-  const confirm = useProjectMutation(project.id, () => sendJson(path("confirm"), "POST", {}));
-  // Dismissing is also a report on the AI: kept for the person, and escalated only when ticked.
-  const dismiss = useProjectMutation(project.id, async () => {
-    await sendJson(path("dismiss"), "POST", { reason: reason.trim() });
-    await sendReport(project.id, "due_date_dismissed", suggestion.id, { comment: reason.trim(), escalate });
-  });
-  return (
-    <article className="suggested-due" aria-label={`Suggested: ${suggestion.action}`}>
-      <h3>Suggested: {suggestion.action}{suggestion.due_date && `, due ${formatDate(suggestion.due_date)}`}</h3>
-      <SourceDetails source={suggestion} />
-      <div className="row">
-        <LoadingButton type="button" className="btn btn-primary" pending={confirm.isPending} onClick={() => confirm.mutate(undefined)}>
-          Confirm due date
-        </LoadingButton>
-        {!dismissing && <button type="button" className="btn" onClick={() => setDismissing(true)}>Dismiss</button>}
-      </div>
-      {dismissing && (
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            dismiss.mutate(undefined);
-          }}
-        >
-          <label className="field">Why doesn't it apply? (optional)<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-          <EscalateTick checked={escalate} onChange={setEscalate} />
-          <div className="row">
-            <button type="submit" className="btn">Dismiss suggestion</button>
-            <button type="button" className="btn" onClick={() => setDismissing(false)}>Cancel</button>
-          </div>
-        </form>
-      )}
-      {(confirm.isError || dismiss.isError) && <Failed error={(confirm.error ?? dismiss.error) as Error} />}
-    </article>
-  );
-}
-
-function DueDateCheck({ eventId }: { eventId: string }) {
-  const project = useProject();
-  const check = useProjectMutation(project.id, () =>
-    sendJson<{ found: number }>(projectPath(project.id, `events/${eventId}/suggest-due-dates/`), "POST"),
-  );
-  return (
-    <span className="row">
-      <LoadingButton type="button" className="btn" pending={check.isPending} onClick={() => check.mutate(undefined)}>
-        Check for due dates
-      </LoadingButton>
-      {check.data && (
-        <span role="status" className="small">
-          {check.data.found === 0 ? "No new due dates found." : `Found ${check.data.found} new suggested due date${check.data.found === 1 ? "" : "s"}.`}
-        </span>
-      )}
-      {check.isError && <Failed error={check.error} />}
-    </span>
   );
 }
 
@@ -409,7 +346,6 @@ export function EventDetailPage() {
           {!binned && (
             <div className="event-actions">
               <WriteButtons eventId={event.id} records={records} />
-              <DueDateCheck eventId={event.id} />
               <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
                 {event.status === "open" ? "Close event" : "Reopen event"}
               </button>
@@ -440,12 +376,7 @@ export function EventDetailPage() {
             <dd>{nextDue ? <>{formatDate(nextDue)} <span className={`small next-due-${timeLeft(nextDue).urgency}`}>{timeLeft(nextDue).text}</span></> : "None"}</dd>
           </div>
         </dl>
-        {!binned && (event.suggested_due_dates ?? []).length > 0 && (
-          <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
-            <h2>Suggested due dates</h2>
-            {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
-          </section>
-        )}
+        {!binned && <EventSuggestions eventId={event.id} />}
         <Issues eventId={event.id} eventOpen={event.status === "open" && !binned} onClose={() => setStatus.mutate("closed")} />
         <EventPublished eventId={event.id} />
         {!binned && <EventDrafts eventId={event.id} />}

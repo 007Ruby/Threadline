@@ -86,16 +86,16 @@ def test_a_start_record_from_another_event_is_refused(manager_api, project, user
     assert response.status_code == 400
 
 
-def test_filing_a_record_looks_for_due_dates(manager_api, project, user, event, django_capture_on_commit_callbacks):
+def test_filing_a_record_looks_for_suggestions(manager_api, project, user, event, django_capture_on_commit_callbacks):
     item = services.create_manual_item(user, project, "Instruction", "", date(2026, 11, 3))
-    with patch("records.due_dates.suggest_due_dates") as suggest:
+    with patch("tracking.suggest_ai.suggest_for_event") as suggest:
         with django_capture_on_commit_callbacks(execute=True):
             manager_api.post(url(project, f"items/{item.pk}/link/"), {"event_id": str(event.pk)}, format="json")
     assert suggest.call_args.args[0] == event
 
 
-def test_recording_an_action_looks_for_due_dates(manager_api, project, event, django_capture_on_commit_callbacks):
-    with patch("records.due_dates.suggest_due_dates") as suggest:
+def test_recording_an_action_looks_for_suggestions(manager_api, project, event, django_capture_on_commit_callbacks):
+    with patch("tracking.suggest_ai.suggest_for_event") as suggest:
         with django_capture_on_commit_callbacks(execute=True):
             manager_api.post(url(project, f"events/{event.pk}/actions/"), {"title": "Notice sent", "occurred_on": "2026-11-03"}, format="json")
     suggest.assert_called_once()
@@ -103,7 +103,7 @@ def test_recording_an_action_looks_for_due_dates(manager_api, project, event, dj
 
 def test_a_failed_background_check_never_breaks_filing(manager_api, project, user, event, django_capture_on_commit_callbacks):
     item = services.create_manual_item(user, project, "Instruction", "", date(2026, 11, 3))
-    with patch("records.due_dates.suggest_due_dates", side_effect=RuntimeError("bug")):
+    with patch("tracking.suggest_ai.suggest_for_event", side_effect=RuntimeError("bug")):
         with django_capture_on_commit_callbacks(execute=True):
             response = manager_api.post(url(project, f"items/{item.pk}/link/"), {"event_id": str(event.pk)}, format="json")
     assert response.status_code == 200
