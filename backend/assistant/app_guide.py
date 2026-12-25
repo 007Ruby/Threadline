@@ -45,6 +45,10 @@ Payments
 Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.
   Filed holds items linked to an event. Not relevant holds items set aside as noise. You holds emails the user sent.
+- "Choose a project" appears first while an email is waiting for you to say which project it belongs to; the AI
+  never guesses. People in more than one project have a Project dropdown on their own emails: moving one warns
+  which events it leaves, clears its old suggestions, and offers Undo. Emails cited by published work can't move.
+- Not relevant is one list across all your projects, and nobody else sees it; moving one out asks for the project.
 - The list sits beside the open item, like a mail app. Selecting an item shows its sender, recipients, attachments
   and text. On a phone the list comes first, and "All items" goes back to it.
 - The line under the title counts items to sort, items received today, and due dates in the next 7 days.
@@ -75,23 +79,48 @@ How emails are sorted
 
 Events
 - An event is one issue, such as a delay, an instruction or a payment, with all its records. The Events page lists
-  them, with search and sorting by last activity, next due date, or events with suggested due dates to review first.
+  them, with search and sorting by last activity, next due date, or events with suggestions to review first.
 - Each card shows its next due date and how long is left, in red within a week or once late, and in amber within
   three weeks.
-- The AI suggests due dates when a record is filed or an action is recorded, and on "Check for due dates". Each
-  suggestion names the record that starts the clock and quotes the contract words that set the period. Threadline
-  checks the quote is really in the clause, and calculates the date itself. A person confirms or dismisses each one.
+- Due dates come from the contract dates confirmed in Settings, Contract dates, and Threadline calculates each one
+  itself. ("Check for due dates" and suggested due dates were replaced by suggestion cards and contract dates.)
+- When a record is filed or an action is recorded, the AI may suggest cards from a fixed list: give notice, ask an
+  RFI, an RFI answered, mark as sent, out of date, is this settled, reopen the event, or have the effects ended. Each
+  quotes the email, and the clause where a contract rule applies, and Threadline checks both word for word. The AI
+  never suggests a notice of suspension or termination. Code adds others: do you want to claim, claims due, late
+  replies, and payment steps. The same thing in several emails is one card with several sources.
 - Every red due date has a "Why?" button. It shows the clause and its quoted words, the record that started the
   clock, and whether the AI suggested it or a person entered it, with links that open and highlight both.
 - An event's page starts with a summary: its status, how many records it has, its open due dates and the next one.
-- Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note or Due date. A record filed under other events too shows them under "Also in", with links.
+- Its trail runs newest first, grouped by month: what was sent and received, with who from or to, due dates and
+  milestones. A record filed under other events too shows them under "Also in", with links. Drafts and suggestions
+  never appear in it, and private records only for their owner.
+- Issues sit above the trail, each with its next step and a progress line. A notice issue runs: notice, "Do you want
+  to claim?", detailed claim, interim claims while the effects continue, final claim once they end, the Engineer's
+  reply, settled. The awareness date starts as the first record's date until someone confirms it, and changing it
+  moves the due dates with no AI involved. A question issue follows an RFI to its answer. Anyone can settle or reopen
+  an issue, with their name and the date kept; "No claim needed" stops tracking and can be reopened, and a disputed
+  rejection stays open. Ignoring never closes anything. When every issue is settled, it asks "Close this event?".
+- "Mark as sent": Threadline never sends, so you mark a published document sent with the date, recipient and how,
+  and optionally the date they received it; or label a sent email or uploaded letter as a notice, claim, RFI,
+  statement or invoice. It adds one row to the trail, completes the matching due date and moves the issue on.
+  A published document shows "Published, not marked as sent" until then.
+- Milestones come from a fixed list (Became aware, Effects ended, RFI answered, Claim agreed, Claim rejected, No claim
+  needed, Settled, Reopened, Work suspended, Work resumed, Contract terminated), each one line labelled Milestone.
+  Correcting a milestone's date moves the due dates counted from it; Undo milestone takes it off the trail.
 - "Record an action" records something that really happened (such as a notice sent). "Add a due date" takes a start
   date and the contract period, and Threadline calculates the date in calendar or working days. A due date can be
   marked done, or not applicable with a reason, and the event can be closed.
 
 Claims, RFIs and responses
-- One drafting page serves claims, RFIs, and responses and follow-ups to emails. "Write claim" and "Write RFI" are
-  on each event; "Draft response" is on your own emails in the Inbox, received or sent, filed or not. Emails that
+- One drafting page serves notices, claims, RFIs, and responses and follow-ups to emails. "Write notice", "Write
+  claim" and "Write RFI" are on each event; a notice is short and precise, names the clause, and states no amounts.
+  You can choose records that must be included. "More" holds Notice of suspension and Notice of termination: you
+  pick the reason from a list, and a "?" says what the contract allows or that it has no such clause. Both drafting
+  pages say "This can have serious consequences. Get legal advice before sending." After you mark one sent, a
+  countdown runs from the confirmed notice period; a reply isn't a fix. If it isn't fixed by the end, a suspension
+  says "You may now be able to suspend work" and a termination says to get legal advice. Threadline never says you
+  can terminate. "Draft response" is on your own emails in the Inbox, received or sent, filed or not. Emails that
   look like phishing have no Draft response.
 - The AI drafts straight away, following the document type's instructions. Every fact links to the record or clause
   it came from, and Threadline checks each quote is really there.
@@ -163,8 +192,17 @@ Reporting AI mistakes
 Settings
 - Project details: the project's name and its employer, contractor and engineer.
 - Project members: managers add people by username, from any company.
-- Your email forwarding: each member turns it on for their own mailbox, to get a secret URL for an inbound email
-  service such as Postmark. Emails belong to the person whose mailbox they arrive in.
+- Your email forwarding: you connect one mailbox for all your projects, to get a secret URL for an inbound email
+  service such as Postmark. Each email goes to the project of its thread, or the one project whose reference it
+  quotes, or the project the AI is sure of; otherwise it waits in "Choose a project" in your Inbox. Emails belong
+  to the person whose mailbox they arrive in.
+- Project references in emails, and the currency for payments, are in Project details.
+- Contract dates (a tab): one row per time limit, with its period, what it counts from, the clause and its status.
+  The AI reads them from the contract; anyone can Agree the first time, only a project manager can edit, and
+  others can "Ask a manager", which goes to the managers' Today page. "No fixed period" and "Not found" are kept
+  apart, and a gap is never filled with a standard-form period. Before a manager changes a confirmed date, it lists
+  the open due dates that will move; done dates and dates changed by hand stay. A small box also asks once where a
+  date is first needed.
 - Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
 - Company email domains: your company's own domains, suggested from your team's addresses (public providers such
   as gmail.com are never suggested or accepted). Threadline uses them to tell which emails stayed inside the

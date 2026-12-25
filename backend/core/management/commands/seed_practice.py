@@ -12,6 +12,7 @@ from accounts.models import User
 from drafting.models import Draft, Publication
 from core import practice_data as practice
 from core.practice_demo import deliver
+from core.practice_tracking import seed as seed_tracking
 from core.scenario import Scenario, ScenarioError, load_contract
 from projects.models import MailboxConnection, Project, ProjectMembership
 from projects.services import create_project
@@ -86,6 +87,8 @@ class Command(BaseCommand):
             practice, user, project, mailbox, timezone.now().date(), id_prefix=f"practice-{project.pk}", mailboxes={"noor": theirs},
         )
         scenario.load()
+        # Contract dates, issues, payments and one card of every kind, so each can be tried by hand.
+        seed_tracking(user, project, scenario.events, noor)
         return deliver(user, project, mailbox, scenario.events, emails, colleague=theirs) if emails != "none" else 0
 
     def colleague(self, user):

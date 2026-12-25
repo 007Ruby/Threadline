@@ -15,7 +15,7 @@ from core.practice_emails import EMAILS
 from core.scanned_pdf import scanned_pdf
 from core.simple_pdf import simple_pdf
 from records import services
-from records.due_dates import refresh_due_dates
+from tracking.suggest_ai import refresh_event_suggestions
 from records.intake import receive_email
 
 ENGINEER = "Layla Nasser <l.nasser@engineer.example>"
@@ -238,7 +238,7 @@ def deliver(user, project, mailbox, events, mode, colleague=None):
             if spec["expect"]["type"] == "not_relevant" and item.not_relevant:
                 continue  # The AI or the phishing check already set it aside.
             touched += _file(owner, project, item, spec["expect"], events)
-    # Look for contract due dates in the events that gained records, as filing in the app would.
+    # Look for suggestions in the events that gained records, as filing in the app would.
     for event in {event.pk: event for event in touched}.values():
-        refresh_due_dates(str(event.pk))
+        refresh_event_suggestions(str(event.pk))
     return len(order)

@@ -5,6 +5,7 @@ from django.core.management import call_command
 from django.test import override_settings
 
 from core import practice_data as practice
+from core.practice_tracking import EXTRA_EVENTS
 from projects.models import Project
 from records.models import AISuggestion, EmailDetail, Event, Item
 from records.selectors import inbox_items, item_tab
@@ -46,7 +47,7 @@ def test_waiting_emails_arrive_in_the_inbox_as_if_emailed(user):
 def test_filed_emails_are_sorted_into_their_events(user):
     assert "filed into their events" in seed(emails="filed")
     events = Event.objects.filter(project=project(user))
-    assert sorted(e.title for e in events if e.title not in {s["title"] for s in practice.EVENTS}) == [
+    assert sorted(e.title for e in events if e.title not in {s["title"] for s in practice.EVENTS} | set(EXTRA_EVENTS)) == [
         "Late Level 12 transfer slab drawings", "Lobby floor change (EI-047)", "Northern access road closure", "Rebar price increase",
     ]
     minutes = Item.objects.get(project=project(user), title="Minutes of Progress Meeting No. 18")
