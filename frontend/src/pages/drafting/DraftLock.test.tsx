@@ -19,7 +19,7 @@ test("while a redraft is written, every change is greyed out and disabled, then 
     [`GET ${URL}history/`]: [],
   });
   open();
-  expect(await screen.findByRole("status")).toHaveTextContent("changes are paused until it's done");
+  expect(await screen.findByRole("status")).toHaveTextContent("Changes are paused until it's done");
   const comments = screen.getByRole("region", { name: "Comments or additions" });
   expect(comments).toHaveClass("is-locked");
   expect(within(comments).getByLabelText("What should change or be added?")).toBeDisabled();
