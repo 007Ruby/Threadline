@@ -45,6 +45,17 @@ a follow-up from them).
 - Keep it as short as the email allows. Never commit the contractor to a cost, a date or an admission the records
   don't support."""
 
+# Added to the claim instructions for a claim that isn't the first, detailed one.
+CLAIM_STAGES = {
+    "interim": """
+This is an interim claim: the event's effects are continuing. Update the detailed claim with the period since the
+previous claim: what happened, the further delay and cost shown by the records, and the accumulated total so far.
+Say the effects continue and that further interim claims will follow.""",
+    "final": """
+This is the final claim: the event's effects have ended. Set out the full and final account of the claim from start to
+end, with the total delay and cost shown by the records, and say the effects have ended.""",
+}
+
 REQUIRED = """
 - Each record listed in <must_include> was chosen by the author: cite every one of them at least once, where its
   words support what the sentence says."""

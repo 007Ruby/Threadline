@@ -240,10 +240,13 @@ class AISuggestion(ProjectOwnedModel):
         OUT_OF_DATE = "out_of_date", "Out of date"
         SETTLED_CHECK = "settled_check", "Is this settled?"
         REOPEN_EVENT = "reopen_event", "Reopen the event"
+        EFFECTS_ENDED = "effects_ended", "Have the effects ended?"
         # Worked out by code, never by the AI.
         WANT_CLAIM = "want_claim", "Do you want to claim?"
         DETAILED_CLAIM_DUE = "detailed_claim_due", "Detailed claim due"
         LATE_REPLY = "late_reply_follow_up", "Follow up a late reply"
+        INTERIM_CLAIM_DUE = "interim_claim_due", "Interim claim due"
+        FINAL_CLAIM_DUE = "final_claim_due", "Final claim due"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

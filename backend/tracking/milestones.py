@@ -38,7 +38,19 @@ def add(actor, event, kind, on_date):
     milestone = Milestone.objects.create(project=event.project, event=event, kind=kind, on_date=on_date, added_by=actor)
     record_audit(actor, "milestone.added", milestone, company=event.project.company, kind=kind, on_date=str(on_date))
     recalculate(actor, event, kind)
+    _issues_follow(actor, event, kind)
     return milestone
+
+
+def _issues_follow(actor, event, kind):
+    """"Effects ended" moves notice issues to their final claim, which brings its due date. The issue stays open."""
+    if kind != "effects_ended":
+        return
+    from tracking.issues import ensure_due_dates
+    from tracking.models import Issue
+
+    for issue in Issue.objects.filter(event=event, kind=Issue.Kind.NOTICE, outcome=""):
+        ensure_due_dates(issue, actor)
 
 
 @transaction.atomic

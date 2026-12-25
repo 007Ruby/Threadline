@@ -36,6 +36,8 @@ class EventSentView(ProjectAPIView):
         if "publication_id" in data:
             publication = get_object_or_404(Publication.objects.select_related("draft"), pk=data["publication_id"], project=self.project)
             kind, title = publication.draft.kind, publication.title
+            if kind == "claim" and publication.draft.claim_stage in ("interim", "final"):
+                kind = f"{publication.draft.claim_stage}_claim"
         else:
             if "item_id" in data:
                 # Your own sent email or uploaded letter, or one you can see on the project.

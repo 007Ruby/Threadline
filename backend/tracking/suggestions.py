@@ -40,6 +40,9 @@ KINDS = {
     T.OUT_OF_DATE: Kind("Threadline is out of date", "Update"),
     T.SETTLED_CHECK: Kind("Is this settled?", "Settle it", edits=("outcome",)),
     T.REOPEN_EVENT: Kind("Reopen this event?", "Reopen"),
+    T.EFFECTS_ENDED: Kind("Have the effects ended?", "Record the end date", edits=("ended_on",)),
+    T.INTERIM_CLAIM_DUE: Kind("Interim claim due", "Open the event", ai=False, deadline=True, done_records="interim_claim"),
+    T.FINAL_CLAIM_DUE: Kind("Final claim due", "Open the event", ai=False, deadline=True, done_records="final_claim"),
     T.WANT_CLAIM: Kind("Do you want to claim?", "Yes, claim", edits=("wants_claim",), ai=False),
     T.DETAILED_CLAIM_DUE: Kind("Detailed claim due", "Open the event", ai=False, deadline=True, done_records="claim"),
     T.LATE_REPLY: Kind("Follow up a late reply", "Open the event", ai=False, deadline=True),
@@ -59,6 +62,7 @@ EDITS = {
     "aware_on": ("When you became aware", "date"),
     "answered_on": ("Answered on", "date"),
     "sent_on": ("Date sent", "date"),
+    "ended_on": ("When the effects ended", "date"),
     "outcome": ("How it ended", "choice"),
     "wants_claim": ("Claim?", "choice"),
 }
@@ -81,7 +85,8 @@ def due_date(suggestion):
     """The contract deadline a card is about, for ordering and for "never hidden"."""
     if suggestion.issue_id is None:
         return None
-    rule = {T.DETAILED_CLAIM_DUE: "detailed_claim", T.NOTICE_NEEDED: "notice", T.LATE_REPLY: None}.get(suggestion.type)
+    rule = {T.DETAILED_CLAIM_DUE: "detailed_claim", T.NOTICE_NEEDED: "notice", T.INTERIM_CLAIM_DUE: "interim_claims",
+            T.FINAL_CLAIM_DUE: "final_claim", T.LATE_REPLY: None}.get(suggestion.type)
     deadlines = suggestion.issue.deadlines.filter(status="open").exclude(due_date=None)
     if rule:
         deadlines = deadlines.filter(contract_rule=rule)
@@ -248,12 +253,19 @@ def accept(actor, suggestion, ticked=None):
                 _apply_change(actor, suggestion, change)
     elif t == T.SETTLED_CHECK:
         issues.settle(actor, issue, chosen.get("outcome") or Issue.Outcome.CLAIM_AGREED)
+    elif t == T.EFFECTS_ENDED:
+        ended = _day(chosen.get("ended_on"), first.occurred_at.date() if first else today)
+        existing = milestones.current(event, "effects_ended")
+        if existing:
+            milestones.correct(actor, existing, ended)
+        else:
+            milestones.add(actor, event, "effects_ended", ended)
     elif t == T.REOPEN_EVENT:
         event.status = Event.Status.OPEN
         event.save(update_fields=["status", "updated_at"])
     elif t == T.WANT_CLAIM:
         issues.decide_claim(actor, issue, chosen.get("wants_claim", "yes") == "yes")
-    # Detailed claim due and late replies open the event, where the person writes or follows up.
+    # Claims due and late replies open the event, where the person writes or follows up.
     suggestion.status, suggestion.decided_by, suggestion.decided_at = AISuggestion.Status.ACCEPTED, actor, timezone.now()
     suggestion.issue = issue
     suggestion.save(update_fields=["status", "decided_by", "decided_at", "issue"])

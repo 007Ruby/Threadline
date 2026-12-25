@@ -65,7 +65,9 @@ class SentRecord(ProjectOwnedModel):
 
     class Kind(models.TextChoices):
         NOTICE = "notice", "Notice"
-        CLAIM = "claim", "Claim"
+        CLAIM = "claim", "Detailed claim"
+        INTERIM_CLAIM = "interim_claim", "Interim claim"
+        FINAL_CLAIM = "final_claim", "Final claim"
         RFI = "rfi", "RFI"
         STATEMENT = "statement", "Statement"
         INVOICE = "invoice", "Tax invoice"
@@ -159,6 +161,9 @@ class Issue(ProjectOwnedModel):
     # "Do you want to claim?": empty until answered.
     wants_claim = models.BooleanField(null=True, blank=True)
     detailed_claim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # While the effects continue, interim claims follow; once they end, the final claim.
+    last_interim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    final_claim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # The Engineer rejected the claim and the contractor disputes it: the issue stays open.
     rejection_disputed = models.BooleanField(default=False)
     # A question: the RFI sent, and the answer once the person confirms it.
