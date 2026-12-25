@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { ToastProvider } from "./app/Toast";
+import { WelcomeProvider } from "./pages/landing/Welcome";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -13,7 +14,9 @@ createRoot(root).render(
     <QueryClientProvider client={new QueryClient()}>
       <BrowserRouter>
         <ToastProvider>
-          <App />
+          <WelcomeProvider>
+            <App />
+          </WelcomeProvider>
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>

@@ -10,9 +10,15 @@ function stubMe(status: number) {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status })));
 }
 
-test("a signed-out visitor is sent to sign-in", async () => {
+test("a signed-out visitor sees the landing page", async () => {
   stubMe(401);
   renderApp(<App />, "/");
+  expect(await screen.findByRole("heading", { name: /^Every event\s*leaves a trail/ })).toBeInTheDocument();
+});
+
+test.each(["/inbox", "/events/e1", "/?item=i1"])("a signed-out visitor to %s is sent to sign-in", async (route) => {
+  stubMe(401);
+  renderApp(<App />, route);
   expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
 });
 

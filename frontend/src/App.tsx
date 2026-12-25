@@ -14,7 +14,7 @@ import { ReviewPage } from "./pages/ReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { MicrosoftFinishPage } from "./pages/MicrosoftFinishPage";
 import { SignInPage } from "./pages/SignInPage";
-import { SignUpPage } from "./pages/SignUpPage";
+import { LandingPage } from "./pages/landing/LandingPage";
 import { BinPage } from "./pages/BinPage";
 import { DraftPage } from "./pages/drafting/DraftPage";
 import { PublishedPage } from "./pages/drafting/PublishedPage";
@@ -30,7 +30,7 @@ export function App() {
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
       <Route path="/sign-in/microsoft" element={<MicrosoftFinishPage />} />
-      <Route path="/sign-up" element={<SignUpPage />} />
+      <Route path="/sign-up" element={<LandingPage atSignUp />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route index element={<Home />} />

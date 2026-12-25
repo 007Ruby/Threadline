@@ -36,7 +36,7 @@ test("shows the account and signs out", async () => {
   renderApp(<App />);
   expect(await screen.findByText("Ruby")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-  expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
 });
 
 test("an unknown address shows a way back", async () => {

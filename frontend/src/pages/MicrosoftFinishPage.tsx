@@ -5,6 +5,8 @@ import { useFinishMicrosoft } from "../auth/session";
 import { PRODUCT_NAME } from "../brand";
 import { LoadingButton } from "../app/LoadingButton";
 import { api } from "../lib/api";
+import { AccountField } from "./landing/AccountFields";
+import { AccountPage } from "./landing/AccountPage";
 
 interface Pending {
   name: string;
@@ -25,44 +27,37 @@ export function MicrosoftFinishPage() {
   if (pending.isPending) return null;
   if (pending.isError) {
     return (
-      <main className="signin">
-        <div className="signin-card">
-          <h1>{PRODUCT_NAME}</h1>
-          <p>This Microsoft sign-in has expired.</p>
-          <Link to="/sign-in">Sign in again</Link>
+      <AccountPage>
+        <div className="tl-form">
+          <h1>This Microsoft sign-in has expired.</h1>
+          <Link className="tl-link" to="/sign-in">Sign in again</Link>
         </div>
-      </main>
+      </AccountPage>
     );
   }
   const { name, email, needs_company: needsCompany } = pending.data;
   return (
-    <main className="signin">
+    <AccountPage>
       <form
-        className="signin-card"
+        className="tl-form"
         onSubmit={(event) => {
           event.preventDefault();
           finish.mutate({ username, company_name: company }, { onSuccess: () => navigate("/") });
         }}
       >
         <h1>Welcome, {name || email}</h1>
-        <p className="small quiet">Choose the username colleagues will use to add you to projects.</p>
-        <label className="field">
-          Username
-          <input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} />
-        </label>
+        <p>Choose the username colleagues will use to add you to projects.</p>
+        <AccountField label="Username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} />
         {needsCompany ? (
-          <label className="field">
-            Company name
-            <input value={company} onChange={(event) => setCompany(event.target.value)} />
-          </label>
+          <AccountField label="Company name" value={company} onChange={(event) => setCompany(event.target.value)} />
         ) : (
-          <p className="small">You’ll join your organisation’s company in {PRODUCT_NAME}. You’ll see a project once someone adds you to it.</p>
+          <p>You’ll join your organisation’s company in {PRODUCT_NAME}. You’ll see a project once someone adds you to it.</p>
         )}
         {finish.isError && <p className="notice" role="alert">{finish.error.message}</p>}
-        <LoadingButton type="submit" className="btn btn-primary" pending={finish.isPending} disabled={!username || (needsCompany && !company.trim())}>
+        <LoadingButton type="submit" className="tl-btn tl-btn-light" pending={finish.isPending} disabled={!username || (needsCompany && !company.trim())}>
           Continue
         </LoadingButton>
       </form>
-    </main>
+    </AccountPage>
   );
 }
