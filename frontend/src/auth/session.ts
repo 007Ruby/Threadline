@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, API_BASE, ApiError, sendJson } from "../lib/api";
+import { useWelcome } from "../pages/landing/Welcome";
 
 export interface CurrentUser {
   id: string;
@@ -40,10 +41,13 @@ export function useSession() {
 /** Signing in or up replaces the session and drops any data cached for someone else. */
 function useStartSession<TInput>(path: string) {
   const queryClient = useQueryClient();
+  const welcome = useWelcome();
   return useMutation({
     mutationFn: (input: TInput) => sendJson<CurrentUser>(path, "POST", input),
     onSuccess: (user) => {
-      queryClient.clear();
+      welcome();
+      // Update the session in place: the landing page is watching it, and opens the app when it changes.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
       queryClient.setQueryData(["session"], user);
     },
   });
