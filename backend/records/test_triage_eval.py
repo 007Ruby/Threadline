@@ -39,8 +39,9 @@ class Scripted:
             return json.dumps({"decision": "new_event", "title": "Progress Meeting No. 18 action items for BuildCo", "description": "", "reason": "Summary."})
         from core import practice_data
         wanted = expect["events"] if expect.get("need") == "all" else expect["events"][:1]
-        titles = [next(e["title"] for e in practice_data.EVENTS if e["key"] == key) for key in wanted]
-        chosen = [next(k for k, t in keys.items() if t == title) for title in titles][: self.limit]
+        titles = {e["key"]: e["title"] for e in practice_data.EVENTS}
+        # IPC 7 is a payment: the only one open in this scenario, so it's P1.
+        chosen = [next(k for k, t in keys.items() if t == titles[key]) if key in titles else "P1" for key in wanted][: self.limit]
         return json.dumps({"decision": "existing_event", "events": chosen, "reason": "Same issue."})
 
 

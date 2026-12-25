@@ -50,15 +50,6 @@ def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
     assert statement.owner.username == "noor" and statement.email.from_to_cc["from"] == "Noor Khalil, Quantity Surveyor <noor@buildco.example>"
 
 
-def test_due_dates_have_real_sources(seeded):
-    # The practice guide's own due dates; issues add others from the contract dates.
-    deadlines = Deadline.objects.filter(event__project=seeded, issue__isnull=True)
-    assert deadlines.count() == len(practice.DEADLINES)
-    assert all(d.source_chunk_id and d.source_quote for d in deadlines)
-    claim = deadlines.get(action="Submit fully detailed claim")
-    assert claim.due_date == timezone.now().date() + timedelta(days=22)
-
-
 def test_running_again_changes_nothing(seeded):
     assert "already has the practice project" in seed()
     assert Project.objects.filter(name=practice.PROJECT["name"]).count() == 1

@@ -15,7 +15,7 @@ from records import services
 from records.models import AISuggestion, Deadline, Event, Item
 from tracking import issues, milestones, payments, suggestions
 from tracking.checks import run_checks
-from tracking.models import ContractDate, Issue, Payment, PaymentLine, SentRecord
+from tracking.models import ContractDate, ContractReading, Issue, Payment, PaymentLine, SentRecord
 
 T = AISuggestion.Type
 
@@ -67,6 +67,8 @@ def contract_dates(user, project):
             date.suggested = {**values, "reason": "Read from the contract.", "quote": quote,
                               "chunk_id": str(chunk.pk) if chunk else None, "label": date.source_label}
         date.save()
+    # The dates are filled in here, so the contract isn't also waiting to be read. Settings can still read it again.
+    ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": timezone.now()})
 
 
 def _item(project, title):
@@ -86,19 +88,16 @@ def _sent(user, item, kind, event=None, payment=None, title=None):
 def seed(user, project, events, noor):
     today = timezone.localdate()
     contract_dates(user, project)
-    crane, groundwater, ei044, ipc7 = (events[key] for key in ("crane", "groundwater", "ei044", "ipc7"))
+    crane, groundwater, ei044 = (events[key] for key in ("crane", "groundwater", "ei044"))
+    seven = events["ipc7"].payment
 
-    # Groundwater: the notice went out, so "Do you want to claim?" comes next, and the awareness date is out of date.
+    # Groundwater: the notice went out and you're claiming, so the fully detailed claim is next.
     site, notice = _item(project, "Building D excavation — groundwater at -4.2 m"), _item(project, "Notice under Sub-Clauses 4.12 and 20.1 — groundwater at Building D")
-    gw = Issue.objects.create(project=project, event=groundwater, kind=Issue.Kind.NOTICE, started_by=user,
-                              aware_on=notice.occurred_at.date(), aware_confirmed=True)
-    issues.ensure_due_dates(gw, user)
+    gw = Issue.objects.create(project=project, event=groundwater, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
+                              aware_on=site.occurred_at.date())
     gw.notice = _sent(user, notice, SentRecord.Kind.NOTICE, event=groundwater)
     gw.save()
-    gw.deadlines.filter(contract_rule="notice").update(status=Deadline.Status.DONE, status_reason="Sent.")
-    suggestions.propose(groundwater, T.OUT_OF_DATE, sources=[{"item_id": str(site.pk), "quote": "hit water at -4.2 m this morning"}], issue=gw,
-                        reason="The site team found the water two days before the date Threadline holds.",
-                        changes=[{"field": "aware_on", "label": "Became aware", "current": gw.aware_on.isoformat(), "proposed": site.occurred_at.date().isoformat()}])
+    issues.ensure_due_dates(gw, user)
 
     # Crane: the breakdown calls for a notice under the contract's notice clause.
     breakdown = _item(project, "TC-1 out of service — slewing gearbox")
@@ -110,6 +109,20 @@ def seed(user, project, events, noor):
     instruction = _item(project, "Engineer's Instruction EI-044 — podium waterproofing")
     suggestions.propose(ei044, T.RFI_NEEDED, sources=[{"item_id": str(instruction.pk), "quote": "replace the specified bituminous membrane on the podium deck"}],
                         reason="The instruction doesn't say how the new membrane meets the existing upstands.")
+    # Its notice went out too, so "Do you want to claim?" comes next, and the date you became aware is two days out.
+    variation = Issue.objects.create(project=project, event=ei044, kind=Issue.Kind.NOTICE, started_by=user,
+                                     aware_on=today - timedelta(days=10), aware_confirmed=True)
+    variation.notice = SentRecord.objects.create(project=project, event=ei044, kind=SentRecord.Kind.NOTICE, title="Notice: EI-044 podium waterproofing",
+                                                 sent_on=today - timedelta(days=9), marked_by=user)
+    variation.save()
+    issues.ensure_due_dates(variation, user)
+    suggestions.propose(ei044, T.OUT_OF_DATE, sources=[{"item_id": str(instruction.pk), "quote": "you are instructed to replace the specified bituminous membrane"}],
+                        issue=variation, reason="The instruction arrived two days before the date Threadline holds.",
+                        changes=[{"field": "aware_on", "label": "Became aware", "current": variation.aware_on.isoformat(),
+                                  "proposed": instruction.occurred_at.date().isoformat()}])
+
+    # Something you added yourself, which the contract says nothing about.
+    services.add_deadline(user, ei044, action="Proposal for EI-044", start_date=instruction.occurred_at.date(), period_days=21, source_item=instruction)
 
     # A practice event holding the cards that need an issue at a later step.
     practice = services.create_event(user, project, title=EXTRA_EVENTS[0],
@@ -164,63 +177,49 @@ def seed(user, project, events, noor):
     final.save()
     milestones.add(user, slab, "effects_ended", today - timedelta(days=5))
 
-    # A claim waiting on a late reply, and one whose detailed claim is near.
+    # A question whose answer is late.
     waiting = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.QUESTION, started_by=user)
     waiting.rfi = SentRecord.objects.create(project=project, event=practice, kind=SentRecord.Kind.RFI, title="RFI-29 footpath levels", sent_on=today - timedelta(days=40), marked_by=user)
     waiting.save()
     Deadline.objects.create(event=practice, issue=waiting, action="Reply to the RFI", start_date=today - timedelta(days=40), period_days=14,
                             confirmed_by=user, contract_rule="rfi_reply")
-    # EI-044: notice given for the change, the claim decided, and the detailed claim due within the fortnight.
-    variation = Issue.objects.create(project=project, event=ei044, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
-                                     aware_on=today - timedelta(days=30), aware_confirmed=True)
-    variation.notice = SentRecord.objects.create(project=project, event=ei044, kind=SentRecord.Kind.NOTICE, title="Notice: EI-044 podium waterproofing",
-                                                 sent_on=today - timedelta(days=25), marked_by=user)
-    variation.save()
-    issues.ensure_due_dates(variation, user)  # Detailed claim 42 days from awareness: due in 12 days.
-
-    # Payments: November due, IPC 7 certified short with refused work and no tax invoice, older months late or paid.
+    # Payments. IPC 7: certified short, with refused work and no tax invoice yet.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")
-    seven = Payment.objects.create(project=project, month=payments.month_start(payments.month_start(statement7.occurred_at.date()) - timedelta(days=1)))
     _sent(noor, statement7, SentRecord.Kind.STATEMENT, payment=seven, title="Interim Statement No. 7")
     seven.asked_amount = Decimal("4850000")
     seven.save()
     payments.record_ipc(noor, seven, ipc7_cert.occurred_at.date(), "3920000",
                         [{"kind": "refused", "amount": "610000"}, {"kind": "refused", "amount": "320000"}])
-    seven.event = ipc7
-    seven.save(update_fields=["event"])
-    this_month = payments.month_start(today)
 
-    def months_back(count):
-        month = this_month
-        for _ in range(count):
-            month = payments.month_start(month - timedelta(days=1))
-        return month
+    def before(month):
+        return payments.month_start(month - timedelta(days=1))
 
-    # Five months back: certified, invoiced, part paid, and now late.
-    late = Payment.objects.create(project=project, month=months_back(5), asked_amount=Decimal("3600000"))
+    # Two months before it: certified, invoiced, part paid, and now late.
+    six = before(seven.month)
+    late = Payment.objects.create(project=project, month=before(six), asked_amount=Decimal("3600000"))
     SentRecord.objects.create(project=project, payment=late, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 5", sent_on=late.month + timedelta(days=37), marked_by=user)
-    payments.record_ipc(user, late, late.month + timedelta(days=60), "3400000", [{"kind": "retention", "amount": "180000"}])
+    payments.record_ipc(user, late, late.month + timedelta(days=60), "3400000", [{"kind": "retention", "amount": "200000"}])
     SentRecord.objects.create(project=project, payment=late, kind=SentRecord.Kind.INVOICE, title="Tax invoice No. 5", sent_on=late.month + timedelta(days=61), marked_by=user)
-    payments.record_receipt(user, late, today - timedelta(days=10), "1000000")
-    # Four months back: the statement went out, and the IPC is late.
-    waiting_ipc = Payment.objects.create(project=project, month=months_back(4), asked_amount=Decimal("2900000"))
-    SentRecord.objects.create(project=project, payment=waiting_ipc, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 6", sent_on=today - timedelta(days=40), marked_by=user)
+    # The month before it: the statement went out, and the IPC is late.
+    waiting_ipc = Payment.objects.create(project=project, month=six, asked_amount=Decimal("2900000"))
+    SentRecord.objects.create(project=project, payment=waiting_ipc, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 6", sent_on=six + timedelta(days=37), marked_by=user)
     run_checks(project)  # Adds the cards worked out by code, and this month's and last month's payments.
-    # Payment emails in your mailbox: the statement going out, the IPC arriving, and money in.
-    october = Payment.objects.filter(project=project, month=payments.month_start(payments.month_start(today) - timedelta(days=1))).first()
-    def filed(title, body, days_ago):
+    # Records on their own payments, each asking about the step it looks like.
+    last_month = Payment.objects.filter(project=project, month=before(payments.month_start(today))).first()
+
+    def filed(payment, title, body, days_ago):
         item = services.create_manual_item(user, project, title, body, today - timedelta(days=days_ago))
-        services.file_item(user, item, [ipc7])
+        services.file_item(user, item, [payment.file])
         return item
 
-    statement8 = filed("Interim Statement No. 8", "Please find attached Interim Statement No. 8.", 2)
-    if october and payments.statement(october) is None:
-        suggestions.propose(None, T.STATEMENT_SENT, sources=_source(statement8, 6), payment=october,
+    if last_month and payments.statement(last_month) is None:
+        statement8 = filed(last_month, "Interim Statement No. 8", "Please find attached Interim Statement No. 8.", 2)
+        suggestions.propose(None, T.STATEMENT_SENT, sources=_source(statement8, 6), payment=last_month,
                             ai_values={"sent_on": statement8.occurred_at.date().isoformat()}, reason="This looks like the statement for last month.")
-    certificate = filed("Interim Payment Certificate No. 6", "IPC 6 is certified as attached.", 3)
+    certificate = filed(waiting_ipc, "Interim Payment Certificate No. 6", "IPC 6 is certified as attached.", 3)
     suggestions.propose(None, T.IPC_RECEIVED, sources=_source(certificate, 6), payment=waiting_ipc,
                         ai_values={"certified_on": certificate.occurred_at.date().isoformat()}, reason="This looks like the IPC for Statement No. 6.")
-    remittance = filed("Remittance advice — IPC 5", "Payment of AED 1,000,000 was made today against IPC 5.", 10)
+    remittance = filed(late, "Remittance advice — IPC 5", "Payment of AED 1,000,000 was made today against IPC 5.", 10)
     suggestions.propose(None, T.PAYMENT_RECEIVED, sources=_source(remittance, 6), payment=late,
                         ai_values={"received_on": remittance.occurred_at.date().isoformat(), "amount": "1000000.00"}, reason="This looks like a payment against IPC 5.")
     return PaymentLine.objects.filter(payment__project=project).count()
