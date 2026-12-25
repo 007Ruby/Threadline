@@ -9,7 +9,7 @@ import { Failed, Loading } from "../../app/Status";
 import { formatDate } from "../../data/dates";
 import { api } from "../../lib/api";
 import { clauseLink, recordLink } from "../sources/SourceDetails";
-import { KIND_LABEL } from "./DraftPage";
+import { KIND_LABEL, homeOf } from "./DraftPage";
 import { DownloadClaim } from "./DownloadClaim";
 
 /** The document as finally sent, kept as a shared record on the event. */
@@ -59,7 +59,7 @@ export function PublishedPage() {
   return (
     <div className="draft-page">
       <Breadcrumbs trail={[
-        ...(publication.event ? [{ label: "Events", to: "/events" }, { label: publication.event.title, to: `/events/${publication.event.id}` }] : []),
+        ...(publication.event ? [homeOf(publication.event).list, homeOf(publication.event).page] : []),
         { label: `${publication.title} (published version ${publication.number})` },
       ]} />
       <header className="page-head stack">

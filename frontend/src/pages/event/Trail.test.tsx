@@ -57,7 +57,7 @@ test("a sent email can be marked as the notice", async () => {
   });
   await userEvent.click(await screen.findByRole("button", { name: /Notice TC-1/ }));
   const rows = within(document.querySelector("ol.timeline") as HTMLElement);
-  await userEvent.click(rows.getByRole("button", { name: "Mark as a notice, claim, RFI, statement or invoice" }));
+  await userEvent.click(rows.getByRole("button", { name: "Mark as a notice, claim or RFI" }));
   await userEvent.click(rows.getByRole("button", { name: "Mark as sent" }));
   expect(api.sent(`POST ${P}/events/e1/sent/`)[0]).toMatchObject({ kind: "notice", item_id: "s1", sent_on: "2026-12-15" });
 });

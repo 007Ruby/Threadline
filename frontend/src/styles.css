@@ -615,3 +615,10 @@ a.bin-title:hover { color: var(--line); }
 .whats-next { display: grid; gap: 1.25rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem) 2.25rem; border-radius: 14px; background: var(--line-tint); }
 .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .stack-wide { display: grid; gap: 2rem; }
+
+/* Writing, and the two serious notices on a payment. */
+.write-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.warning-notice { display: inline-flex; align-items: center; }
+.tip-button { width: 1.6rem; height: 1.6rem; padding: 0; border: 1.5px solid var(--edge); border-radius: 50%; background: none; color: var(--line); font-size: 0.9375rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.tip-button:hover, .tip-button[aria-expanded="true"] { border-color: var(--ink); color: var(--ink); }
+.contract-tip, .soft-panel { max-width: 40rem; padding: 1rem 1.2rem; border-radius: var(--radius); background: var(--paper); }

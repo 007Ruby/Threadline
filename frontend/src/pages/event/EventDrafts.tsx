@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useEventDrafts, useProjectMutation } from "../../api/queries";
 import type { Draft, TimelineEntry } from "../../api/types";
 import { ContractDateCheck } from "../contractDates/ContractDateCheck";
-import { WarningNotices } from "./WarningNotices";
 import { HoldButton } from "../../app/HoldButton";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
@@ -40,10 +39,6 @@ export function WriteButtons({ eventId, records = [] }: { eventId: string; recor
         <LoadingButton type="button" className="btn" pending={start.isPending && start.variables === "rfi"} onClick={() => write("rfi")}>Write RFI</LoadingButton>
       </div>
       <p className="quiet small">A notice protects your right to more time or money. You don't have to claim later.</p>
-      <details className="more-notices">
-        <summary className="btn btn-quiet">More</summary>
-        <WarningNotices eventFor={async () => eventId} />
-      </details>
       <ContractDateCheck rule="notice" />
       {shared.length > 0 && (
         <button type="button" className="linklike small" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>

@@ -10,13 +10,16 @@ import { sendJson } from "../../lib/api";
 
 export const DOCUMENT_KINDS: Record<string, string> = {
   notice: "Notice", claim: "Detailed claim", interim_claim: "Interim claim", final_claim: "Final claim", rfi: "RFI",
-  statement: "Statement", invoice: "Tax invoice", response: "Response", suspension: "Notice of suspension", termination: "Notice of termination",
+  response: "Response",
+};
+/** What a payment's emails and documents can be marked as. */
+export const PAYMENT_DOCUMENTS: Record<string, string> = {
+  statement: "Statement", invoice: "Tax invoice", notice: "Notice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
 };
 const METHODS: Record<string, string> = { email: "Email", letter: "Letter", hand: "By hand", portal: "Project portal", other: "Other" };
 export const EVENT_MILESTONES: Record<string, string> = {
   became_aware: "Became aware", effects_ended: "Effects ended", rfi_answered: "RFI answered", claim_agreed: "Claim agreed",
   claim_rejected: "Claim rejected", no_claim_needed: "No claim needed", settled: "Settled", reopened: "Reopened",
-  work_suspended: "Work suspended", work_resumed: "Work resumed", contract_terminated: "Contract terminated",
 };
 
 /**
@@ -83,14 +86,14 @@ export function PublishedRowActions({ entry, eventId }: { entry: TimelineEntry; 
   );
 }
 
-/** On a sent email or uploaded letter: say it was a notice, claim, RFI, statement or invoice. */
+/** On a sent email or uploaded letter: say it was a notice, claim or RFI. */
 export function MarkAsDocument({ entry, eventId }: { entry: TimelineEntry; eventId: string }) {
   const [open, setOpen] = useState(false);
   if (entry.sent_as) return null;
   return open ? (
     <MarkSentForm eventId={eventId} itemId={entry.id} defaultDate={entry.date} />
   ) : (
-    <button type="button" className="linklike small" onClick={() => setOpen(true)}>Mark as a notice, claim, RFI, statement or invoice</button>
+    <button type="button" className="linklike small" onClick={() => setOpen(true)}>Mark as a notice, claim or RFI</button>
   );
 }
 
