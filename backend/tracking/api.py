@@ -1,11 +1,9 @@
 """Contract dates: one row per rule, which anyone on the project can see and agree to."""
-from django.db import transaction
 from rest_framework.response import Response
 
-from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from tracking import contract_dates
-from tracking.prefill import prefill_contract_dates
+from tracking.prefill import read_once, reading_data, start_reading
 from tracking.serializers import contract_date_data
 
 
@@ -15,8 +13,23 @@ def _preview(request):
 
 class ContractDatesView(ProjectAPIView):
     def get(self, request, project_id):
+        read_once(self.project)
+        return Response(self.data(request))
+
+    def data(self, request):
         rows = contract_dates.all_rows(self.project)
-        return Response({"dates": [contract_date_data(date) for date in rows], "can_edit": can_manage(request.user, self.project)})
+        return {"dates": [contract_date_data(date) for date in rows], "can_edit": can_manage(request.user, self.project),
+                "reading": reading_data(self.project)}
+
+
+class AgreeAllView(ContractDatesView):
+    """Accept every date nobody has confirmed yet, in one go. Changes to confirmed dates are still decided one by one."""
+
+    http_method_names = ["post", "options"]
+
+    def post(self, request, project_id):
+        contract_dates.agree_all(request.user, self.project)
+        return Response(self.data(request))
 
 
 class ContractDateView(ProjectAPIView):
@@ -43,6 +56,5 @@ class CheckContractView(ProjectAPIView):
     def post(self, request, project_id):
         if not can_manage(request.user, self.project):
             return Response({"detail": "Only a project manager can ask Threadline to read the contract again."}, status=403)
-        with transaction.atomic():
-            run_after_commit(prefill_contract_dates, self.project.pk)
-        return Response(status=202)
+        start_reading(self.project)
+        return Response(reading_data(self.project), status=202)

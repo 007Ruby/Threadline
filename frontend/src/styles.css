@@ -214,7 +214,8 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
 
 .tag-remove { border: 0; cursor: pointer; font: inherit; font-size: 13px; }
 
-.settings { display: grid; gap: 14px; max-width: 760px; }
+.settings { display: grid; gap: 1.75rem; justify-items: stretch; }
+.settings .segmented { justify-self: start; }
 .panel { display: grid; gap: 10px; padding: 1rem; background: var(--sheet); border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .panel textarea { width: 100%; resize: vertical; }
 .doc-order { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
@@ -573,9 +574,13 @@ a.bin-title:hover { color: var(--line); }
 .signin-or { text-align: center; margin: 0; }
 
 /* Settings → Contract dates: one rule per row. */
-.contract-dates { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-.contract-date { border-top: 1px solid var(--rule); padding-top: 10px; display: grid; gap: 4px; }
-.contract-date p { margin: 0; }
+.contract-dates { list-style: none; padding: 0; margin: 0; display: grid; }
+.contract-date { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 32px; padding: 1.4rem 0; border-top: 1px solid var(--rule); }
+.contract-dates > :first-child { border-top: 0; }
+.whats-next .contract-date { border-color: var(--sky); }
+.contract-date-text { flex: 1 1 22rem; display: grid; gap: 4px; }
+.contract-date-period { font-size: 1.125rem; }
+.contract-reading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 0.9rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
 .contract-date-check { display: grid; gap: 6px; }
 .mark-sent { padding: 8px 0; }
 
@@ -605,3 +610,8 @@ a.bin-title:hover { color: var(--line); }
 .thread-steps svg { display: block; width: 100%; height: 28px; margin-bottom: 8px; }
 .thread-steps strong { padding-right: 8px; font-weight: 500; color: var(--ink-soft); }
 .thread-steps .is-done strong { font-weight: 700; color: var(--ink); }
+
+/* What's next: the pale blue box that says what to do. */
+.whats-next { display: grid; gap: 1.25rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem) 2.25rem; border-radius: 14px; background: var(--line-tint); }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.stack-wide { display: grid; gap: 2rem; }

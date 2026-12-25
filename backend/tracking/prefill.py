@@ -7,19 +7,25 @@ that fails these checks is dropped, so a gap is never filled with a standard-for
 import json
 import logging
 import re
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
 
 from audit.services import record_audit
-from contracts.search import contract_strategy
+from contracts.search import contract_strategy, current_chunks
 from core.ai import AINotConfigured, AIServiceError, get_provider
+from core.background import run_after_commit
 from projects.models import Project
 from records.quotes import quote_in, states_period
 from tracking import contract_dates
-from tracking.models import ContractDate
+from tracking.models import ContractDate, ContractReading
 from tracking.rules import BY_KEY, RULES, STARTS
 
 logger = logging.getLogger(__name__)
 
 MAX_PASSAGES = 40
+STALLED_AFTER = timedelta(minutes=3)  # Reading takes under a minute, so this long means the work was lost.
 
 INSTRUCTIONS = """You read a construction contract for a contractor's contracts team, to find its time limits.
 
@@ -117,15 +123,18 @@ def _save(project, values):
 
 def suggest_contract_dates(project, provider):
     """Suggest values for every rule the AI can support with a quote. Returns how many were stored."""
-    passages = _passages(project, provider)
+    try:
+        passages = _passages(project, provider)
+    except AIServiceError:
+        return _failed(project)
     if not passages:
+        _finish(project, ContractReading.State.DONE)
         return 0
     clause_keys = {f"C{number}": passage for number, passage in enumerate(passages, start=1)}
     try:
         reply = provider.complete(INSTRUCTIONS, _prompt(project, clause_keys))
     except AIServiceError:
-        logger.warning("Contract date suggestions failed for project %s", project.pk)
-        return 0
+        return _failed(project)
     seen, stored = set(), 0
     for proposal in _parse(reply):
         values = validate(proposal, clause_keys)
@@ -134,7 +143,47 @@ def suggest_contract_dates(project, provider):
         seen.add(values["rule"])
         _save(project, values)
         stored += 1
+    _finish(project, ContractReading.State.DONE, stored)
     return stored
+
+
+def _failed(project):
+    logger.warning("Contract date suggestions failed for project %s", project.pk)
+    _finish(project, ContractReading.State.FAILED)
+    return 0
+
+
+def _finish(project, state, found=0):
+    ContractReading.objects.filter(project=project).update(state=state, found=found, updated_at=timezone.now())
+
+
+@transaction.atomic
+def start_reading(project):
+    """Read the contract in the background. One reading at a time; a lost one is started again."""
+    reading, created = ContractReading.objects.select_for_update().get_or_create(project=project, defaults={"started_at": timezone.now()})
+    if not created:
+        if reading.state == ContractReading.State.READING and timezone.now() - reading.started_at < STALLED_AFTER:
+            return reading
+        reading.state, reading.started_at, reading.found = ContractReading.State.READING, timezone.now(), 0
+        reading.save()
+    run_after_commit(prefill_contract_dates, project.pk)
+    return reading
+
+
+def read_once(project):
+    """The first time anyone needs the dates, read the contract by itself. Covers contracts added before this existed."""
+    if ContractReading.objects.filter(project=project).exists() or not current_chunks(project).exists():
+        return
+    start_reading(project)
+
+
+def reading_data(project):
+    reading = ContractReading.objects.filter(project=project).first()
+    state = reading.state if reading else None
+    if reading and state == ContractReading.State.READING and timezone.now() - reading.started_at > STALLED_AFTER:
+        state = ContractReading.State.FAILED
+    return {"state": state, "read_at": reading.updated_at if reading else None, "found": reading.found if reading else 0,
+            "has_contract": current_chunks(project).exists()}
 
 
 def prefill_contract_dates(project_id):
@@ -145,5 +194,6 @@ def prefill_contract_dates(project_id):
     try:
         provider = get_provider()
     except AINotConfigured:
+        _finish(project, ContractReading.State.NOT_SET_UP)
         return
     suggest_contract_dates(project, provider)

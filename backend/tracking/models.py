@@ -56,6 +56,23 @@ class ContractDate(ProjectOwnedModel):
         return None
 
 
+class ContractReading(ProjectOwnedModel):
+    """The latest time Threadline read the contract for its dates, so it's read once by itself and people can see how it went."""
+
+    class State(models.TextChoices):
+        READING = "reading", "Reading the contract"
+        DONE = "done", "Read"
+        FAILED = "failed", "The AI service didn't answer"
+        NOT_SET_UP = "not_set_up", "The AI isn't set up"
+
+    state = models.CharField(max_length=12, choices=State.choices, default=State.READING)
+    started_at = models.DateTimeField()
+    found = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project"], name="one_contract_reading_per_project")]
+
+
 class Payment(ProjectOwnedModel):
     """One month's payment: what was asked, certified and paid. Made each month from the confirmed statement date.
 

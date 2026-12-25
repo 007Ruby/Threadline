@@ -495,9 +495,18 @@ export interface ContractDate extends ContractDateValues {
   suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null }) | null;
 }
 
+export interface ContractReading {
+  // null: the contract hasn't been read. failed: the AI service didn't answer, or the reading was lost.
+  state: "reading" | "done" | "failed" | "not_set_up" | null;
+  read_at: string | null;
+  found: number;
+  has_contract: boolean;
+}
+
 export interface ContractDates {
   dates: ContractDate[];
   can_edit: boolean;
+  reading?: ContractReading;
 }
 
 export interface DueDateMove {

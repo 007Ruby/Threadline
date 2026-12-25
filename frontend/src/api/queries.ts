@@ -85,7 +85,15 @@ export function useStaffReport(reportId: string | null) {
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
-export const useContractDates = (projectId: string) => useProjectQuery<ContractDates>(projectId, "contract-dates/");
+const READING_POLL_MS = 2000;
+/** The contract's dates. Checks back while Threadline is still reading the contract. */
+export function useContractDates(projectId: string) {
+  return useQuery({
+    queryKey: [...scope(projectId), "contract-dates/"],
+    queryFn: () => api<ContractDates>(projectPath(projectId, "contract-dates/")),
+    refetchInterval: (query) => (query.state.data?.reading?.state === "reading" ? READING_POLL_MS : false),
+  });
+}
 export const useCompanyDomains = () =>
   useQuery({ queryKey: ["company-domains"], queryFn: () => api<CompanyDomains>("/api/auth/company/domains/") });
 

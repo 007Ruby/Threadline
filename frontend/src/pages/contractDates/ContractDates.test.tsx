@@ -18,7 +18,7 @@ const base: ContractDate = {
 };
 const suggested = {
   state: "period" as const, period_days: 28, day_basis: "calendar" as const, counted_from: "aware", counted_from_label: "becoming aware",
-  reason: "", clause, question: "Your contract says notices are due within 28 days of becoming aware.",
+  reason: "Clause 20.1 sets the time for notices.", clause, question: "Your contract says notices are due within 28 days of becoming aware.",
 };
 const toCheck: ContractDate = { ...base, status: "to_check", suggested };
 const confirmed: ContractDate = { ...base, status: "confirmed", state: "period", period_days: 28, clause, confirmed_by: "ruby" };
@@ -26,10 +26,10 @@ const confirmed: ContractDate = { ...base, status: "confirmed", state: "period",
 test("each row says its period, clause and status in words", async () => {
   stubApi({ [`GET ${P}/contract-dates/`]: { dates: [toCheck, { ...base, rule: "rfi_reply", label: "Reply to an RFI", status: "confirmed", state: "not_found", confirmed_by: "ruby" }], can_edit: true } });
   renderInProject(<ContractDates />);
-  expect(await screen.findByText("Threadline read: 28 days from becoming aware")).toBeInTheDocument();
+  expect(await screen.findByText("28 days from becoming aware")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Particular Conditions, 20.1" })).toHaveAttribute("href", "/contract?chunk=c1&quote=within%2028%20days");
   expect(screen.getByText("Not found in the contract")).toBeInTheDocument();
-  expect(screen.getByText("Check this")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "1 date to check" })).toBeInTheDocument();
 });
 
 test("a manager's change shows which due dates move before saving", async () => {
@@ -70,4 +70,42 @@ test("the small box stays away once a rule is confirmed", async () => {
   const { container } = renderInProject(<ContractDateCheck rule="notice" />);
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(container.textContent).toBe("");
+});
+
+const reading = { state: "done" as const, read_at: "2026-12-26T01:00:00Z", found: 2, has_contract: true };
+
+test("a suggested date says why, in the contract's words, and one click accepts it", async () => {
+  const api = stubApi({ [`GET ${P}/contract-dates/`]: { dates: [toCheck], can_edit: true, reading }, [`POST ${P}/contract-dates/notice/agree/`]: confirmed });
+  renderInProject(<ContractDates />);
+  expect(await screen.findByText(/Clause 20.1 sets the time for notices. “within 28 days”/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+  expect(api.sent(`POST ${P}/contract-dates/notice/agree/`)).toHaveLength(1);
+});
+
+test("several suggested dates can be accepted together", async () => {
+  const api = stubApi({
+    [`GET ${P}/contract-dates/`]: { dates: [toCheck, { ...toCheck, rule: "detailed_claim", label: "Detailed claim" }], can_edit: true, reading },
+    [`POST ${P}/contract-dates/agree-all/`]: { dates: [], can_edit: true },
+  });
+  renderInProject(<ContractDates />);
+  await userEvent.click(await screen.findByRole("button", { name: "Accept all 2" }));
+  expect(api.sent(`POST ${P}/contract-dates/agree-all/`)).toHaveLength(1);
+});
+
+test("a manager can read the contract again", async () => {
+  const api = stubApi({ [`GET ${P}/contract-dates/`]: { dates: [confirmed], can_edit: true, reading }, [`POST ${P}/contract-dates/check/`]: reading });
+  renderInProject(<ContractDates />);
+  expect(await screen.findByText("Last read on 26 Dec 2026.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Read the contract again" }));
+  expect(api.sent(`POST ${P}/contract-dates/check/`)).toHaveLength(1);
+});
+
+test("it says when the contract is being read, and when the AI isn't set up", async () => {
+  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [], can_edit: true, reading: { ...reading, state: "reading" } } });
+  const first = renderInProject(<ContractDates />);
+  expect(await screen.findByRole("button", { name: "Reading…" })).toBeDisabled();
+  first.unmount();
+  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [], can_edit: true, reading: { ...reading, state: "not_set_up" } } });
+  renderInProject(<ContractDates />);
+  expect(await screen.findByText("The AI isn't set up on this server, so dates need entering by hand.")).toBeInTheDocument();
 });
