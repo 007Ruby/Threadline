@@ -584,22 +584,11 @@ a.bin-title:hover { color: var(--line); }
 .contract-date-check { display: grid; gap: 6px; }
 .mark-sent { padding: 8px 0; }
 
-/* Issues: the progress line and next step on an event. */
-.issue-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; background: var(--sheet); }
-.issue-card h3 { margin: 0; }
-.progress-line { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0; }
-.progress-line li { padding: 2px 10px; border-radius: 999px; background: var(--hover); color: var(--ink-soft); font-size: 0.85em; }
-.progress-line li.is-done { background: var(--ok-tint); color: var(--ok); }
-.progress-line li.is-current { background: var(--line); color: #fff; }
-.next-step { margin: 0; }
-
 /* Today and suggestion cards. */
 .today { max-width: 760px; }
 .suggestion-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); display: grid; gap: 6px; position: relative; }
 .suggestion-card p { margin: 0; }
 .suggestion-card .changes { list-style: none; padding: 0; margin: 0; }
-.payments { display: grid; gap: 12px; }
-.payment-panel { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); }
 
 /* The thread: down the side of a trail, and through the steps of a payment. */
 .thread-stroke { fill: none; stroke: var(--thread); stroke-width: 3; stroke-linecap: round; }
@@ -680,3 +669,18 @@ a.bin-title:hover { color: var(--line); }
 .trail-files { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 @media (max-width: 760px) { .record-header { padding: 1.5rem 0 2rem; } .trail-row { padding-left: 2.4rem; padding-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .trail-row { transition: none; } }
+
+/* Payments: how far each has got, and the money. */
+.payment-steps { padding-bottom: 3rem; }
+.table-scroll { overflow-x: auto; }
+.money-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.money-table th, .money-table td { padding: 0.95rem 0; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: left; vertical-align: top; }
+.money-table td { text-align: right; white-space: nowrap; }
+.money-table thead th { color: var(--ink-soft); font-size: 0.9375rem; font-weight: 600; }
+.money-table .is-total > * { font-weight: 700; }
+.payments-table { min-width: 41rem; }
+.payments-table thead th:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+.payments-table th:last-child, .payments-table td:last-child { padding-left: 1.75rem; text-align: left; }
+.payments-table tbody th a { font-weight: 700; }
+.payments-table .is-late { font-weight: 700; }
+@media (max-width: 560px) { .thread-steps { font-size: 0.875rem; } .thread-steps strong { overflow-wrap: anywhere; hyphens: auto; } }

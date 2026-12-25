@@ -31,11 +31,12 @@ export function useStartDraft(home: string) {
 
 type Panel = "" | "why" | "date" | "main" | "end" | "aware";
 
-function Step({ step, eventId, onClose }: { step: NextStep; eventId: string; onClose: () => void }) {
+/** One step. home is where it belongs: "events/<id>" or "payments/<id>". */
+export function Step({ step, home, onClose }: { step: NextStep; home: string; onClose?: () => void }) {
   const project = useProject();
   const toast = useToast();
   const [panel, setPanel] = useState<Panel>("");
-  const { start, write } = useStartDraft(`events/${eventId}`);
+  const { start, write } = useStartDraft(home);
   const toggle = (next: Panel) => setPanel(panel === next ? "" : next);
   const act = useProjectMutation(project.id, ({ path, method = "POST", body }: { path: string; method?: "POST" | "PATCH"; body?: unknown }) =>
     sendJson(projectPath(project.id, path), method, body ?? {}),
@@ -106,9 +107,9 @@ function Step({ step, eventId, onClose }: { step: NextStep; eventId: string; onC
       {panel === "aware" && <DateForm label="Became aware on" initial={step.aware_on ?? today} save="Save" pending={act.isPending} onSave={(day) => issue("aware", { on_date: day })} />}
       {panel === "end" && (
         <DateForm label="Effects ended on" initial={today} save="Save" pending={act.isPending}
-          onSave={(day) => act.mutate({ path: `events/${eventId}/milestones/`, body: { kind: "effects_ended", on_date: day } }, { onSuccess: () => setPanel("") })} />
+          onSave={(day) => act.mutate({ path: `${home}/milestones/`, body: { kind: "effects_ended", on_date: day } }, { onSuccess: () => setPanel("") })} />
       )}
-      {panel === "main" && step.kind === "write" && <MarkSentForm home={`events/${eventId}`} publicationId={step.progress!.publication_id!} onDone={() => setPanel("")} />}
+      {panel === "main" && step.kind === "write" && <MarkSentForm home={home} publicationId={step.progress!.publication_id!} onDone={() => setPanel("")} />}
       {panel === "main" && step.kind === "answer" && <DateForm label="Answered on" initial={today} save="Save" pending={act.isPending} onSave={(day) => issue("answer", { on_date: day }, "Answered.")} />}
       {panel === "main" && step.kind === "outcome" && (
         <div className="next-actions" role="group" aria-label="What did they say?">
@@ -133,7 +134,7 @@ export function EventNext({ eventId, onClose }: { eventId: string; onClose: () =
   return (
     <div className="stack">
       <NextBox empty={found.isPending ? "Checking what this event needs…" : NOTHING_NEXT}>
-        {(found.data?.items ?? []).map((step) => <Step key={step.id} step={step} eventId={eventId} onClose={onClose} />)}
+        {(found.data?.items ?? []).map((step) => <Step key={step.id} step={step} home={`events/${eventId}`} onClose={onClose} />)}
       </NextBox>
       {settled.map((row) => (
         <p key={row.issue_id} className="small quiet settled-line">

@@ -116,6 +116,17 @@ export interface NextStep {
   rule?: string;
 }
 
+/** The same, on a payment. short names the month too, for a list of several. */
+export interface PaymentStep extends Omit<NextStep, "kind"> {
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "fixed";
+  short: string;
+  payment: { id: string; title: string; month: string };
+  line_id?: string;
+  // A notice of suspension or termination whose notice period is over.
+  ended?: boolean;
+  not_fixed?: boolean;
+}
+
 export interface EventNext {
   items: NextStep[];
   settled: { issue_id: string; label: string; on: string | null; kind: string }[];
@@ -566,37 +577,6 @@ export interface DueDateMove {
   to: string | null;
 }
 
-export interface IssueStep {
-  key: string;
-  label: string;
-  done: boolean;
-  current: boolean;
-}
-
-export interface Issue {
-  id: string;
-  kind: "notice" | "question" | "suspension" | "termination";
-  kind_label: string;
-  stage: string;
-  steps: IssueStep[];
-  next_step: string;
-  aware_on: string | null;
-  aware_confirmed: boolean;
-  wants_claim: boolean | null;
-  rejection_disputed: boolean;
-  // Notice issues: when the event's effects ended, or null while they continue.
-  effects_ended_on?: string | null;
-  // Suspension or termination: when the notice period ends.
-  countdown_ends?: string | null;
-  outcome: string | null;
-  outcome_label: string | null;
-  settled_by: string | null;
-  settled_on: string | null;
-  // A contract date the current step needs that nobody has confirmed yet.
-  rule_needed: string | null;
-  due: { id: string; action: string; due_date: string | null; status: "open" | "done" | "not_applicable" }[];
-}
-
 export interface SuggestionEdit {
   key: string;
   label: string;
@@ -666,16 +646,17 @@ export interface PaymentRow {
 }
 
 export interface PaymentDetail extends PaymentRow {
-  steps: IssueStep[];
+  // When each step happened, or null while it hasn't.
+  dates: { statement: string | null; statement_received: string | null; certified: string | null; invoice: string | null; paid: string | null };
+  invoice_not_needed: boolean;
+  // The event disputing refused work, when there is one.
+  event_title: string | null;
   deductions: { id: string; kind: string; label: string; amount: number }[];
   refused_lines: { id: string; amount: number; decision: string; decision_label: string }[];
-  trail: { date: string; kind: string; title: string; detail: string }[];
   // Its emails, notes, sent documents and money received, in the same shape as an event's trail.
-  timeline?: TimelineEntry[];
-  // Notices of suspension and termination, with their countdowns.
-  warnings?: Issue[];
-  // How the date it's waiting for is worked out.
-  why?: { due: string; start: string; counted_from: string; counted_from_label: string; days: number; basis: string; clause: ContractDateClause | null } | null;
+  timeline: TimelineEntry[];
+  next: PaymentStep[];
+  why?: { counted_from: string } | null;
   closed_on: string | null;
 }
 
@@ -684,5 +665,7 @@ export interface Payments {
   currency: string;
   overdue_total: number;
   refused_total: number;
+  // The most urgent thing on each payment that needs someone.
+  next: (PaymentStep & { more: number })[];
   statement_date_confirmed: boolean;
 }
