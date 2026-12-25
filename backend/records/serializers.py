@@ -33,7 +33,8 @@ class ProjectEventField(serializers.Field):
     def to_internal_value(self, value):
         try:
             # Binned events can't be chosen. Restore one from the Bin first.
-            return Event.objects.get(pk=value, project=self.context["project"], binned_at__isnull=True)
+            # A payment's file can be chosen too: payment emails belong to their payment.
+            return Event.files.get(pk=value, project=self.context["project"], binned_at__isnull=True)
         except (Event.DoesNotExist, ValueError, TypeError, ValidationError) as error:
             raise serializers.ValidationError("This event doesn't exist.") from error
 
@@ -57,7 +58,7 @@ def _suggested_events(suggestion):
     if suggestion.type != "existing_event":
         return []
     ids = suggestion.payload.get("event_ids") or ([str(suggestion.event_id)] if suggestion.event_id else [])
-    titles = dict(Event.objects.filter(pk__in=ids, project_id=suggestion.project_id).values_list("pk", "title"))
+    titles = dict(Event.files.filter(pk__in=ids, project_id=suggestion.project_id).values_list("pk", "title"))
     titles = {str(key): value for key, value in titles.items()}
     return [{"id": event_id, "title": titles[event_id]} for event_id in ids if event_id in titles]
 

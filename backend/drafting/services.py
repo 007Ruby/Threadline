@@ -73,7 +73,8 @@ def start_draft(author, kind, event=None, item=None, required_items=(), reason="
         notice_reason=reason if kind in (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION) else "",
     )
     record_audit(author, "draft.started", draft, kind=kind, required=[str(pk) for pk in required_items])
-    if event is not None and kind != Draft.Kind.RESPONSE:
+    follows = event is not None and (not event.is_payment or kind in (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION))
+    if follows and kind != Draft.Kind.RESPONSE:
         # Writing the document starts its issue, so the steps and due dates show on the event.
         from tracking.issues import start as start_issue
 

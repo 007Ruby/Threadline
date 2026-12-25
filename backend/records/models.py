@@ -9,10 +9,23 @@ from django.utils import timezone
 from pgvector.django import VectorField
 
 from core.ai import EMBEDDING_DIMENSIONS
-from core.models import CompanyOwnedModel, ProjectOwnedModel
+from core.models import CompanyOwnedModel, CompanyQuerySet, ProjectOwnedModel
+
+
+class EventManager(models.Manager.from_queryset(CompanyQuerySet)):
+    """Events people see and manage. A payment's file is left out, so it can never turn up in a list of events."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_payment=False)
 
 
 class Event(ProjectOwnedModel):
+    """An issue with its records, or a payment's file: the place one month's payment keeps its emails and notices.
+
+    A payment's file uses the same links, privacy, drafting and trail as an event, but it isn't one: "objects" leaves
+    it out. "files" has both, for the few places that work with either, such as filing an email.
+    """
+
     class Status(models.TextChoices):
         OPEN = "open", "Open"
         CLOSED = "closed", "Closed"
@@ -21,6 +34,8 @@ class Event(ProjectOwnedModel):
     description = models.TextField(blank=True)
     occurred_on = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    # True for a payment's file. Its payment is event.payment (see tracking.models.Payment.file).
+    is_payment = models.BooleanField(default=False)
     # Meaning-search vector of the title, description and item titles. See records/event_search.py.
     embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS, null=True, blank=True)
     # Hash of the text last embedded, so the vector is only rebuilt when that text changes.
@@ -28,6 +43,9 @@ class Event(ProjectOwnedModel):
     # Set when the event is moved to the Bin: hidden everywhere, but kept with its records until restored.
     binned_at = models.DateTimeField(null=True, blank=True)
     binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    objects = EventManager()
+    files = CompanyQuerySet.as_manager()
 
     def __str__(self):
         return self.title

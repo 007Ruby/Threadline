@@ -97,7 +97,7 @@ def _expected_label(expect, events):
 
 def _suggested_events(suggestion):
     ids = suggestion.payload.get("event_ids") or [str(suggestion.event_id)]
-    return [event for event in Event.objects.filter(pk__in=ids) if str(event.pk) in ids]
+    return [event for event in Event.files.filter(pk__in=ids) if str(event.pk) in ids]
 
 
 def _got_label(suggestion):

@@ -1,5 +1,4 @@
 """Suggestions worked out by code alone, and the daily check. No AI is involved, so these work with the AI off."""
-import re
 from datetime import timedelta
 
 from django.utils import timezone
@@ -77,20 +76,9 @@ def run_checks(project):
     close_stale(project)
     for issue in Issue.objects.filter(project=project, outcome="", event__binned_at__isnull=True).select_related("event", "notice", "detailed_claim", "rfi"):
         check_issue(issue, today)
-    for event in Event.objects.filter(project=project, binned_at__isnull=True, status=Event.Status.OPEN):
+    for event in Event.files.filter(project=project, binned_at__isnull=True, status=Event.Status.OPEN):
         check_unsent(event)
     check_payments(project, today)
-
-
-# Words that mark a payment email. Code reads these; the AI isn't asked.
-STATEMENT_WORDS = ("statement", "interim payment application", "payment application", "ipa")
-IPC_WORDS = ("interim payment certificate", "payment certificate", "ipc")
-RECEIPT_WORDS = ("remittance", "payment advice", "payment made", "transfer confirmation")
-
-
-def _mentions(item, words):
-    text = f"{item.title} {' '.join(item.references)}".lower()
-    return any(re.search(rf"\b{re.escape(word)}\b", text) for word in words)
 
 
 def check_payments(project, today):
@@ -120,19 +108,17 @@ def check_payments(project, today):
     recent = Item.objects.filter(project=project, type=Item.Type.EMAIL, occurred_at__date__gte=today - timedelta(days=60), binned_at__isnull=True,
                                  sent_record__isnull=True).select_related("email")
     for item in recent:
-        direction = item.email.direction
-        if direction == "sent" and _mentions(item, STATEMENT_WORDS):
-            payment = payments.for_month(project, item.occurred_at.date())
-            if payments.statement(payment) is None:
-                suggestions.propose(None, T.STATEMENT_SENT, sources=[{"item_id": str(item.pk), "quote": ""}], payment=payment,
-                                    ai_values={"sent_on": item.occurred_at.date().isoformat()}, reason=f"This looks like the statement for {payment.month:%B %Y}.")
-        elif direction == "received" and _mentions(item, IPC_WORDS):
-            payment = Payment.objects.filter(project=project, certified_on__isnull=True, sent_records__kind="statement").order_by("month").first()
-            if payment:
-                suggestions.propose(None, T.IPC_RECEIVED, sources=[{"item_id": str(item.pk), "quote": ""}], payment=payment,
-                                    ai_values={"certified_on": item.occurred_at.date().isoformat()}, reason=f"This looks like the IPC for {payment.month:%B %Y}.")
-        elif direction == "received" and _mentions(item, RECEIPT_WORDS):
-            payment = Payment.objects.filter(project=project, certified_on__isnull=False, closed_on__isnull=True).order_by("month").first()
-            if payment:
-                suggestions.propose(None, T.PAYMENT_RECEIVED, sources=[{"item_id": str(item.pk), "quote": ""}], payment=payment,
-                                    ai_values={"received_on": item.occurred_at.date().isoformat()}, reason=f"This looks like a payment for {payment.month:%B %Y}.")
+        found = payments.matching(item, create=True)
+        if found is None or found[1] is None:
+            continue
+        payment, step = found
+        source, day = [{"item_id": str(item.pk), "quote": ""}], item.occurred_at.date().isoformat()
+        if step == "statement" and payments.statement(payment) is None:
+            suggestions.propose(None, T.STATEMENT_SENT, sources=source, payment=payment, ai_values={"sent_on": day},
+                                reason=f"This looks like the statement for {payment.month:%B %Y}.")
+        elif step == "ipc" and payment.certified_on is None:
+            suggestions.propose(None, T.IPC_RECEIVED, sources=source, payment=payment, ai_values={"certified_on": day},
+                                reason=f"This looks like the IPC for {payment.month:%B %Y}.")
+        elif step == "receipt" and payment.certified_on and payment.closed_on is None:
+            suggestions.propose(None, T.PAYMENT_RECEIVED, sources=source, payment=payment, ai_values={"received_on": day},
+                                reason=f"This looks like a payment for {payment.month:%B %Y}.")

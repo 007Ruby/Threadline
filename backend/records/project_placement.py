@@ -173,7 +173,7 @@ def move(actor, item, project, relink=()):
     for attachment in Attachment.objects.filter(item=item):
         attachment.save()
     relinked = []
-    events = list(Event.objects.filter(pk__in=list(relink), project=project, binned_at__isnull=True))
+    events = list(Event.files.filter(pk__in=list(relink), project=project, binned_at__isnull=True))
     if events and actor is not None:
         from records.services import file_item
 
