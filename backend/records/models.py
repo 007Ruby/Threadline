@@ -203,6 +203,9 @@ class Deadline(CompanyOwnedModel):
     calculated_due_date = models.DateField(null=True, blank=True)
     due_date_override = models.DateField(null=True, blank=True)
     override_reason = models.TextField(blank=True)
+    # The contract date rule the period follows, such as "notice". A confirmed change to that rule moves this date,
+    # unless it's done or someone changed its period or date by hand. Empty when the period was entered for this date.
+    contract_rule = models.CharField(max_length=30, blank=True)
 
     def save(self, *args, **kwargs):
         self.calculated_due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)
