@@ -1,0 +1,175 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { PaymentDetail, PaymentRow, PaymentStep } from "../../api/types";
+import { ToastProvider } from "../../app/Toast";
+import { renderInProject } from "../../test/project";
+import { stubApi } from "../../test/stubApi";
+import { PaymentsPage } from "./PaymentsPage";
+
+const P = "/api/projects/p1";
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(2026, 11, 26, 9));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const row = (overrides: Partial<PaymentRow> = {}): PaymentRow => ({
+  id: "o1", month: "2026-10-01", month_label: "October 2026", asked: 4850000, certified: 3920000, paid: 0, status: "Certified, no tax invoice",
+  stage: "tax_invoice", overdue: 0, refused: 930000, due: { statement: "2026-11-07", ipc: "2026-12-12", payment: "2027-01-09" }, no_tax_invoice: true,
+  event_id: null, file_id: "f1", follow_up_item_id: "m1", ...overrides,
+});
+const next = (overrides: Partial<PaymentStep> = {}): PaymentStep => ({
+  id: "s1", kind: "invoice", title: "Send the tax invoice", text: "No invoice is on file yet.", short: "October needs a tax invoice", due_date: null, deadline_id: null,
+  date_changed: false, why: null, waiting: false, payment: { id: "o1", title: "October payment", month: "October" }, ...overrides,
+});
+const detail = (overrides: Partial<PaymentDetail> = {}): PaymentDetail => ({
+  ...row(), dates: { statement: "2026-11-14", statement_received: null, certified: "2026-12-10", invoice: null, paid: null }, invoice_not_needed: false,
+  event_title: null, deductions: [], refused_lines: [], timeline: [], next: [], closed_on: null, ...overrides,
+});
+
+function open(payment: PaymentDetail, extra: Record<string, unknown> = {}) {
+  const api = stubApi({
+    [`GET ${P}/payments/o1/`]: payment, [`GET ${P}/payments/o1/drafts/`]: [], [`GET ${P}/payments/o1/published/`]: [],
+    [`GET ${P}/contract-dates/`]: { dates: [], can_edit: true }, ...extra,
+  });
+  renderInProject(<ToastProvider><PaymentsPage /></ToastProvider>, "/payments?payment=o1");
+  return api;
+}
+const list = (rows: PaymentRow[], steps: unknown[] = [], extra: Record<string, unknown> = {}, totals = { overdue_total: 2400000, refused_total: 930000 }) => {
+  const api = stubApi({ [`GET ${P}/payments/`]: { payments: rows, currency: "AED", next: steps, statement_date_confirmed: true, ...totals }, ...extra });
+  renderInProject(<PaymentsPage />, "/payments");
+  return api;
+};
+
+test("the list opens with one sentence, what needs you, then every month", async () => {
+  list(
+    [row(), row({ id: "a1", month: "2026-08-01", stage: "waiting_payment", overdue: 2400000, due: { statement: null, ipc: null, payment: "2026-11-02" } }),
+      row({ id: "s1", month: "2025-09-01", stage: "waiting_ipc", certified: null, due: { statement: null, ipc: "2027-01-05", payment: null } })],
+    [{ ...next({ id: "x", short: "August payment", due_date: "2026-11-02", payment: { id: "a1", title: "August payment", month: "August" } }), more: 0 }, { ...next(), more: 1 }],
+  );
+  expect(await screen.findByText(/is overdue, and the Engineer has refused/)).toHaveTextContent("AED 2,400,000 is overdue, and the Engineer has refused AED 930,000.");
+  const box = screen.getByRole("region", { name: "What's next" });
+  expect(within(box).getByRole("heading", { name: "August payment 54 days late" })).toBeInTheDocument();
+  expect(within(box).getByRole("link", { name: "Open October" })).toHaveAttribute("href", "/payments?payment=o1");
+  expect(screen.getByRole("row", { name: "October 4,850,000 3,920,000 0 Certified, no tax invoice" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^August .* Payment 54 days late$/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: "September 2025 4,850,000 Not yet Not yet Waiting for the IPC" })).toBeInTheDocument();
+});
+
+test("nothing overdue or refused is said plainly", async () => {
+  list([row()], [], {}, { overdue_total: 0, refused_total: 0 });
+  expect(await screen.findByText("Nothing is overdue, and nothing has been refused.")).toBeInTheDocument();
+  expect(screen.getByText("Nothing needed right now. Payments that need you will show here.")).toBeInTheDocument();
+});
+
+test("an earlier month can be added", async () => {
+  const api = list([row()], [], { [`POST ${P}/payments/`]: row({ id: "m1" }) });
+  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.type(screen.getByLabelText("Month the work was done"), "2026-03");
+  await userEvent.click(screen.getByRole("button", { name: "Add this month" }));
+  expect(api.sent(`POST ${P}/payments/`)).toEqual([{ month: "2026-03-01" }]);
+});
+
+test("a payment shows how far it's got and where the money went", async () => {
+  open(detail({ deductions: [{ id: "d1", kind: "retention", label: "Retention", amount: 100000 }], refused_lines: [{ id: "l1", amount: 830000, decision: "event", decision_label: "Event opened" }], event_id: "e9", event_title: "Refused work: October 2026 payment" }));
+  expect(await screen.findByRole("heading", { name: "October payment" })).toBeInTheDocument();
+  expect(screen.getByText("You asked for AED 4,850,000. The Engineer certified AED 3,920,000.")).toBeInTheDocument();
+  const steps = screen.getByRole("list", { name: "How far this payment has got" });
+  expect(within(steps).getAllByRole("listitem").map((step) => step.textContent)).toEqual([
+    "Statement sent14 November Done.", "Certified10 December Done.", "Tax invoiceNot sent yet Not done.", "PaidDue 9 January 2027 Not done.",
+  ]);
+  const money = screen.getByRole("region", { name: "The money" });
+  expect(within(money).getByRole("row", { name: "Retention − AED 100,000" })).toBeInTheDocument();
+  expect(within(money).getByRole("link", { name: "Refused work: October 2026 payment" })).toHaveAttribute("href", "/events/e9");
+});
+
+test("the tax invoice is marked sent, or not needed with undo", async () => {
+  const api = open(detail({ next: [next()] }), { [`POST ${P}/payments/o1/invoice/`]: {}, [`POST ${P}/payments/o1/invoice-needed/`]: {} });
+  await userEvent.click(await screen.findByRole("button", { name: "I've sent it" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/payments/o1/invoice/`)).toEqual([{ sent_on: "2026-12-26" }]);
+  await userEvent.click(screen.getByRole("button", { name: "Not needed" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(api.sent(`POST ${P}/payments/o1/invoice-needed/`)).toEqual([{ needed: false }, { needed: true }]);
+});
+
+test("the statement is marked sent by hand", async () => {
+  const api = open(detail({ next: [next({ kind: "statement", title: "Send the monthly statement" })] }), { [`POST ${P}/payments/o1/statement/`]: {} });
+  await userEvent.click(await screen.findByRole("button", { name: "I've sent it" }));
+  await userEvent.type(screen.getByLabelText("Amount asked for (optional)"), "1000000");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/payments/o1/statement/`)[0]).toMatchObject({ sent_on: "2026-12-26", amount: "1000000" });
+});
+
+test("the IPC keeps deductions apart from refused work", async () => {
+  const api = open(detail({ next: [next({ kind: "ipc" })] }), { [`POST ${P}/payments/o1/ipc/`]: {} });
+  await userEvent.click(await screen.findByRole("button", { name: "Record the IPC" }));
+  await userEvent.type(screen.getByLabelText("Amount certified"), "800000");
+  await userEvent.click(screen.getByRole("button", { name: "Add a deduction" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add refused work" }));
+  await userEvent.type(screen.getByLabelText("Amount deducted"), "50000");
+  await userEvent.type(screen.getByLabelText("Amount refused"), "150000");
+  await userEvent.click(screen.getByRole("button", { name: "Save the IPC" }));
+  expect(api.sent(`POST ${P}/payments/o1/ipc/`)[0]).toMatchObject({
+    certified_amount: "800000", lines: [{ kind: "retention", amount: "50000" }, { kind: "refused", amount: "150000" }],
+  });
+});
+
+test("late money leads with a follow-up, and money received is recorded", async () => {
+  const api = open(detail({ next: [next({ kind: "money", subject: "AED 2,400,000", due_date: "2026-11-02", follow_up_item_id: "m1" })] }), { [`POST ${P}/payments/o1/received/`]: {} });
+  expect(await screen.findByRole("heading", { name: "AED 2,400,000 54 days late" })).toHaveClass("due-text");
+  expect(screen.getByRole("link", { name: "Write a follow-up" })).toHaveAttribute("href", "/?item=m1");
+  await userEvent.click(screen.getByRole("button", { name: "Record money received" }));
+  await userEvent.type(screen.getByLabelText("Amount received"), "200000");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/payments/o1/received/`)).toEqual([{ received_on: "2026-12-26", amount: "200000" }]);
+});
+
+test("the date moves when the Engineer received the statement later", async () => {
+  const api = open(detail({ why: { counted_from: "statement_received" }, next: [next({ kind: "money", subject: "AED 1", due_date: "2027-01-09" })] }), { [`POST ${P}/payments/o1/statement-received/`]: {} });
+  await userEvent.click(await screen.findByRole("button", { name: "Change date" }));
+  const day = screen.getByLabelText("The Engineer received the statement on");
+  expect(day).toHaveValue("2026-11-14");
+  await userEvent.clear(day);
+  await userEvent.type(day, "2026-11-16");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/payments/o1/statement-received/`)).toEqual([{ received_on: "2026-11-16" }]);
+});
+
+test("refused work is asked again, disputed or accepted, and can be undone", async () => {
+  const api = open(detail({ next: [next({ kind: "refused", title: "What do you want to do about the AED 930,000 refused?", line_id: "l1" })] }), { [`POST ${P}/payments/o1/refused/`]: {} });
+  expect(await screen.findByRole("button", { name: "Dispute it as an event" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Accept it" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(api.sent(`POST ${P}/payments/o1/refused/`)).toEqual([{ line_id: "l1", decision: "accepted" }, { line_id: "l1", decision: "open" }]);
+});
+
+test("both serious notices are always there, with nothing due and nothing late", async () => {
+  open(detail());
+  expect(await screen.findByRole("button", { name: "Notice of suspension" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Notice of termination" })).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "What's next" })).queryByText(/suspension|termination/)).not.toBeInTheDocument();
+});
+
+test("its emails and notes are on the thread, and can be marked as payment documents", async () => {
+  open(detail({ timeline: [{ id: "m1", kind: "email", direction: "sent", party: "Layla Nasser <l@engineer.example>", date: "2026-11-14", title: "Interim Statement No. 7", body: "Attached.", responds_to_id: null, status: null, files: [] }] }));
+  await userEvent.click(await screen.findByRole("button", { name: /14 November · Sent to Layla Nasser Interim Statement No. 7/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Mark as a statement, invoice or notice" }));
+  expect(within(screen.getByLabelText("What it was")).getAllByRole("option").map((option) => option.textContent)).toContain("Tax invoice");
+});
+
+test("Undo is still offered once the question has left the page", async () => {
+  let decided = false;
+  const question = next({ kind: "refused", title: "What do you want to do about it?", line_id: "l1" });
+  open(detail(), {
+    [`GET ${P}/payments/o1/`]: () => detail({ next: decided ? [] : [question] }),
+    [`POST ${P}/payments/o1/refused/`]: () => { decided = true; return {}; },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Accept it" }));
+  expect(await screen.findByText(/^Nothing needed right now/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+});
