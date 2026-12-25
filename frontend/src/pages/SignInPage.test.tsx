@@ -27,3 +27,9 @@ test("a Microsoft sign-in that didn't finish says so", async () => {
   renderApp(<SignInPage />, "/sign-in?microsoft=failed");
   expect(await screen.findByRole("alert")).toHaveTextContent("Microsoft sign-in didn’t finish");
 });
+
+test("the name at the top goes back to the landing page", () => {
+  stubApi({});
+  renderApp(<SignInPage />, "/sign-in");
+  expect(screen.getByRole("link", { name: "Threadline" })).toHaveAttribute("href", "/");
+});
