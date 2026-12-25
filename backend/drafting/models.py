@@ -15,6 +15,7 @@ from core.models import CompanyOwnedModel, ProjectOwnedModel
 
 class Draft(ProjectOwnedModel):
     class Kind(models.TextChoices):
+        NOTICE = "notice", "Notice"
         CLAIM = "claim", "Claim"
         RFI = "rfi", "RFI"
         RESPONSE = "response", "Response"
@@ -24,7 +25,9 @@ class Draft(ProjectOwnedModel):
         READY = "ready", "Ready"
         FAILED = "failed", "Failed"
 
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    # Records the author chose that the document must use. Each is cited at least once.
+    required_items = ArrayField(models.UUIDField(), default=list, blank=True)
     # A claim or RFI belongs to an event; a response belongs to the email it answers.
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="drafts")
     item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.CASCADE, related_name="drafts")

@@ -55,10 +55,12 @@ def ensure_unlocked(draft):
 
 
 @transaction.atomic
-def start_draft(author, kind, event=None, item=None):
+def start_draft(author, kind, event=None, item=None, required_items=()):
     """Create a draft and have the AI write it straight away. The page shows progress until it's ready."""
-    draft = Draft.objects.create(project=(event or item).project, kind=kind, event=event, item=item, author=author)
-    record_audit(author, "draft.started", draft, kind=kind)
+    draft = Draft.objects.create(
+        project=(event or item).project, kind=kind, event=event, item=item, author=author, required_items=list(required_items),
+    )
+    record_audit(author, "draft.started", draft, kind=kind, required=[str(pk) for pk in required_items])
     _start_writing(draft)
     return draft
 

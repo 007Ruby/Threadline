@@ -16,6 +16,8 @@ from drafting.serializers import draft_data, publication_data
 from drafting.stronger import suggest
 from projects.access import ProjectAPIView
 from records.models import Event, Item
+from records.selectors import visible_links
+from records.visibility import links_for_audience
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
@@ -33,7 +35,9 @@ def summary(draft):
 
 
 class StartSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=[Draft.Kind.CLAIM, Draft.Kind.RFI])
+    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI])
+    # Optional records the document must use. Only the event's shared records, since others may read it.
+    required_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list, max_length=20)
 
 
 class EventDraftsView(ProjectAPIView):
@@ -54,7 +58,14 @@ class EventDraftsView(ProjectAPIView):
     def post(self, request, project_id, event_id):
         serializer = StartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=self.get_event(event_id))
+        event = self.get_event(event_id)
+        wanted = set(serializer.validated_data["required_item_ids"])
+        shared = set(
+            visible_links().filter(event=event).filter(links_for_audience()).filter(item_id__in=wanted).values_list("item_id", flat=True)
+        )
+        if wanted - shared:
+            raise ValidationError({"required_item_ids": "Choose from the event's shared records."})
+        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=event, required_items=sorted(wanted, key=str))
         return Response(draft_data(draft, request.user), status=201)
 
 
