@@ -258,8 +258,11 @@ def _warning_steps(payment, user):
         stage, name = issues.stage(issue), issue.get_kind_display()
         base = {"issue_id": str(issue.pk), "payment": payment_ref(payment), "short": f"{_month(payment)}: {name.lower()}"}
         if stage == "write":
+            progress = document(payment.file, user, issue.kind)
+            if progress["state"] == "new":
+                continue  # A colleague's draft, or one that was deleted. It isn't suggested to anyone else.
             yield item(f"{issue.pk}-write", "write", f"Send your {name.lower()}", "You started this one. It can have serious consequences, so get legal advice first.",
-                       document=issue.kind, progress=document(payment.file, user, issue.kind),
+                       document=issue.kind, progress=progress,
                        decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
         elif stage == "countdown":
             ends = issues.countdown_end(issue)
