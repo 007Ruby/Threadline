@@ -33,9 +33,9 @@ CONTRACT_DATES = [
     ("engineer_reply", "period", 42, "claim_received", "", True),
     ("rfi_reply", "no_fixed_period", None, "rfi_sent", "", True),
     ("monthly_statement", "period", 7, "month_end", "", True),
-    ("ipc", "period", 28, "statement_sent", "", True),
+    ("ipc", "period", 28, "statement_received", "", True),
     ("tax_invoice", "not_found", None, "ipc_certified", "", True),
-    ("payment", "period", 56, "ipc_received", PAYMENT_56, True),
+    ("payment", "period", 56, "statement_received", PAYMENT_56, True),
     ("suspension_notice", "period", 21, "notice_sent", "", True),
     ("termination_notice", "period", 14, "notice_sent", "", False),
 ]

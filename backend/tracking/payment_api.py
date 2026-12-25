@@ -29,7 +29,7 @@ class PaymentView(ProjectAPIView):
 
 
 class PaymentActionView(ProjectAPIView):
-    """POST payments/<id>/<action>/: statement, ipc, invoice, received, close, refused, event."""
+    """POST payments/<id>/<action>/: statement, statement-received, ipc, invoice, received, close, refused, event."""
 
     def post(self, request, project_id, payment_id, action):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
@@ -39,6 +39,8 @@ class PaymentActionView(ProjectAPIView):
             item = get_object_or_404(visible_items(request.user, self.project), pk=request.data["item_id"])
         if action == "statement":
             payments.record_statement(request.user, payment, day("sent_on"), request.data.get("amount") or None, item)
+        elif action == "statement-received":
+            payments.statement_received(request.user, payment, day("received_on"))
         elif action == "ipc":
             lines = request.data.get("lines") or []
             if not isinstance(lines, list):

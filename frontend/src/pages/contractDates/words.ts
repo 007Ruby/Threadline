@@ -10,6 +10,7 @@ export const STARTS: Record<string, string> = {
   rfi_sent: "sending the RFI",
   month_end: "the end of each month",
   statement_sent: "sending the statement",
+  statement_received: "the Engineer receiving the statement",
   ipc_certified: "the IPC being certified",
   ipc_received: "receiving the IPC",
   invoice_sent: "sending the tax invoice",
