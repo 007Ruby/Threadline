@@ -50,4 +50,9 @@ def ingest_contract(actor, project, pdf_bytes, title, file_path=""):
     version.processing_status = ContractDocumentVersion.ProcessingStatus.READY
     version.save()
     record_audit(actor, "contract.ingested", version, chunks=position)
+    # Suggest the contract dates from the new text. A rule someone confirmed only gains a suggested change.
+    from core.background import run_after_commit
+    from tracking.prefill import prefill_contract_dates
+
+    run_after_commit(prefill_contract_dates, project.pk)
     return version

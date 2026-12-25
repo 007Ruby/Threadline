@@ -1,0 +1,128 @@
+from datetime import date
+
+import pytest
+
+from audit.models import AuditLog
+from conftest import api_client
+from projects.models import ProjectMembership
+from records import services
+from records.models import Deadline
+from tracking.models import ContractDate
+
+URL = "/api/projects/{}/contract-dates/"
+NOTICE = {"state": "period", "period_days": 28, "day_basis": "calendar", "counted_from": "aware",
+          "chunk_id": None, "label": "Particular Conditions, 20.1", "quote": "within 28 days", "reason": "Clause 20.1."}
+
+
+@pytest.fixture
+def member_api(project, colleague):
+    ProjectMembership.objects.create(project=project, user=colleague, role="member")
+    return api_client(colleague)
+
+
+@pytest.fixture
+def suggested(project):
+    return ContractDate.objects.create(project=project, rule="notice", suggested=dict(NOTICE))
+
+
+def due(project, user, start=date(2026, 11, 3), **fields):
+    event = services.create_event(user, project, title="Crane breakdown")
+    return Deadline.objects.create(event=event, action="Give notice", start_date=start, period_days=28,
+                                   confirmed_by=user, contract_rule="notice", **fields)
+
+
+def test_every_rule_has_a_row(manager_api, project):
+    data = manager_api.get(URL.format(project.pk)).json()
+    assert len(data["dates"]) == 12 and data["can_edit"] is True
+    assert {row["status"] for row in data["dates"]} == {"empty"}
+    assert data["dates"][0]["counted_from_label"] == "becoming aware"
+
+
+def test_a_suggestion_asks_its_question(manager_api, project, suggested):
+    row = manager_api.get(URL.format(project.pk)).json()["dates"][0]
+    assert row["status"] == "to_check"
+    assert row["suggested"]["question"] == "Your contract says notices are due within 28 days of becoming aware."
+
+
+def test_anyone_can_agree_the_first_time(member_api, project, suggested, colleague):
+    response = member_api.post(URL.format(project.pk) + "notice/agree/")
+    assert response.status_code == 200 and response.json()["status"] == "confirmed"
+    suggested.refresh_from_db()
+    assert suggested.period_days == 28 and suggested.confirmed_by == colleague and suggested.suggested == {}
+    assert AuditLog.objects.filter(action="contract_date.confirmed").exists()
+
+
+def test_members_cannot_type_values(member_api, project):
+    response = member_api.patch(URL.format(project.pk) + "notice/", {"state": "period", "period_days": 14}, format="json")
+    assert response.status_code == 403 and "Ask a manager" in response.json()["detail"]
+
+
+def test_members_cannot_agree_to_a_change(member_api, project, suggested, user):
+    suggested.state, suggested.period_days, suggested.confirmed_by = "period", 14, user
+    suggested.save()
+    assert member_api.post(URL.format(project.pk) + "notice/agree/").status_code == 403
+
+
+def test_a_member_asks_a_manager(member_api, project, colleague):
+    row = member_api.post(URL.format(project.pk) + "notice/ask/").json()
+    assert row["asked_by"] == colleague.username
+
+
+def test_states_without_days(manager_api, project):
+    row = manager_api.patch(URL.format(project.pk) + "notice/", {"state": "no_fixed_period", "period_days": 9}, format="json").json()
+    assert row["state"] == "no_fixed_period" and row["period_days"] is None
+    row = manager_api.patch(URL.format(project.pk) + "rfi_reply/", {"state": "not_found"}, format="json").json()
+    assert row["state"] == "not_found" and row["status"] == "confirmed"
+
+
+def test_a_period_needs_days(manager_api, project):
+    response = manager_api.patch(URL.format(project.pk) + "notice/", {"state": "period"}, format="json")
+    assert response.status_code == 400
+
+
+def test_preview_lists_only_open_dates_that_follow_the_rule(manager_api, project, user, suggested):
+    manager_api.post(URL.format(project.pk) + "notice/agree/")
+    moving = due(project, user)
+    due(project, user, status=Deadline.Status.DONE)
+    due(project, user, due_date_override=date(2026, 12, 25), override_reason="Agreed with the Engineer")
+    preview = manager_api.patch(URL.format(project.pk) + "notice/?preview=1", {"state": "period", "period_days": 14}, format="json").json()
+    assert preview["moves"] == [{
+        "deadline_id": str(moving.pk), "event_id": str(moving.event_id), "event_title": "Crane breakdown",
+        "action": "Give notice", "from": "2026-12-01", "to": "2026-11-17",
+    }]
+    moving.refresh_from_db()
+    assert moving.due_date == date(2026, 12, 1)  # A preview saves nothing.
+
+
+def test_a_confirmed_change_moves_due_dates(manager_api, project, user, suggested):
+    manager_api.post(URL.format(project.pk) + "notice/agree/")
+    moving = due(project, user)
+    manager_api.patch(URL.format(project.pk) + "notice/", {"state": "period", "period_days": 14}, format="json")
+    moving.refresh_from_db()
+    assert moving.due_date == date(2026, 11, 17)
+    assert AuditLog.objects.filter(action="deadline.moved_by_contract_date").count() == 1
+
+
+def test_changing_a_due_date_by_hand_stops_it_following(manager_api, project, user, suggested):
+    manager_api.post(URL.format(project.pk) + "notice/agree/")
+    deadline = due(project, user)
+    services.update_deadline(user, deadline, period_days=21)
+    manager_api.patch(URL.format(project.pk) + "notice/", {"state": "period", "period_days": 14}, format="json")
+    deadline.refresh_from_db()
+    assert deadline.period_days == 21 and deadline.contract_rule == ""
+
+
+def test_changing_the_start_date_keeps_following(user, project):
+    deadline = due(project, user)
+    services.update_deadline(user, deadline, start_date=date(2026, 11, 10))
+    deadline.refresh_from_db()
+    assert deadline.due_date == date(2026, 12, 8) and deadline.contract_rule == "notice"
+
+
+def test_unknown_rule(manager_api, project):
+    assert manager_api.post(URL.format(project.pk) + "lunch/agree/").status_code == 400
+
+
+def test_outsiders_see_nothing(project, other_project):
+    outsider = api_client(other_project.owner)
+    assert outsider.get(URL.format(project.pk)).status_code == 404

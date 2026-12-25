@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { projectPath, useMembers, useNotes, useProjectMutation } from "../api/queries";
 import type { Note, Project } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -10,6 +11,8 @@ import { MicrosoftConnect } from "./MicrosoftConnect";
 import { ContractPriority } from "./ContractPriority";
 import { EmailForwarding } from "./EmailForwarding";
 import { HoldButton } from "../app/HoldButton";
+import { Segmented } from "../app/Segmented";
+import { ContractDates } from "./contractDates/ContractDates";
 
 function ProjectDetails({ project }: { project: Project }) {
   const [fields, setFields] = useState({
@@ -121,31 +124,49 @@ function NoteGroup({ type, label, notes, projectId }: { type: Note["note_type"];
   );
 }
 
+type Tab = "project" | "contract-dates";
+
 export function SettingsPage() {
   const project = useProject();
   const notes = useNotes(project.id).data ?? [];
+  // The tab is in the address, so the small contract date box can link straight to it.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "contract-dates" ? "contract-dates" : "project";
   return (
     <div className="settings">
       <h1>Settings</h1>
-      <ProjectDetails project={project} />
-      {project.can_manage && <Members project={project} />}
-      <EmailForwarding projectId={project.id} />
-      <CompanyDomains />
-      <MicrosoftConnect />
-      <ContractPriority projectId={project.id} />
-      <section className="panel" aria-label="Chatbot notes">
-        <h2>Chatbot notes</h2>
-        <NoteGroup type="preference" label="Preferences, private to you" notes={notes.filter((note) => note.note_type === "preference")} projectId={project.id} />
-        <NoteGroup type="contract_statement" label="Contract statements, shared with this project" notes={notes.filter((note) => note.note_type === "contract_statement")} projectId={project.id} />
-        <p className="quiet small">The chatbot reads your preferences and everyone's contract statements with every question.</p>
-      </section>
-      <AiFeedback projectId={project.id} />
-      <section className="panel" aria-label="Not available yet">
-        <h2>Coming later</h2>
-        <div className="row">
-          <button type="button" className="btn" disabled>Upload contract (not available yet)</button>
-        </div>
-      </section>
+      <Segmented<Tab>
+        kind="tabs"
+        label="Settings sections"
+        value={tab}
+        onChange={(next) => setParams(next === "project" ? {} : { tab: next })}
+        options={[{ id: "project", label: "Project" }, { id: "contract-dates", label: "Contract dates" }]}
+      />
+      {tab === "contract-dates" ? (
+        <ContractDates />
+      ) : (
+        <>
+          <ProjectDetails project={project} />
+          {project.can_manage && <Members project={project} />}
+          <EmailForwarding projectId={project.id} />
+          <CompanyDomains />
+          <MicrosoftConnect />
+          <ContractPriority projectId={project.id} />
+          <section className="panel" aria-label="Chatbot notes">
+            <h2>Chatbot notes</h2>
+            <NoteGroup type="preference" label="Preferences, private to you" notes={notes.filter((note) => note.note_type === "preference")} projectId={project.id} />
+            <NoteGroup type="contract_statement" label="Contract statements, shared with this project" notes={notes.filter((note) => note.note_type === "contract_statement")} projectId={project.id} />
+            <p className="quiet small">The chatbot reads your preferences and everyone's contract statements with every question.</p>
+          </section>
+          <AiFeedback projectId={project.id} />
+          <section className="panel" aria-label="Not available yet">
+            <h2>Coming later</h2>
+            <div className="row">
+              <button type="button" className="btn" disabled>Upload contract (not available yet)</button>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

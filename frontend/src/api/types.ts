@@ -438,3 +438,47 @@ export interface InternalApproval {
   appendix_files: string[];
   rejected?: string[];
 }
+
+export type ContractDateState = "period" | "no_fixed_period" | "not_found";
+
+export interface ContractDateClause {
+  chunk_id: string | null;
+  label: string;
+  quote: string;
+}
+
+export interface ContractDateValues {
+  state: ContractDateState | null;
+  period_days: number | null;
+  day_basis: "calendar" | "working";
+  counted_from: string;
+  counted_from_label: string;
+}
+
+export interface ContractDate extends ContractDateValues {
+  rule: string;
+  label: string;
+  // confirmed: in use. to_check: the AI read it, nobody agreed yet. change_suggested: a new reading differs. empty: nothing yet.
+  status: "confirmed" | "to_check" | "change_suggested" | "empty";
+  clause: ContractDateClause | null;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  entered_by_hand: boolean;
+  asked_by: string | null;
+  asked_at: string | null;
+  suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null }) | null;
+}
+
+export interface ContractDates {
+  dates: ContractDate[];
+  can_edit: boolean;
+}
+
+export interface DueDateMove {
+  deadline_id: string;
+  event_id: string;
+  event_title: string;
+  action: string;
+  from: string | null;
+  to: string | null;
+}

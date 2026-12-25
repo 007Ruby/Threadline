@@ -312,6 +312,9 @@ def update_deadline(actor, deadline, **fields):
     if "due_date_override" in fields and fields["due_date_override"] is None:
         fields["override_reason"] = ""  # Back to the calculated date.
     changes = _apply(deadline, fields)
+    if {"period_days", "day_basis"} & changes.keys() or deadline.due_date_override:
+        # Changed by hand, so a later change to the contract date rule leaves this date alone.
+        deadline.contract_rule = ""
     deadline.save()  # Recalculates the due date.
     record_audit(actor, "deadline.updated", deadline, **changes)
     return deadline

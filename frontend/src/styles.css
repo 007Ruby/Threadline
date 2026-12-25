@@ -573,3 +573,9 @@ a.bin-title:hover { color: var(--line); }
 .is-locked { opacity: 0.55; transition: opacity var(--medium) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .is-locked { transition: none; } }
 .signin-or { text-align: center; margin: 0; }
+
+/* Settings → Contract dates: one rule per row. */
+.contract-dates { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.contract-date { border-top: 1px solid var(--rule); padding-top: 10px; display: grid; gap: 4px; }
+.contract-date p { margin: 0; }
+.contract-date-check { display: grid; gap: 6px; }
