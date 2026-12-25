@@ -121,7 +121,7 @@ test("the IPC keeps deductions apart from refused work", async () => {
 
 test("late money leads with a follow-up, and money received is recorded", async () => {
   const api = open(detail({ next: [next({ kind: "money", subject: "AED 2,400,000", due_date: "2026-11-02", follow_up_item_id: "m1" })] }), { [`POST ${P}/payments/o1/received/`]: {} });
-  expect(await screen.findByRole("heading", { name: "AED 2,400,000 54 days late" })).toHaveClass("due-text");
+  expect(await screen.findByRole("heading", { name: "AED 2,400,000, 54 days late" })).toHaveClass("due-text");
   expect(screen.getByRole("link", { name: "Write a follow-up" })).toHaveAttribute("href", "/?item=m1");
   await userEvent.click(screen.getByRole("button", { name: "Record money received" }));
   await userEvent.type(screen.getByLabelText("Amount received"), "200000");

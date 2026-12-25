@@ -58,7 +58,8 @@ test("creating an event opens it", async () => {
     [`GET ${P}/events/e1/`]: { ...DETAIL, timeline: [] },
   });
   renderAt("/events");
-  await userEvent.type(await screen.findByLabelText("New event title"), "Crane");
+  await userEvent.click(await screen.findByRole("button", { name: "New event" }));
+  await userEvent.type(screen.getByLabelText("New event title"), "Crane");
   await userEvent.click(screen.getByRole("button", { name: "Create event" }));
   expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Crane" }]);
   expect(await screen.findByText(/Nothing yet\. File an email here/)).toBeInTheDocument();

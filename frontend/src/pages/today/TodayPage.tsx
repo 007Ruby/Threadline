@@ -43,7 +43,7 @@ function SmallUpdates({ updates }: { updates: SmallUpdate[] }) {
       <p className="quiet">Low-risk changes Threadline is fairly sure of.</p>
       <div className="next-actions">
         <button type="button" className="btn" disabled={acceptAll.isPending} onClick={() => acceptAll.mutate(undefined)}>Accept all</button>
-        <button type="button" className="btn btn-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide them" : "See them"}</button>
+        <button type="button" className="btn btn-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "See what"}</button>
       </div>
       {open && <ul>{updates.map((update) => <li key={update.id}>{label(update)}</li>)}</ul>}
       {acceptAll.isError && <Failed error={acceptAll.error} />}

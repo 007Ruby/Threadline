@@ -39,7 +39,7 @@ function renderAt(route: string) {
   );
 }
 
-test("cards say how long is left, coloured by how soon", async () => {
+test("rows say how long is left, coloured by how soon", async () => {
   stubApi({
     [`GET ${P}/events/`]: [
       card("e1", "Payment", "2026-12-15"), card("e2", "Claim", "2026-12-22"), card("e3", "Variation", "2027-02-01"),
@@ -47,14 +47,14 @@ test("cards say how long is left, coloured by how soon", async () => {
     ],
   });
   renderAt("/events");
-  expect(await screen.findByText("5 open · 3 with a due date in the next 14 days")).toBeInTheDocument();
+  expect(await screen.findByText("5 open, 3 with a due date in the next 14 days.")).toBeInTheDocument();
   const line = (title: string) => within(screen.getByRole("link", { name: new RegExp(title) })).getByText(/Next due/);
   expect(line("Payment")).toHaveTextContent("Next due 15 Dec 2026 · in 5 days");
   expect(line("Payment")).toHaveClass("next-due-due");
   expect(line("Claim")).toHaveClass("next-due-soon");
   expect(line("Variation")).toHaveClass("next-due-later");
   expect(line("Late notice")).toHaveTextContent("3 days late");
-  expect(screen.getByRole("link", { name: /Old/ })).toHaveClass("event-card-closed");
+  expect(screen.getByRole("link", { name: /Old/ })).toHaveClass("event-row-closed");
 });
 
 test("sorting is one tap on a segmented control", async () => {

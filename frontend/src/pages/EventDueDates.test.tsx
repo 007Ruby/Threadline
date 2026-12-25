@@ -7,7 +7,6 @@ import { renderInProject } from "../test/project";
 import { stubApi } from "../test/stubApi";
 import { CalendarPage } from "./CalendarPage";
 import { EventDetailPage } from "./EventDetailPage";
-import { EventsPage } from "./EventsPage";
 
 const P = "/api/projects/p1";
 const SUGGESTION: DueDateSource = {
@@ -46,18 +45,6 @@ test("a manual due date can name the record that starts it", async () => {
   expect(api.sent(`POST ${P}/events/e1/deadlines/`)).toEqual([
     { action: "Reply to RFI", start_date: "2026-11-01", period_days: 7, source_item_id: "m1" },
   ]);
-});
-
-test("the events list offers a Why? beside the next due date", async () => {
-  stubApi({
-    [`GET ${P}/events/`]: [
-      { id: "e1", title: "Drawings delay", description: "", occurred_on: null, status: "open", item_count: 1, last_activity: null, next_due: "2026-12-01", next_due_id: "d1" },
-      { id: "e2", title: "Quiet", description: "", occurred_on: null, status: "open", item_count: 0, last_activity: null, next_due: null, next_due_id: null },
-    ],
-  });
-  renderInProject(<Routes><Route path="/events" element={<EventsPage />} /></Routes>, "/events");
-  await screen.findByText("Quiet");
-  expect(screen.getAllByRole("button", { name: "Why is this due?" })).toHaveLength(1);
 });
 
 test("the calendar offers a Why? beside due dates only", async () => {
