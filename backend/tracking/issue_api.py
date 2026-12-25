@@ -11,7 +11,7 @@ from tracking.models import Issue
 
 
 class StartSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=Issue.Kind.choices)
+    kind = serializers.ChoiceField(choices=[Issue.Kind.NOTICE, Issue.Kind.QUESTION])
 
 
 class EventIssuesView(ProjectAPIView):

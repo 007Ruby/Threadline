@@ -79,6 +79,19 @@ def add_comments(sources, draft):
         sources.comments[f"U{len(sources.comments) + 1}"] = comment
 
 
+def _payment(file):
+    """What's recorded on the payment, worked out by code. The draft still cites the emails themselves."""
+    from tracking import payments
+
+    payment = file.payment
+    due = payments.due_dates(payment)["payment"]
+    return (
+        f"<payment>\n{payment.title}: {payments.status(payment)}. Currency {payment.project.currency}. "
+        f"Asked for {payment.asked_amount or 'not recorded'}, certified {payment.certified_amount or 'not yet'} on "
+        f"{payment.certified_on or 'no date'}, received {payments.received(payment)}, due {due or 'not known'}.\n</payment>"
+    )
+
+
 def event_sources(draft, provider):
     """A claim or RFI: the event's shared records, the relevant contract passages and the author's comments."""
     event = draft.event
@@ -93,7 +106,7 @@ def event_sources(draft, provider):
     add_records(sources, sorted(items, key=lambda item: str(item.pk) not in required), draft.project)
     add_clauses(sources, draft.project, provider, f"{draft.get_kind_display()} {event.title} {event.description}")
     add_comments(sources, draft)
-    sources.preface = f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
+    sources.preface = _payment(event) if event.is_payment else f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
     chosen = [key for key, item in sources.records.items() if str(item.pk) in required]
     if chosen:
         sources.preface += f"\n\n<must_include>\n{', '.join(chosen)}\n</must_include>"

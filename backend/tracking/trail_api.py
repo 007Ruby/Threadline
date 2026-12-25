@@ -8,7 +8,12 @@ from projects.access import ProjectAPIView
 from records.models import Event
 from records.visibility import visible_items
 from tracking import milestones, sending
-from tracking.models import EVENT_MILESTONES, Milestone, SentRecord
+from tracking.models import EVENT_MILESTONES, PAYMENT_CHOICES, Milestone, Payment, SentRecord
+
+
+K = SentRecord.Kind
+EVENT_KINDS = [K.NOTICE, K.CLAIM, K.INTERIM_CLAIM, K.FINAL_CLAIM, K.RFI, K.RESPONSE]
+PAYMENT_KINDS = [K.STATEMENT, K.INVOICE, K.NOTICE, K.RESPONSE, K.SUSPENSION, K.TERMINATION]
 
 
 class SentSerializer(serializers.Serializer):
@@ -27,8 +32,13 @@ def sent_data(sent):
 
 
 class EventSentView(ProjectAPIView):
+    kinds = EVENT_KINDS
+
+    def get_event(self, event_id):
+        return get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
+
     def post(self, request, project_id, event_id):
-        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
+        event = self.get_event(event_id)
         serializer = SentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -44,6 +54,8 @@ class EventSentView(ProjectAPIView):
                 item = get_object_or_404(visible_items(request.user, self.project), pk=data["item_id"])
             if "kind" not in data:
                 raise serializers.ValidationError({"kind": "Say what kind of document it was."})
+            if data["kind"] not in self.kinds:
+                raise serializers.ValidationError({"kind": "That kind of document doesn't belong here."})
             kind, title = data["kind"], data.get("title") or (item.title if item else "")
             if not title:
                 raise serializers.ValidationError({"title": "Give the document a title."})
@@ -52,6 +64,15 @@ class EventSentView(ProjectAPIView):
             recipient=data["recipient"], method=data["method"], received_on=data["received_on"], publication=publication, item=item,
         )
         return Response(sent_data(sent), status=201)
+
+
+class PaymentSentView(EventSentView):
+    """The same, for a payment's documents."""
+
+    kinds = PAYMENT_KINDS
+
+    def get_event(self, payment_id):
+        return get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project).file
 
 
 class SentView(ProjectAPIView):
@@ -78,11 +99,29 @@ def milestone_data(milestone):
 
 
 class EventMilestonesView(ProjectAPIView):
+    serializer = MilestoneSerializer
+
+    def get_event(self, event_id):
+        return get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
+
     def post(self, request, project_id, event_id):
-        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
-        serializer = MilestoneSerializer(data=request.data)
+        event = self.get_event(event_id)
+        serializer = self.serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(milestone_data(milestones.add(request.user, event, **serializer.validated_data)), status=201)
+
+
+class PaymentMilestoneSerializer(MilestoneSerializer):
+    kind = serializers.ChoiceField(choices=PAYMENT_CHOICES)
+
+
+class PaymentMilestonesView(EventMilestonesView):
+    """Work suspended, work resumed or contract terminated, once a notice about payment has run its course."""
+
+    serializer = PaymentMilestoneSerializer
+
+    def get_event(self, payment_id):
+        return get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project).file
 
 
 class MilestoneView(ProjectAPIView):

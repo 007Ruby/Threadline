@@ -5,7 +5,7 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records.models import Deadline
-from tracking.models import EVENT_MILESTONES, Milestone
+from tracking.models import EVENT_MILESTONES, PAYMENT_CHOICES, Milestone
 
 # A milestone that starts a period, and the starting point it sets (see tracking/rules.py STARTS).
 STARTS_FROM = {"became_aware": "aware", "effects_ended": "effects_ended"}
@@ -33,7 +33,7 @@ def recalculate(actor, event, kind):
 
 @transaction.atomic
 def add(actor, event, kind, on_date):
-    if kind not in EVENT_MILESTONES:
+    if kind not in EVENT_MILESTONES + (PAYMENT_CHOICES if event.is_payment else []):
         raise ValidationError({"kind": "Choose a milestone from the list."})
     milestone = Milestone.objects.create(project=event.project, event=event, kind=kind, on_date=on_date, added_by=actor)
     record_audit(actor, "milestone.added", milestone, company=event.project.company, kind=kind, on_date=str(on_date))

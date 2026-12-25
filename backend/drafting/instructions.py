@@ -45,7 +45,7 @@ a follow-up from them).
 - Keep it as short as the email allows. Never commit the contractor to a cost, a date or an admission the records
   don't support."""
 
-# The fixed reasons a person picks from. The AI never chooses or suggests these notices.
+# The fixed reasons a person picks from, all about being paid. The AI never chooses or suggests these notices.
 SUSPENSION_REASONS = {
     "late_payment": "The Employer hasn't paid an amount certified on time",
     "no_certificate": "The Engineer hasn't issued a payment certificate on time",
@@ -53,8 +53,6 @@ SUSPENSION_REASONS = {
 }
 TERMINATION_REASONS = {
     "late_payment": "The Employer still hasn't paid an amount certified",
-    "prolonged_suspension": "Work has been suspended for longer than the contract allows",
-    "employer_default": "The Employer's other serious default under the contract",
 }
 
 _WARNING = """Draft a formal notice from the contractor to the Employer, copied to the Engineer, of the contractor's intention

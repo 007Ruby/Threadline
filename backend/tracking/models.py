@@ -227,11 +227,13 @@ class Milestone(ProjectOwnedModel):
     undone_at = models.DateTimeField(null=True, blank=True)
 
 
-# Which milestones an event can have, and which a payment can have. The suspension ones belong to both.
+# Which milestones an event can have, and which a payment can have. Suspension is about payment, so it stays there.
 EVENT_MILESTONES = [
     "became_aware", "effects_ended", "rfi_answered", "claim_agreed", "claim_rejected", "no_claim_needed", "settled",
-    "reopened", "work_suspended", "work_resumed", "contract_terminated",
+    "reopened",
 ]
+# The ones a person adds to a payment. The others come from its own steps.
+PAYMENT_CHOICES = ["work_suspended", "work_resumed", "contract_terminated"]
 PAYMENT_MILESTONES = ["certified", "paid", "closed", "work_suspended", "work_resumed", "contract_terminated"]
 
 

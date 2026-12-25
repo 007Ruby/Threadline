@@ -29,12 +29,18 @@ def _sentence(sentence, facts):
     }
 
 
+def home_of(event):
+    """Where a document lives, for links: an event, or a payment."""
+    ref = {"id": str(event.pk), "title": event.title}
+    return {**ref, "payment_id": str(event.payment.pk)} if event.is_payment else ref
+
+
 def draft_data(draft, viewer, number=None):
     versions = list(draft.versions.order_by("number"))
     version = next((v for v in versions if v.number == number), None) if number else (versions[-1] if versions else None)
     facts = {fact.key: fact for fact in draft.facts.select_related("item", "chunk", "chunk__part")}
     home = (
-        {"event": {"id": str(draft.event_id), "title": draft.event.title}} if draft.event_id
+        {"event": home_of(draft.event)} if draft.event_id
         else {"item": {
             "id": str(draft.item_id), "title": draft.item.title, "private": draft.item.private,
             "events": [
@@ -88,7 +94,7 @@ def publication_data(publication, viewer, full=True):
         "id": str(publication.pk), "number": publication.number, "kind": draft.kind, "title": publication.title,
         "published_at": publication.created_at, "published_by": publication.published_by.display_name or publication.published_by.username,
         "mine": publication.published_by_id == viewer.pk, "draft_id": str(draft.pk) if draft.author_id == viewer.pk else None,
-        "event": {"id": str(draft.event_id), "title": draft.event.title} if draft.event_id else None,
+        "event": home_of(draft.event) if draft.event_id else None,
         "item_id": str(draft.item_id) if draft.item_id else None,
         "sent_version": {"id": str(publication.sent_item_id), "title": publication.sent_item.title} if publication.sent_item_id else None,
         "latest": not draft.publications.filter(number__gt=publication.number).exists(),

@@ -26,11 +26,12 @@ class PaymentsView(ProjectAPIView):
 class PaymentView(ProjectAPIView):
     def get(self, request, project_id, payment_id):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
-        return Response({**payments.data(payment, full=True), "timeline": payments.timeline(payment, request.user)})
+        return Response({**payments.data(payment, full=True), "timeline": payments.timeline(payment, request.user),
+                         "warnings": payments.warnings(payment)})
 
 
 class PaymentActionView(ProjectAPIView):
-    """POST payments/<id>/<action>/: statement, statement-received, ipc, invoice, received, close, refused, event."""
+    """POST payments/<id>/<action>/: statement, statement-received, ipc, invoice, received, close, refused."""
 
     def post(self, request, project_id, payment_id, action):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
@@ -56,8 +57,6 @@ class PaymentActionView(ProjectAPIView):
         elif action == "refused":
             line = get_object_or_404(PaymentLine, pk=request.data.get("line_id"), payment=payment)
             payments.decide_refused(request.user, line, request.data.get("decision"))
-        elif action == "event":
-            payments.open_event(request.user, payment, f"Late payment: {payment.month:%B %Y}")
         else:
             return Response({"detail": "Unknown action."}, status=404)
         payment.refresh_from_db()
