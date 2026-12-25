@@ -54,3 +54,78 @@ class ContractDate(ProjectOwnedModel):
         if self.confirmed and self.state == self.State.PERIOD and self.period_days:
             return self.period_days, self.day_basis
         return None
+
+
+class SentRecord(ProjectOwnedModel):
+    """A document the contractor sent: a published notice, claim or RFI, or a sent email or letter marked as one.
+
+    Threadline never sends anything. A person marks it sent, by hand or by accepting a suggestion, with the date it
+    went out. Marking it sent completes the matching due date, and adds one row to the trail (or labels the email).
+    """
+
+    class Kind(models.TextChoices):
+        NOTICE = "notice", "Notice"
+        CLAIM = "claim", "Claim"
+        RFI = "rfi", "RFI"
+        STATEMENT = "statement", "Statement"
+        INVOICE = "invoice", "Tax invoice"
+        RESPONSE = "response", "Response"
+
+    class Method(models.TextChoices):
+        EMAIL = "email", "Email"
+        LETTER = "letter", "Letter"
+        HAND = "hand", "By hand"
+        PORTAL = "portal", "Project portal"
+        OTHER = "other", "Other"
+
+    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="sent_records")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    title = models.CharField(max_length=300)
+    sent_on = models.DateField()
+    recipient = models.CharField(max_length=200, blank=True)
+    method = models.CharField(max_length=10, choices=Method.choices, default=Method.EMAIL)
+    # The date the other side received it, when it's known. Some periods run from receipt.
+    received_on = models.DateField(null=True, blank=True)
+    publication = models.OneToOneField("drafting.Publication", null=True, blank=True, on_delete=models.SET_NULL, related_name="sent_record")
+    # A sent email or uploaded letter that is this document. Its trail row is labelled rather than repeated.
+    item = models.OneToOneField("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="sent_record")
+    # The due date marking it sent completed, so undoing reopens exactly that one.
+    completed_deadline = models.ForeignKey("records.Deadline", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    marked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+
+class Milestone(ProjectOwnedModel):
+    """One line on the trail, from a fixed list, such as "Effects ended". Shown only once a person approved it.
+
+    Correcting its date moves the due dates counted from it. Undoing keeps the row, hidden, for the history.
+    """
+
+    class Kind(models.TextChoices):
+        BECAME_AWARE = "became_aware", "Became aware"
+        EFFECTS_ENDED = "effects_ended", "Effects ended"
+        RFI_ANSWERED = "rfi_answered", "RFI answered"
+        CLAIM_AGREED = "claim_agreed", "Claim agreed"
+        CLAIM_REJECTED = "claim_rejected", "Claim rejected"
+        NO_CLAIM_NEEDED = "no_claim_needed", "No claim needed"
+        SETTLED = "settled", "Settled"
+        REOPENED = "reopened", "Reopened"
+        CERTIFIED = "certified", "Certified"
+        PAID = "paid", "Paid"
+        CLOSED = "closed", "Closed"
+        WORK_SUSPENDED = "work_suspended", "Work suspended"
+        WORK_RESUMED = "work_resumed", "Work resumed"
+        CONTRACT_TERMINATED = "contract_terminated", "Contract terminated"
+
+    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
+    kind = models.CharField(max_length=30, choices=Kind.choices)
+    on_date = models.DateField()
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    undone_at = models.DateTimeField(null=True, blank=True)
+
+
+# Which milestones an event can have, and which a payment can have. The suspension ones belong to both.
+EVENT_MILESTONES = [
+    "became_aware", "effects_ended", "rfi_answered", "claim_agreed", "claim_rejected", "no_claim_needed", "settled",
+    "reopened", "work_suspended", "work_resumed", "contract_terminated",
+]
+PAYMENT_MILESTONES = ["certified", "paid", "closed", "work_suspended", "work_resumed", "contract_terminated"]
