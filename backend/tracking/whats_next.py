@@ -299,8 +299,8 @@ def for_payment(payment, user, cards=None):
 
 
 def payment_cards(project, user):
-    """Suggestions about payment emails. The other payment cards only repeat a step."""
-    return [s for s in suggestions.pending(project, user) if s.type in (*ANSWERS, T.PAYMENT_RECEIVED, T.MARK_SENT) and (s.payment_id or (s.event_id and s.event.is_payment))]
+    """Suggestions about payment emails."""
+    return [s for s in suggestions.pending(project, user) if s.payment_id or (s.event_id and s.event.is_payment)]
 
 
 def for_payments(project, user):

@@ -67,9 +67,9 @@ test("an out-of-date card shows the difference with a tick each", async () => {
   expect(api.sent(`POST ${P}/suggestions/s1/accept/`)).toEqual([{ ticked: ["effects_ended_on"] }]);
 });
 
-test("a contract deadline card offers no Remind me later", async () => {
+test("a card that can't wait offers no Remind me later", async () => {
   stubApi({});
-  renderInProject(<SuggestionCard card={card({ type: "statement_due", can_remind: false })} />);
+  renderInProject(<SuggestionCard card={card({ type: "statement_sent", can_remind: false })} />);
   await screen.findByText("Give notice");
   expect(screen.queryByRole("button", { name: "Remind me later" })).not.toBeInTheDocument();
 });

@@ -584,11 +584,10 @@ a.bin-title:hover { color: var(--line); }
 .contract-date-check { display: grid; gap: 6px; }
 .mark-sent { padding: 8px 0; }
 
-/* Today and suggestion cards. */
-.today { max-width: 760px; }
-.suggestion-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); display: grid; gap: 6px; position: relative; }
-.suggestion-card p { margin: 0; }
-.suggestion-card .changes { list-style: none; padding: 0; margin: 0; }
+/* Suggestion cards, and what Today shows under the box. */
+.changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.today-extra { display: grid; gap: 0.6rem; margin-top: 3.5rem; }
+.today-extra ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 
 /* The thread: down the side of a trail, and through the steps of a payment. */
 .thread-stroke { fill: none; stroke: var(--thread); stroke-width: 3; stroke-linecap: round; }

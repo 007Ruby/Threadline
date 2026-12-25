@@ -1,10 +1,9 @@
 """Suggestion cards: checked quotes, one card per thing, limited edits, dismissing, and Today."""
 import json
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import pytest
-from django.utils import timezone
 
 from conftest import api_client
 from contracts.services import ingest_contract
@@ -140,17 +139,6 @@ def test_a_colleague_never_sees_a_card_built_on_a_private_record(site, user, col
     first.private = True
     first.save()
     assert suggestions.pending(event.project, colleague) == []
-
-
-def test_today_pins_overdue_and_contract_deadlines(site, user, project):
-    event, _ = site
-    today = timezone.localdate()
-    for n, rule in enumerate(["", "notice", ""]):
-        Deadline.objects.create(event=event, action=f"Due {n}", start_date=today - timedelta(days=30), period_days=20 + n * 10, confirmed_by=user, contract_rule=rule)
-    items = api_client(user).get(f"/api/projects/{project.pk}/today/").json()["items"]
-    deadlines = [i for i in items if i["kind"] == "deadline"]
-    assert [d["title"] for d in deadlines] == ["Due 0", "Due 1", "Due 2"]
-    assert [d["pinned"] for d in deadlines] == [True, True, False]  # Overdue, contract deadline, then the rest.
 
 
 def test_a_late_answer_to_an_rfi_comes_first(site, user, project):

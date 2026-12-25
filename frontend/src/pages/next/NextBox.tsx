@@ -13,9 +13,9 @@ import { clauseLink } from "../sources/SourceDetails";
 const SHOWN = 3;
 
 /** The pale blue box at the top of an event, a payment and Payments. It's always there, and often has nothing to say. */
-export function NextBox({ children, empty }: { children: ReactNode[]; empty: string }) {
+export function NextBox({ children, empty, shown: limit = SHOWN }: { children: ReactNode[]; empty: string; shown?: number }) {
   const [all, setAll] = useState(false);
-  const shown = all ? children : children.slice(0, SHOWN);
+  const shown = all ? children : children.slice(0, limit);
   return (
     <section className="whats-next" aria-labelledby="whats-next" id="next">
       <h2 id="whats-next" className="next-label">What's next</h2>
