@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { DuplicateMatch, EventRef, EventSummary, Item, Suggestion } from "../../api/types";
+import type { DuplicateMatch, EventRef, EventSummary, Item, PaymentRow, Suggestion } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
@@ -92,11 +92,12 @@ function SuggestionNote({ suggestion }: { suggestion: Suggestion }) {
 export function ItemPlacement(props: {
   item: Item;
   events: EventSummary[];
+  payments?: PaymentRow[];
   presetEventId: string | null;
   onDone: () => void;
   commands?: MutableRefObject<PlacementCommands>;
 }) {
-  const { item, events, presetEventId, onDone, commands } = props;
+  const { item, events, payments = [], presetEventId, onDone, commands } = props;
   const project = useProject();
   const actions = useItemActions(project.id);
   const toast = useToast();
@@ -123,7 +124,13 @@ export function ItemPlacement(props: {
     () => events.filter((event) => event.status !== "closed" || filed.some((f) => f.id === event.id)),
     [events, filed],
   );
-  const shown = choices.filter((event) => event.title.toLowerCase().includes(query.trim().toLowerCase()));
+  // Payments take emails too. Paid ones step aside unless the item is already there.
+  const months: EventRef[] = payments
+    .filter((payment) => payment.file_id && (payment.stage !== "paid" || filed.some((f) => f.id === payment.file_id)))
+    .map((payment) => ({ id: payment.file_id!, title: `${payment.month_label} payment` }));
+  const matches = (event: EventRef) => event.title.toLowerCase().includes(query.trim().toLowerCase());
+  const shown = choices.filter(matches);
+  const shownMonths = months.filter(matches);
   const unchanged = ticked.length === filed.length && ticked.every((id) => filed.some((event) => event.id === id));
   const canFile = ticked.length > 0 && (!unchanged || keepPrivate !== Boolean(item.private)) && !actions.file.isPending;
   const filing = actions.file.isPending;
@@ -136,7 +143,7 @@ export function ItemPlacement(props: {
       : actions.unlink.mutate({ itemId: item.id });
 
   const file = () => {
-    const chosen = choices.filter((event) => ticked.includes(event.id));
+    const chosen = [...choices, ...months].filter((event) => ticked.includes(event.id));
     actions.file.mutateAsync({ itemId: item.id, eventIds: ticked, keepPrivate }).then(() => {
       toast({ message: `Filed under ${names(chosen)}${keepPrivate ? ", kept private" : ""}.`, onAction: restore });
       onDone();
@@ -236,14 +243,15 @@ export function ItemPlacement(props: {
           ))}
         </div>
       )}
-      <fieldset className="event-picker">
-        <legend>File under</legend>
-        {choices.length > SEARCH_FROM && (
-          <input className="event-search" type="search" placeholder="Find an event" aria-label="Find an event" value={query} onChange={(event) => setQuery(event.target.value)} />
-        )}
-        {choices.length === 0 && <p className="quiet small">No events yet. Create one for this item.</p>}
+      {choices.length + months.length > SEARCH_FROM && (
+        <input className="event-search" type="search" placeholder="Find an event or payment" aria-label="Find an event or payment" value={query} onChange={(event) => setQuery(event.target.value)} />
+      )}
+      {[{ legend: "File under an event", options: shown }, { legend: "File under a payment", options: shownMonths }].map(({ legend, options }) => (options.length > 0 || legend.endsWith("event")) && (
+      <fieldset key={legend} className="event-picker">
+        <legend>{legend}</legend>
+        {choices.length === 0 && legend.endsWith("event") && <p className="quiet small">No events yet. Create one for this item.</p>}
         <div className="event-options">
-          {shown.map((event) => (
+          {options.map((event) => (
             <label key={event.id} className="event-option">
               <input
                 type="checkbox"
@@ -258,16 +266,17 @@ export function ItemPlacement(props: {
           ))}
         </div>
       </fieldset>
+      ))}
       <label className="keep-private">
         <input type="checkbox" checked={keepPrivate} onChange={(change) => setKeepPrivate(change.target.checked)} />
         <span>
           Keep private
-          <span className="quiet small"> Only you will see it on {ticked.length > 1 ? "these events" : "this event"}. Colleagues see no sign of it.</span>
+          <span className="quiet small"> Only you will see it there. Colleagues see no sign of it.</span>
         </span>
       </label>
       <div className="row">
         <LoadingButton type="button" className="btn btn-primary" pending={filing} disabled={!canFile && !filing} onClick={file}>
-          {ticked.length > 1 ? `File under ${ticked.length} events` : "File"}
+          {ticked.length > 1 ? `File in ${ticked.length} places` : "File"}
         </LoadingButton>
         <Link className={suggestsNewEvent ? "btn btn-primary" : "btn"} to={`/events/new?item=${item.id}`}>
           {suggestsNewEvent ? "Review suggested event" : "New event"}

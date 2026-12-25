@@ -62,6 +62,7 @@ class ContextBuilder:
             self._priority(),
             self._contract(question),
             self._events_overview(),
+            self._payments(),
             self._event_records(question, attached_event_ids),
             self._inbox(),
             self._statements(),
@@ -116,6 +117,23 @@ class ContextBuilder:
             due = f", next due {event.next_due}" if event.next_due else ""
             lines.append(f"[{key}] {event.title} ({event.get_status_display().lower()}, {event.item_count} records{due})")
         return "<events>\n" + "\n".join(lines) + "\n</events>"
+
+    def _payments(self):
+        """Each payment's amounts, dates and status, worked out by code, so answers about money never guess."""
+        from tracking import payments
+        from tracking.models import Payment
+
+        lines = []
+        for payment in Payment.objects.filter(project=self.project).select_related("file").order_by("-month"):
+            key = self._add("E", kind="event", label=payment.title, event_id=str(payment.file_id))
+            self.event_keys = {**getattr(self, "event_keys", {}), payment.file_id: key}
+            due = ", ".join(f"{name} due {day}" for name, day in payments.due_dates(payment).items() if day)
+            lines.append(
+                f"[{key}] {payment.title}: {payments.status(payment)}. Asked for {payment.asked_amount or 'not recorded'}, "
+                f"certified {payment.certified_amount or 'not yet'}, received {payments.received(payment)}, "
+                f"refused {payments.refused_amount(payment)}. {due or 'No due dates yet'}."
+            )
+        return f"<payments>\nAmounts in {self.project.currency}.\n" + "\n".join(lines) + "\n</payments>" if lines else ""
 
     def _event_records(self, question, attached_event_ids):
         attached = list(Event.objects.filter(project=self.project, pk__in=list(attached_event_ids), binned_at__isnull=True))

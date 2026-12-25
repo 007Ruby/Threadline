@@ -42,7 +42,7 @@ test("a summary's suggested events are all ticked and filed together", async () 
   expect(within(reader()).getByRole("checkbox", { name: /Groundwater/ })).toBeChecked();
   expect(within(reader()).getByRole("checkbox", { name: /EI-044/ })).toBeChecked();
   await userEvent.click(within(reader()).getByRole("checkbox", { name: /IPC 7/ }));
-  await userEvent.click(within(reader()).getByRole("button", { name: "File under 3 events" }));
+  await userEvent.click(within(reader()).getByRole("button", { name: "File in 3 places" }));
   expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1", "e2", "e3"], private: false }]);
   expect(await screen.findByText("Filed under Groundwater and 2 more.")).toBeInTheDocument();
 });
@@ -51,7 +51,7 @@ test("undo puts an unfiled item back", async () => {
   const api = setup([item("a", { suggestion: minutes })]);
   renderInProject(<InboxPage />, "/?item=a");
   await screen.findByText("Body a");
-  await userEvent.click(within(reader()).getByRole("button", { name: "File under 2 events" }));
+  await userEvent.click(within(reader()).getByRole("button", { name: "File in 2 places" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/items/a/unlink/`)).toEqual([{}]);
 });
@@ -88,9 +88,9 @@ test("typing in a field never triggers a shortcut", async () => {
   const api = setup([item("a")], {}, Array.from({ length: 9 }, (_, n) => ({ id: `e${n}`, title: `Event ${n}` })));
   renderInProject(<InboxPage />, "/?item=a");
   await screen.findByText("Body a");
-  await userEvent.type(within(reader()).getByRole("searchbox", { name: "Find an event" }), "n8");
+  await userEvent.type(within(reader()).getByRole("searchbox", { name: "Find an event or payment" }), "n8");
   expect(api.sent(`POST ${P}/items/a/not-relevant/`)).toEqual([]);
-  const picker = () => within(within(reader()).getByRole("group", { name: "File under" }));
+  const picker = () => within(within(reader()).getByRole("group", { name: "File under an event" }));
   expect(picker().queryAllByRole("checkbox")).toHaveLength(0);
   await userEvent.clear(within(reader()).getByRole("searchbox"));
   await userEvent.type(within(reader()).getByRole("searchbox"), "8");

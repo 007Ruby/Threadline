@@ -3,7 +3,9 @@
 Built on the record timeline (records/selectors.py build_timeline), which already applies who can see what. Drafts
 and suggestions never appear. A published document shows as "Published, not marked as sent" until someone marks it.
 """
-from tracking.models import Milestone, SentRecord
+from django.db.models import Q
+
+from tracking.models import Milestone, PaymentReceipt, SentRecord
 
 
 def _published(event):
@@ -28,7 +30,9 @@ def _party(entry, email):
 def extend(event, user, entries):
     """Add milestones, sent documents and unsent published work to the timeline, and label marked emails."""
     by_id = {entry["id"]: entry for entry in entries}
-    marked = SentRecord.objects.filter(event=event).select_related("item", "item__email")
+    # On a payment, its statement and invoice are recorded against the payment itself.
+    here = Q(event=event) | Q(payment__file=event)
+    marked = SentRecord.objects.filter(here).select_related("item", "item__email")
     from records.models import Item
 
     for item in Item.objects.filter(pk__in=[e["id"] for e in entries if e["kind"] == "email"]).select_related("email"):
@@ -46,11 +50,17 @@ def extend(event, user, entries):
                 "responds_to_id": None, "party": sent.recipient, "publication_id": str(sent.publication_id) if sent.publication_id else None,
                 "sent_as": row,
             })
-    for milestone in Milestone.objects.filter(event=event, undone_at__isnull=True).select_related("added_by"):
+    for milestone in Milestone.objects.filter(here, undone_at__isnull=True).select_related("added_by"):
         entries.append({
             "id": str(milestone.pk), "kind": "milestone", "date": milestone.on_date, "title": milestone.get_kind_display(),
             "milestone_kind": milestone.kind, "body": "", "status": None, "responds_to_id": None,
             "owner": (milestone.added_by.display_name or milestone.added_by.username) if milestone.added_by else "Threadline",
+        })
+    for receipt in PaymentReceipt.objects.filter(payment__file=event).select_related("added_by"):
+        entries.append({
+            "id": str(receipt.pk), "kind": "receipt", "date": receipt.received_on, "title": f"{event.project.currency} {receipt.amount:,.2f} received",
+            "body": "", "status": None, "responds_to_id": None,
+            "owner": (receipt.added_by.display_name or receipt.added_by.username) if receipt.added_by else "Threadline",
         })
     for publication in _published(event):
         entries.append({

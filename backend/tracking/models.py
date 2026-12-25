@@ -84,13 +84,33 @@ class Payment(ProjectOwnedModel):
     asked_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     certified_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     certified_on = models.DateField(null=True, blank=True)
-    # An event opened from this payment, for a notice or to pursue refused work.
+    # Where its emails, notices and drafts live. Made with the payment, and never listed as an event.
+    file = models.OneToOneField("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="payment")
+    # An event opened from this payment to dispute refused work.
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     closed_on = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["project", "month"], name="one_payment_per_month")]
+
+    @property
+    def title(self):
+        return f"{self.month:%B %Y} payment"
+
+    def save(self, *args, **kwargs):
+        if self.file_id is None:
+            from records.models import Event
+
+            self.file = Event.files.create(project_id=self.project_id, title=self.title, is_payment=True)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        file = self.file
+        result = super().delete(*args, **kwargs)
+        if file is not None:
+            file.delete()
+        return result
 
 
 class PaymentLine(ProjectOwnedModel):

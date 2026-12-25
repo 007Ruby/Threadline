@@ -239,6 +239,8 @@ def on_sent(actor, sent):
     """Marking a document sent moves its issue on, starting the issue when there isn't one yet."""
     if sent.event is None:
         return
+    if sent.event.is_payment and sent.kind not in WARNING_RULES:
+        return  # A payment follows its own steps. Only suspension and termination notices are tracked on one.
     if sent.kind == SentRecord.Kind.NOTICE:
         issue = start(actor, sent.event, Issue.Kind.NOTICE)
         if issue.notice_id is None:

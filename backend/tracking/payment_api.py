@@ -25,7 +25,8 @@ class PaymentsView(ProjectAPIView):
 
 class PaymentView(ProjectAPIView):
     def get(self, request, project_id, payment_id):
-        return Response(payments.data(get_object_or_404(Payment, pk=payment_id, project=self.project), full=True))
+        payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
+        return Response({**payments.data(payment, full=True), "timeline": payments.timeline(payment, request.user)})
 
 
 class PaymentActionView(ProjectAPIView):

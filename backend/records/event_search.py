@@ -1,4 +1,4 @@
-"""Find the events most related to a question.
+"""Find the events, and payments, most related to a question.
 
 Each event is embedded from its title, description and the titles of its records. Titles say what an
 event contains without the noise of full email bodies, and a thin description still gets context.
@@ -29,7 +29,7 @@ def refresh_event_embeddings(project, provider):
     for event_id, title in links.values_list("event_id", "item__title"):
         titles.setdefault(event_id, []).append(title)
     stale = []
-    for event in Event.objects.filter(project=project):
+    for event in Event.files.filter(project=project):
         text = embedding_text(event, titles.get(event.pk, []))
         digest = hashlib.sha256(text.encode()).hexdigest()
         if event.embedding is None or event.embedding_source_hash != digest:
@@ -39,7 +39,7 @@ def refresh_event_embeddings(project, provider):
     for (event, _, digest), vector in zip(stale, provider.embed([text for _, text, _ in stale])):
         event.embedding, event.embedding_source_hash = vector, digest
     # bulk_update skips updated_at, so refreshing a vector doesn't count as editing the event.
-    Event.objects.bulk_update([event for event, _, _ in stale], ["embedding", "embedding_source_hash"])
+    Event.files.bulk_update([event for event, _, _ in stale], ["embedding", "embedding_source_hash"])
     return len(stale)
 
 
@@ -47,7 +47,7 @@ def similar_events(project, question, provider, limit=3):
     refresh_event_embeddings(project, provider)
     vector = provider.embed([question])[0]
     return list(
-        Event.objects.filter(project=project, embedding__isnull=False, binned_at__isnull=True)
+        Event.files.filter(project=project, embedding__isnull=False, binned_at__isnull=True)
         .annotate(distance=CosineDistance("embedding", vector))
         .filter(distance__lt=MAX_DISTANCE)
         .order_by("distance")[:limit]

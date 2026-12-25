@@ -26,6 +26,7 @@ from records.serializers import (
     ItemWriteSerializer,
     DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
+from tracking.models import Payment
 from tracking.suggest_ai import refresh_event_suggestions
 from tracking.trail import extend as extend_trail
 
@@ -66,6 +67,9 @@ class EventDetailView(ProjectAPIView):
         return get_object_or_404(events, pk=event_id)
 
     def get(self, request, project_id, event_id):
+        payment = Payment.objects.filter(project=self.project, file_id=event_id).first()
+        if payment is not None:
+            return Response({"id": str(event_id), "payment_id": str(payment.pk)})  # The app opens the payment instead.
         event = self.get_event(event_id, include_binned=True)
         return Response({
             **EventSerializer(event).data,

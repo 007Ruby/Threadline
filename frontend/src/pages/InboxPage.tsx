@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
+import { projectPath, useBrief, useEvents, useItems, usePayments, useProjectMutation } from "../api/queries";
 import { Attachments } from "./inbox/Attachments";
 import { ResponseActions } from "./inbox/ResponseActions";
 import { ProjectMove } from "./inbox/ProjectMove";
@@ -35,7 +35,7 @@ function rowTag(item: Item): { text: string; suggested: boolean; danger?: boolea
     return { text: `Suggested: ${events[0]?.title ?? item.suggestion.event_title}${extra}`, suggested: true };
   }
   if (undecided(item) && item.suggestion?.type === "new_event") return { text: "Suggested new event", suggested: true };
-  return { text: item.tab === "not_relevant" || item.not_relevant ? "Not relevant" : "No event yet", suggested: false };
+  return { text: item.tab === "not_relevant" || item.not_relevant ? "Not relevant" : "Not filed yet", suggested: false };
 }
 
 // The name before the address, so the list reads like a mail app.
@@ -100,6 +100,7 @@ export function InboxPage() {
   const project = useProject();
   const items = useItems(project.id);
   const events = useEvents(project.id);
+  const payments = usePayments(project.id);
   const brief = useBrief(project.id);
   const [params] = useSearchParams();
   const linkedId = params.get("item");
@@ -229,6 +230,7 @@ export function InboxPage() {
                   <ItemPlacement
                     item={selected}
                     events={events.data ?? []}
+                    payments={payments.data?.payments ?? []}
                     presetEventId={selected.id === linkedId ? params.get("event") : null}
                     onDone={afterDecision}
                     commands={commands}

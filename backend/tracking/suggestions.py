@@ -315,7 +315,7 @@ def _ipc(actor, suggestion, chosen, first, today):
 
     if not chosen.get("amount"):
         raise ValidationError({"amount": "Enter the certified amount first, with Edit."})
-    payments.record_ipc(actor, suggestion.payment, _day(chosen.get("certified_on"), first.occurred_at.date()), chosen["amount"])
+    payments.record_ipc(actor, suggestion.payment, _day(chosen.get("certified_on"), first.occurred_at.date()), chosen["amount"], item=first)
 
 
 def _invoice(actor, suggestion, chosen, first, today):
@@ -329,7 +329,7 @@ def _receipt(actor, suggestion, chosen, first, today):
 
     if not chosen.get("amount"):
         raise ValidationError({"amount": "Enter the amount received first, with Edit."})
-    payments.record_receipt(actor, suggestion.payment, _day(chosen.get("received_on"), first.occurred_at.date()), chosen["amount"])
+    payments.record_receipt(actor, suggestion.payment, _day(chosen.get("received_on"), first.occurred_at.date()), chosen["amount"], item=first)
 
 
 def _follow_up(actor, suggestion, chosen, first, today):

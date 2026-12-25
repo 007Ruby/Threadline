@@ -4,6 +4,7 @@ Due dates come from contract dates, each counted from whatever the contract coun
 payment from the Engineer receiving the statement, not from the IPC. A rule nobody has confirmed gives no date, said
 in words. Nothing here calls the AI.
 """
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -12,8 +13,11 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from records import services as record_services
 from records.dates import calculate_due_date
 from tracking import contract_dates
+from records.models import ItemEventLink
+from records.visibility import link_shared
 from tracking.models import ContractDate, Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
 from tracking.rules import STARTS
 
@@ -166,6 +170,19 @@ def _amount(value, field="amount"):
     return amount.quantize(Decimal("0.01"))
 
 
+def keep(actor, payment, item):
+    """File the email behind a payment step under the payment, beside anywhere it's already filed.
+
+    Only its owner decides where an email is filed, so someone else's stays where it is.
+    """
+    if item is None or item.owner_id != actor.pk:
+        return
+    links = item.event_links.filter(unlinked_at__isnull=True).select_related("event").order_by("linked_at")
+    here = [link.event for link in links]
+    if payment.file not in here:
+        record_services.file_item(actor, item, [*here, payment.file])
+
+
 @transaction.atomic
 def record_statement(actor, payment, sent_on, amount=None, item=None):
     """The statement went out. A second statement email for the same month moves nothing and adds nothing."""
@@ -175,6 +192,7 @@ def record_statement(actor, payment, sent_on, amount=None, item=None):
 
     sent = mark_sent(actor, payment.project, kind=SentRecord.Kind.STATEMENT, title=f"Statement for {payment.month:%B %Y}",
                      sent_on=sent_on, item=item, payment=payment)
+    keep(actor, payment, item)
     if amount is not None:
         payment.asked_amount = _amount(amount)
         payment.save(update_fields=["asked_amount", "updated_at"])
@@ -193,10 +211,11 @@ def statement_received(actor, payment, received_on):
 
 
 @transaction.atomic
-def record_ipc(actor, payment, certified_on, certified_amount, lines=()):
+def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=None):
     """The IPC: the amount certified for payment, normal deductions, and any work the Engineer refused."""
     payment.certified_on, payment.certified_amount = certified_on, _amount(certified_amount, "certified_amount")
     payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
+    keep(actor, payment, item)
     payment.lines.all().delete()
     for line in lines:
         if line.get("kind") not in PaymentLine.Kind.values:
@@ -214,14 +233,16 @@ def record_invoice(actor, payment, sent_on, item=None):
         return invoice(payment)
     from tracking.sending import mark_sent
 
+    keep(actor, payment, item)
     return mark_sent(actor, payment.project, kind=SentRecord.Kind.INVOICE, title=f"Tax invoice for {payment.month:%B %Y}",
                      sent_on=sent_on, item=item, payment=payment)
 
 
 @transaction.atomic
-def record_receipt(actor, payment, received_on, amount):
+def record_receipt(actor, payment, received_on, amount, item=None):
     """Money in. A part payment keeps the payment open."""
     receipt = PaymentReceipt.objects.create(payment=payment, amount=_amount(amount), received_on=received_on, added_by=actor)
+    keep(actor, payment, item)
     record_audit(actor, "payment.received", payment, amount=str(receipt.amount), received_on=str(received_on))
     return receipt
 
@@ -258,6 +279,9 @@ def open_event(actor, payment, title):
 
         payment.event = create_event(actor, payment.project, title=title)
         payment.save(update_fields=["event", "updated_at"])
+        # The payment's shared records are the evidence for a dispute, so the event starts with them.
+        for link in ItemEventLink.objects.filter(event=payment.file, unlinked_at__isnull=True).filter(link_shared()):
+            ItemEventLink.objects.create(item=link.item, event=payment.event, linked_by=actor)
     return payment.event
 
 
@@ -267,6 +291,65 @@ def trail(payment):
              for m in payment.milestones.filter(undone_at__isnull=True)]
     rows += [{"date": r.received_on, "kind": "received", "title": f"Payment received: {r.amount}", "detail": "Received"} for r in payment.receipts.all()]
     return sorted(rows, key=lambda row: row["date"], reverse=True)
+
+
+def timeline(payment, user):
+    """Everything on the payment this person can see, in the same shape as an event's trail."""
+    from records.selectors import build_timeline
+    from tracking.trail import extend
+
+    return extend(payment.file, user, build_timeline(payment.file, user))
+
+
+def matching(item, create=False):
+    """Which payment an email is about, and which step it looks like: (payment, step), or None. No AI.
+
+    A reference it shares with a payment's own records, such as "IPC 7", decides first. Then the words in its subject.
+    create makes the month's payment for a statement when it's missing; otherwise only existing payments match.
+    """
+    email = getattr(item, "email", None)
+    if email is None:
+        return None
+    step = _step(item, email.direction)
+    if item.references:
+        links = ItemEventLink.objects.filter(
+            event__is_payment=True, event__project=item.project, unlinked_at__isnull=True, item__references__overlap=item.references,
+        ).filter(link_shared()).exclude(item=item).select_related("event__payment")
+        found = {link.event.payment for link in links}
+        if len(found) == 1:
+            return found.pop(), step
+    if step is None:
+        return None
+    if step == "statement":
+        if create:
+            return for_month(item.project, item.occurred_at.date()), step
+        month = month_start(month_start(item.occurred_at.date()) - timedelta(days=1))
+        payment = Payment.objects.filter(project=item.project, month=month).first()
+        return (payment, step) if payment else None
+    open_payments = Payment.objects.filter(project=item.project, closed_on__isnull=True).order_by("month")
+    if step == "ipc":
+        payment = open_payments.filter(certified_on__isnull=True, sent_records__kind="statement").first()
+    else:
+        payment = open_payments.filter(certified_on__isnull=False).first()
+    return (payment, step) if payment else None
+
+
+# Words in the subject that mark a payment email.
+WORDS = {
+    "statement": ("sent", ("statement", "interim payment application", "payment application", "ipa")),
+    "ipc": ("received", ("interim payment certificate", "payment certificate", "ipc")),
+    "receipt": ("received", ("remittance", "payment advice", "payment made", "transfer confirmation")),
+}
+
+
+def _step(item, direction):
+    # The subject only: minutes or a letter can mention an IPC in passing. A method statement is how work will be
+    # done, not a request for payment.
+    text = item.title.lower().replace("method statement", "")
+    for step, (way, words) in WORDS.items():
+        if direction == way and any(re.search(rf"\b{re.escape(word)}\b", text) for word in words):
+            return step
+    return None
 
 
 def _words(day):
@@ -285,7 +368,7 @@ def data(payment, full=False):
         "status": status(payment), "stage": current, "overdue": overdue_amount(payment), "refused": refused_amount(payment),
         "due": {key: _words(value) for key, value in due.items()},
         "no_tax_invoice": current == "tax_invoice",
-        "event_id": str(payment.event_id) if payment.event_id else None,
+        "event_id": str(payment.event_id) if payment.event_id else None, "file_id": str(payment.file_id),
     }
     chased = invoice(payment) or statement(payment)
     # A follow-up answers the email being chased, where Draft response is.

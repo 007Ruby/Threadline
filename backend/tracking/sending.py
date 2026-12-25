@@ -30,6 +30,8 @@ def mark_sent(actor, project, *, kind, title, sent_on, event=None, recipient="",
         raise ValidationError({"detail": "This email is already marked as a sent document."})
     if received_on and received_on < sent_on:
         raise ValidationError({"received_on": "It can't be received before it was sent."})
+    if event is not None and event.is_payment:
+        payment = event.payment
     sent = SentRecord.objects.create(
         project=project, event=event, payment=payment, kind=kind, title=title[:300], sent_on=sent_on, recipient=recipient[:200],
         method=method, received_on=received_on, publication=publication, item=item, marked_by=actor,
