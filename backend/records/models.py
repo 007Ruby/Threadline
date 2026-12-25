@@ -231,6 +231,19 @@ class AISuggestion(ProjectOwnedModel):
         NEXT_STEP = "next_step", "Next step"
         EVIDENCE_GAP = "evidence_gap", "Evidence gap"
         DUE_DATE = "due_date", "Due date"
+        # Suggestion cards on events. The AI may only pick one of these and write its one-sentence reason.
+        NOTICE_NEEDED = "notice_needed", "Notice needed"
+        RFI_NEEDED = "rfi_needed", "RFI needed"
+        LATE_ANSWER_NOTICE = "late_answer_notice", "Late answer needs notice"
+        RFI_ANSWERED = "rfi_answered", "RFI answered"
+        MARK_SENT = "mark_sent", "Mark as sent"
+        OUT_OF_DATE = "out_of_date", "Out of date"
+        SETTLED_CHECK = "settled_check", "Is this settled?"
+        REOPEN_EVENT = "reopen_event", "Reopen the event"
+        # Worked out by code, never by the AI.
+        WANT_CLAIM = "want_claim", "Do you want to claim?"
+        DETAILED_CLAIM_DUE = "detailed_claim_due", "Detailed claim due"
+        LATE_REPLY = "late_reply_follow_up", "Follow up a late reply"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -239,13 +252,27 @@ class AISuggestion(ProjectOwnedModel):
 
     item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
     event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
-    type = models.CharField(max_length=20, choices=Type.choices)
+    type = models.CharField(max_length=30, choices=Type.choices)
     payload = models.JSONField(default=dict, blank=True)
     reason = models.TextField(blank=True)
     confidence = models.FloatField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     decided_at = models.DateTimeField(null=True, blank=True)
+    # Suggestion cards (see tracking/suggestions.py). Every one has at least one source: [{"item_id", "quote"}].
+    issue = models.ForeignKey("tracking.Issue", null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
+    sources = models.JSONField(default=list, blank=True)
+    clause = models.JSONField(default=dict, blank=True)  # {"chunk_id", "label", "quote"} when a contract rule applies.
+    # "Threadline says … → Email says …": [{"field", "label", "current", "proposed"}], each one ticked to apply.
+    changes = models.JSONField(default=list, blank=True)
+    ai_values = models.JSONField(default=dict, blank=True)  # What the AI or code proposed.
+    chosen_values = models.JSONField(default=dict, blank=True)  # What the person chose instead, kept beside it.
+    # Records already weighed. A dismissed suggestion only comes back for a record not in this list.
+    evidence_ids = ArrayField(models.UUIDField(), default=list, blank=True)
+    new_evidence = models.CharField(max_length=300, blank=True)
+    dismiss_reason = models.CharField(max_length=30, blank=True)
+    done_on = models.DateField(null=True, blank=True)  # "Already done", and when.
+    remind_at = models.DateField(null=True, blank=True)
 
 
 def inbox_tab(email):

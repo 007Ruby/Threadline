@@ -259,3 +259,13 @@ Threadline can offer "Sign in with Microsoft" beside username and password. It a
 8. Set `MICROSOFT_REDIRECT_URI` to the callback for that machine: `http://localhost:5173/api/auth/microsoft/callback/` on your laptop, `https://api.threadlinecm.com/api/auth/microsoft/callback/` on the server. Restart the backend.
 
 The first person from an organisation chooses a username and names the company; colleagues from the same organisation join it as members, and see a project once someone adds them. Personal Microsoft accounts each get a company of their own. Someone with a username account can connect Microsoft from Settings.
+
+## The daily check
+
+Once a day, Threadline looks for steps worked out by code alone, such as a reply that is now late. Run it by hand:
+
+```bash
+cd backend && .venv/bin/python manage.py daily_check
+```
+
+On a server, run the same command once a day with cron, as the user that runs the app, from the `backend` folder.

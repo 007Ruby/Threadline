@@ -20,11 +20,13 @@ def _person_name(user):
 
 
 def events_with_summary(project, user):
+    from tracking.suggestions import CARD_TYPES  # Imported here: tracking builds on records.
+
     next_open = Deadline.objects.filter(event=OuterRef("pk"), status=Deadline.Status.OPEN, due_date__isnull=False)
     # A subquery, so it can't multiply the other counts' joins.
     waiting = (
         AISuggestion.objects.filter(
-            event=OuterRef("pk"), type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING,
+            event=OuterRef("pk"), type__in=CARD_TYPES, status=AISuggestion.Status.PENDING,
         ).values("event").annotate(n=Count("pk")).values("n")
     )
     # Only records this person can see count, so a colleague's private record leaves no trace.
@@ -35,8 +37,8 @@ def events_with_summary(project, user):
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),
         # The due date behind next_due, so its source can be shown.
         next_due_id=Subquery(next_open.order_by("due_date").values("id")[:1]),
-        # Suggested due dates nobody has confirmed or dismissed yet, so the list can point to them.
-        suggested_due_date_count=Coalesce(Subquery(waiting[:1]), 0),
+        # Suggestion cards nobody has decided yet, so the list can point to them.
+        suggestion_count=Coalesce(Subquery(waiting[:1]), 0),
     )
 
 

@@ -15,13 +15,12 @@ def event(user, project):
 
 def suggest(project, event, status=AISuggestion.Status.PENDING):
     return AISuggestion.objects.create(
-        project=project, event=event, type=AISuggestion.Type.DUE_DATE, status=status, reason="Notice period.",
-        payload={"action": "Give notice of claim", "period_days": 28},
+        project=project, event=event, type=AISuggestion.Type.NOTICE_NEEDED, status=status, reason="Notice period.",
     )
 
 
 def counts(api, project):
-    return {e["title"]: e["suggested_due_date_count"] for e in api.get(f"/api/projects/{project.pk}/events/").json()}
+    return {e["title"]: e["suggestion_count"] for e in api.get(f"/api/projects/{project.pk}/events/").json()}
 
 
 def test_counts_only_suggestions_waiting_for_a_decision(manager_api, project, user, event):
@@ -41,4 +40,4 @@ def test_the_count_does_not_inflate_other_figures(manager_api, project, user, ev
     suggest(project, event)
     suggest(project, event)
     summary = manager_api.get(f"/api/projects/{project.pk}/events/").json()[0]
-    assert summary["item_count"] == 2 and summary["suggested_due_date_count"] == 2
+    assert summary["item_count"] == 2 and summary["suggestion_count"] == 2

@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
-from records.due_dates import refresh_due_dates, suggest_due_dates
+from records.due_dates import suggest_due_dates
 from records import selectors, services
 from records.models import AISuggestion, Attachment, Deadline, Event, Item, ItemEventLink
 from records.triage import suggest_placement
@@ -26,6 +26,7 @@ from records.serializers import (
     ItemWriteSerializer,
     DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
+from tracking.suggest_ai import refresh_event_suggestions
 from tracking.trail import extend as extend_trail
 
 
@@ -98,8 +99,8 @@ class EventActionView(EventDetailView):
         serializer.is_valid(raise_exception=True)
         event = self.get_event(event_id)
         services.record_action(request.user, event, **serializer.validated_data)
-        # An action such as a notice can start a contract period, so look for new due dates.
-        run_after_commit(refresh_due_dates, str(event.pk))
+        # An action can call for a notice or another step, so look for suggestions.
+        run_after_commit(refresh_event_suggestions, str(event.pk))
         return Response(status=201)
 
 
@@ -264,9 +265,9 @@ class ItemLinkView(ItemActionView):
             added = services.file_item(request.user, item, serializer.validated_data["events"], serializer.validated_data["private"])
         except services.CitedByPublished as error:
             raise ValidationError({"detail": str(error)}) from error
-        # A newly filed record may start a contract period, so look for due dates in the events it joined.
+        # A newly filed record may call for a notice, an RFI or another step in the events it joined.
         for event in added:
-            run_after_commit(refresh_due_dates, str(event.pk))
+            run_after_commit(refresh_event_suggestions, str(event.pk))
         return self.respond(item)
 
 
