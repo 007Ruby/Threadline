@@ -1,4 +1,4 @@
-"""What's next: the few things an event needs, most urgent first. Often there's nothing, and that's fine.
+"""What's next: the few things an event or payment needs, most urgent first. Often there's nothing, and that's fine.
 
 Two sources feed it. Cards are something noticed in an email, which a person accepts or dismisses. Steps are worked out
 by code from what has been sent and the contract's dates. Events don't all go the same way, so only the step an event
@@ -9,14 +9,15 @@ from datetime import timedelta
 from django.utils import timezone
 
 from drafting.models import Draft
-from records.models import Deadline, ItemEventLink
+from records.models import AISuggestion, Deadline, ItemEventLink
 from records.selectors import deadline_source
 from records.visibility import link_shared
-from tracking import issues, suggestions
+from tracking import issues, payments, suggestions
 from tracking.checks import check_event
-from tracking.models import ContractDate, Issue
+from tracking.models import ContractDate, Issue, Payment, PaymentLine
 from tracking.rules import STARTS
 
+T = AISuggestion.Type
 SOON_DAYS = 21  # A due date this close comes before anything without one.
 
 
@@ -62,12 +63,12 @@ def document(event, user, kind):
     return {"state": "draft", "draft_id": str(draft.pk)}
 
 
-def item(id, kind, title, text="", *, due=None, deadline=None, user=None, waiting=False, **extra):
+def item(id, kind, title, text="", *, due=None, deadline=None, user=None, waiting=False, why=None, **extra):
     """One thing. subject reads with its due date ("Notice due in 5 days"); title is used when there's no date."""
     return {
         "id": id, "kind": kind, "title": title, "text": text, "due_date": deadline.due_date if deadline else due,
         "deadline_id": str(deadline.pk) if deadline else None, "date_changed": bool(deadline and deadline.due_date_override),
-        "why": why_due(deadline, user) if deadline else None, "waiting": waiting, **extra,
+        "why": why_due(deadline, user) if deadline else why, "waiting": waiting, **extra,
     }
 
 
@@ -178,3 +179,137 @@ def for_event(event, user):
         "items": sorted(entries, key=order),
         "settled": [{"issue_id": str(i.pk), "label": i.get_outcome_display(), "on": i.settled_on, "kind": i.kind} for i in found if i.settled],
     }
+
+
+# Payments ----------------------------------------------------------------------------------------------------------
+
+def _month(payment):
+    this_year = payment.month.year == timezone.localdate().year
+    return f"{payment.month:%B}" if this_year else f"{payment.month:%B %Y}"
+
+
+def _money(payment, amount):
+    whole = amount == amount.to_integral_value()
+    return f"{payment.project.currency} {amount:,.0f}" if whole else f"{payment.project.currency} {amount:,.2f}"
+
+
+def _why_payment(payment, rule):
+    found = payments.explain(payment, rule)
+    if found is None:
+        return None
+    sent = payments.invoice(payment) if found["counted_from"] == "invoice_sent" else payments.statement(payment)
+    record = None
+    if sent and sent.item_id and found["counted_from"].startswith(("statement", "invoice")):
+        shared = ItemEventLink.objects.filter(event=payment.file, item=sent.item, unlinked_at__isnull=True).filter(link_shared()).exists()
+        record = {"item_id": str(sent.item_id), "title": sent.item.title, "date": sent.sent_on} if shared else None
+    return {"clause": found["clause"], "record": record, "start": found["start"], "start_label": found["counted_from_label"],
+            "days": found["days"], "basis": found["basis"], "due": found["due"], "origin": "contract", "reason": ""}
+
+
+def _asked_again(payment):
+    """Work refused last month that someone chose to ask for again: a reminder to put it in this statement."""
+    before = payments.month_start(payment.month - timedelta(days=1))
+    lines = PaymentLine.objects.filter(payment__project=payment.project, payment__month=before, kind=PaymentLine.Kind.REFUSED, decision="ask_later")
+    return sum((line.amount for line in lines), payments.ZERO)
+
+
+def _payment_steps(payment):
+    """The step this payment is at. subject is for its own page; short names the month too, for lists of several."""
+    stage, due, today, month = payments.stage(payment), payments.due_dates(payment), timezone.localdate(), _month(payment)
+    base = {"payment": payment_ref(payment)}
+    late = lambda day: day is not None and day < today  # noqa: E731
+    follow_up = payments.invoice(payment) or payments.statement(payment)
+    chase = {"follow_up_item_id": str(follow_up.item_id) if follow_up and follow_up.item_id else None}
+    if stage == "statement_due":
+        again = _asked_again(payment)
+        text = f"Include the {_money(payment, again)} refused last month, which you chose to ask for again." if again else f"It covers the work done in {month}."
+        yield item(f"{payment.pk}-statement", "statement", "Send the monthly statement", text, subject="Monthly statement", short=f"{month} statement",
+                   due=due["statement"], why=_why_payment(payment, "monthly_statement"), **base)
+    elif stage == "waiting_ipc":
+        asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
+        text = f"{asked}The Engineer hasn't certified it yet."
+        yield item(f"{payment.pk}-ipc", "ipc", "Waiting for the Engineer's IPC", text, subject="The Engineer's IPC", short=f"{month} IPC",
+                   due=due["ipc"], waiting=not late(due["ipc"]), why=_why_payment(payment, "ipc"), **chase, **base)
+    else:
+        if stage == "tax_invoice":
+            by = f" The money is due by {day(due['payment'])}." if due["payment"] and not late(due["payment"]) else ""
+            yield item(f"{payment.pk}-invoice", "invoice", "Send the tax invoice", f"No invoice is on file yet, and that could hold up payment.{by}",
+                       short=f"{month} needs a tax invoice", why=_why_payment(payment, "payment"), **base)
+        if stage != "paid" and payment.certified_amount is not None:
+            got = payments.received(payment)
+            left = payment.certified_amount - got
+            if left <= 0:
+                yield item(f"{payment.pk}-close", "paid", f"Is {month} fully paid?", f"All {_money(payment, payment.certified_amount)} has arrived.", **base)
+            elif stage == "waiting_payment" or late(due["payment"]) or got:
+                text = f"{_money(payment, got)} has arrived. {_money(payment, left)} is still to come." if got else (
+                    f"The Employer had until {day(due['payment'])} to pay." if late(due["payment"])
+                    else f"The Employer has until {day(due['payment'])} to pay. If it doesn't arrive, a follow-up will be suggested here." if due["payment"]
+                    else "The Employer hasn't paid yet.")
+                yield item(f"{payment.pk}-money", "money", f"Waiting for {_money(payment, left)}", text, subject=_money(payment, left), short=f"{month} payment",
+                           due=due["payment"], waiting=not late(due["payment"]), why=_why_payment(payment, "payment"), **chase, **base)
+    for line in payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN):
+        yield item(f"{line.pk}", "refused", f"What do you want to do about the {_money(payment, line.amount)} refused?",
+                   "The Engineer left it out of the IPC.", short=f"{month}: {_money(payment, line.amount)} refused", line_id=str(line.pk), **base)
+
+
+def _warning_steps(payment, user):
+    """A notice of suspension or termination someone has started here. Threadline never suggests one."""
+    for issue in payment.file.issues.filter(kind__in=issues.WARNING_RULES, outcome="").order_by("created_at"):
+        stage, name = issues.stage(issue), issue.get_kind_display()
+        base = {"issue_id": str(issue.pk), "payment": payment_ref(payment), "short": f"{_month(payment)}: {name.lower()}"}
+        if stage == "write":
+            progress = document(payment.file, user, issue.kind)
+            if progress["state"] == "new":
+                continue  # A colleague's draft, or one that was deleted. It isn't suggested to anyone else.
+            yield item(f"{issue.pk}-write", "write", f"Send your {name.lower()}", "You started this one. It can have serious consequences, so get legal advice first.",
+                       document=issue.kind, progress=progress,
+                       decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
+        elif stage == "countdown":
+            ends = issues.countdown_end(issue)
+            until = f"Its notice period ends on {day(ends)}." if ends else "Its notice period starts once you record when they received it."
+            yield item(f"{issue.pk}-countdown", "fixed", f"{name} sent", until, due=None, waiting=True, ends_on=ends, **base)
+        else:
+            text = issues.NOT_FIXED[issue.kind] if stage == "ended" else "The notice period has ended."
+            yield item(f"{issue.pk}-check", "fixed", f"{name}: has it been put right?", text, ended=True, not_fixed=stage == "ended", **base)
+        rule = issues.rule_needed(issue)
+        if rule:
+            yield item(f"rule-{rule}", "contract_date", "", rule=rule, **base)
+
+
+def payment_ref(payment):
+    return {"id": str(payment.pk), "title": f"{_month(payment)} payment", "month": _month(payment)}
+
+
+# A question about an email answers the step it's about, so only the question shows. Money received may be only part of
+# what's owed, so late payment always shows too.
+ANSWERS = {T.STATEMENT_SENT: "statement", T.IPC_RECEIVED: "ipc"}
+
+
+def for_payment(payment, user, cards=None):
+    """What one payment needs now, most urgent first."""
+    if cards is None:
+        cards = [c for c in payment_cards(payment.project, user) if c.payment_id == payment.pk or c.event_id == payment.file_id]
+    answered = {ANSWERS.get(c.type) for c in cards}
+    entries = [item(str(c.pk), "card", (data := suggestions.card(c, user))["title"], data["reason"], card=data, payment=payment_ref(payment),
+                    short=f"{_month(payment)}: {data['title'][0].lower()}{data['title'][1:]}") for c in cards]
+    entries += [s for s in _payment_steps(payment) if s["kind"] not in answered]
+    entries += list(_warning_steps(payment, user))
+    entries += [{**e, "payment": payment_ref(payment), "short": e["title"]} for e in _loose_due_dates(payment.file, user, set())]
+    return {"items": sorted(entries, key=order), "settled": []}
+
+
+def payment_cards(project, user):
+    """Suggestions about payment emails. The other payment cards only repeat a step."""
+    return [s for s in suggestions.pending(project, user) if s.type in (*ANSWERS, T.PAYMENT_RECEIVED, T.MARK_SENT) and (s.payment_id or (s.event_id and s.event.is_payment))]
+
+
+def for_payments(project, user):
+    """The most urgent thing on each payment that isn't just waiting, most urgent payment first."""
+    cards = payment_cards(project, user)
+    top = []
+    for payment in Payment.objects.filter(project=project).select_related("project", "file"):
+        mine = [c for c in cards if c.payment_id == payment.pk or c.event_id == payment.file_id]
+        found = [e for e in for_payment(payment, user, mine)["items"] if not e["waiting"]]
+        if found:
+            top.append({**found[0], "more": len(found) - 1})
+    return sorted(top, key=order)

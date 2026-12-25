@@ -22,6 +22,11 @@ export const EVENT_MILESTONES: Record<string, string> = {
   claim_rejected: "Claim rejected", no_claim_needed: "No claim needed", settled: "Settled", reopened: "Reopened",
 };
 
+/** Once a notice about payment has run its course. */
+export const PAYMENT_MILESTONES: Record<string, string> = {
+  work_suspended: "Work suspended", work_resumed: "Work resumed", contract_terminated: "Contract terminated",
+};
+
 /**
  * Mark as sent: Threadline never sends anything, so the person says when it went and how. From a published document,
  * the kind and title are known; from a sent email or letter, they say what it was.

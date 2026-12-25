@@ -256,6 +256,16 @@ class EventPublishedView(ProjectAPIView):
         return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, event)])
 
 
+class PaymentPublishedView(PaymentDraftsView):
+    """The same, on a payment."""
+
+    http_method_names = ["get", "options"]
+
+    def get(self, request, project_id, payment_id):
+        file = self.get_payment(payment_id).file
+        return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, file)])
+
+
 class PublicationView(ProjectAPIView):
     def get_publication(self, publication_id):
         return get_object_or_404(Publication.objects.select_related("draft"), pk=publication_id, project=self.project)

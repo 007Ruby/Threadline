@@ -59,3 +59,9 @@ export function dueWords(iso: string, today: Date = new Date()): string {
   const { text } = timeLeft(iso, today);
   return text.startsWith("in ") ? `due ${text}` : text;
 }
+
+/** "October", or "October 2025" once it isn't this year. */
+export function monthName(iso: string, today: Date = new Date()): string {
+  const date = parseIso(iso);
+  return date.toLocaleDateString("en-GB", { month: "long", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
+}

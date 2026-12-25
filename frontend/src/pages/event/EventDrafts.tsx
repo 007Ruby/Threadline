@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { projectPath, useEventDrafts, useEventPublished, useProjectMutation } from "../../api/queries";
+import { projectPath, useDrafts, useProjectMutation, usePublished } from "../../api/queries";
 import { HoldButton } from "../../app/HoldButton";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
@@ -26,11 +26,11 @@ export function WriteButtons({ eventId }: { eventId: string }) {
   );
 }
 
-/** Your drafts on this event, which only you can see, and what's been published, which everyone can. Folded away. */
-export function EventDocuments({ eventId, readOnly = false }: { eventId: string; readOnly?: boolean }) {
+/** Your drafts on an event or payment (home), which only you can see, and what's been published, which everyone can. Folded away. */
+export function Documents({ home, readOnly = false }: { home: string; readOnly?: boolean }) {
   const project = useProject();
-  const drafts = useEventDrafts(project.id, eventId);
-  const published = useEventPublished(project.id, eventId).data ?? [];
+  const drafts = useDrafts(project.id, home);
+  const published = usePublished(project.id, home).data ?? [];
   const remove = useProjectMutation(project.id, (draftId: string) => sendJson(projectPath(project.id, `drafts/${draftId}/`), "DELETE"));
   const mine = readOnly ? [] : drafts.data ?? [];
   if (drafts.isError) return <Failed error={drafts.error} />;

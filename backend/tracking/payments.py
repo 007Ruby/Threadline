@@ -21,10 +21,6 @@ from records.visibility import link_shared
 from tracking.models import ContractDate, Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
 from tracking.rules import STARTS
 
-STEPS = [
-    ("statement_due", "Statement due"), ("statement_sent", "Statement sent"), ("waiting_ipc", "Waiting for the IPC"),
-    ("certified", "Certified"), ("tax_invoice", "Tax invoice"), ("waiting_payment", "Waiting for payment"), ("paid", "Paid"),
-]
 DEDUCTIONS = [k for k in PaymentLine.Kind.values if k != PaymentLine.Kind.REFUSED]
 ZERO = Decimal("0")
 
@@ -101,7 +97,7 @@ def stage(payment):
         return "statement_due"
     if payment.certified_on is None:
         return "waiting_ipc"
-    if invoice(payment) is None:
+    if invoice(payment) is None and not payment.invoice_not_needed:
         return "tax_invoice"
     return "waiting_payment"
 
@@ -239,6 +235,24 @@ def record_invoice(actor, payment, sent_on, item=None):
 
 
 @transaction.atomic
+def need_invoice(actor, payment, needed):
+    """Some payments need no tax invoice. Saying so moves the payment on, and can be undone."""
+    payment.invoice_not_needed = not needed
+    payment.save(update_fields=["invoice_not_needed", "updated_at"])
+    record_audit(actor, "payment.invoice_needed", payment, needed=needed)
+    return payment
+
+
+@transaction.atomic
+def start_month(actor, project, month):
+    """Add a payment by hand, such as an earlier month from before the project was in Threadline."""
+    payment, created = Payment.objects.get_or_create(project=project, month=month_start(month))
+    if created:
+        record_audit(actor, "payment.created", payment, company=project.company, month=str(payment.month))
+    return payment
+
+
+@transaction.atomic
 def record_receipt(actor, payment, received_on, amount, item=None):
     """Money in. A part payment keeps the payment open."""
     receipt = PaymentReceipt.objects.create(payment=payment, amount=_amount(amount), received_on=received_on, added_by=actor)
@@ -261,8 +275,9 @@ def close(actor, payment):
 
 @transaction.atomic
 def decide_refused(actor, line, decision):
-    """Accept the refusal, ask again later, or pursue it in an event (made here, linked to the payment)."""
-    if line.kind != PaymentLine.Kind.REFUSED or decision not in PaymentLine.Decision.values or decision == "open":
+    """Accept the refusal, ask again later, or pursue it in an event (made here, linked to the payment). "open" undoes it."""
+    undoing = decision == PaymentLine.Decision.OPEN and line.decision != PaymentLine.Decision.EVENT
+    if line.kind != PaymentLine.Kind.REFUSED or decision not in PaymentLine.Decision.values or (decision == "open" and not undoing):
         raise ValidationError({"decision": "Choose accept, ask again later or open an event."})
     line.decision = decision
     line.save(update_fields=["decision", "updated_at"])
@@ -285,27 +300,12 @@ def open_event(actor, payment, title):
     return payment.event
 
 
-def trail(payment):
-    rows = [{"date": s.sent_on, "kind": "sent", "title": s.title, "detail": s.get_kind_display()} for s in payment.sent_records.all()]
-    rows += [{"date": m.on_date, "kind": "milestone", "title": m.get_kind_display(), "detail": "Milestone"}
-             for m in payment.milestones.filter(undone_at__isnull=True)]
-    rows += [{"date": r.received_on, "kind": "received", "title": f"Payment received: {r.amount}", "detail": "Received"} for r in payment.receipts.all()]
-    return sorted(rows, key=lambda row: row["date"], reverse=True)
-
-
 def timeline(payment, user):
     """Everything on the payment this person can see, in the same shape as an event's trail."""
     from records.selectors import build_timeline
     from tracking.trail import extend
 
     return extend(payment.file, user, build_timeline(payment.file, user))
-
-
-def warnings(payment):
-    """Its notices of suspension and termination, each with its countdown and next step."""
-    from tracking.issues import WARNING_RULES, data as issue_data
-
-    return [issue_data(issue) for issue in payment.file.issues.filter(kind__in=WARNING_RULES).order_by("created_at")]
 
 
 def matching(item, create=False):
@@ -365,8 +365,6 @@ def _words(day):
 
 def data(payment, full=False):
     current = stage(payment)
-    keys = [key for key, _ in STEPS]
-    position = keys.index(current) if current != "waiting_ipc" else keys.index("waiting_ipc")
     due = due_dates(payment)
     deductions = payment.lines.exclude(kind=PaymentLine.Kind.REFUSED)
     result = {
@@ -381,12 +379,16 @@ def data(payment, full=False):
     # A follow-up answers the email being chased, where Draft response is.
     result["follow_up_item_id"] = str(chased.item_id) if chased and chased.item_id else None
     if full:
+        sent, tax_invoice = statement(payment), invoice(payment)
         result.update(
-            steps=[{"key": k, "label": label, "done": i < position, "current": i == position} for i, (k, label) in enumerate(STEPS)],
+            # When each step happened, for the line across the top.
+            dates={"statement": sent.sent_on if sent else None, "statement_received": sent.received_on if sent else None,
+                   "certified": payment.certified_on, "invoice": tax_invoice.sent_on if tax_invoice else None, "paid": payment.closed_on},
+            invoice_not_needed=payment.invoice_not_needed, event_title=payment.event.title if payment.event_id else None,
             deductions=[{"id": str(l.pk), "kind": l.kind, "label": l.get_kind_display(), "amount": l.amount} for l in deductions],
             refused_lines=[{"id": str(l.pk), "amount": l.amount, "decision": l.decision, "decision_label": l.get_decision_display()}
                            for l in payment.lines.filter(kind=PaymentLine.Kind.REFUSED)],
             why=explain(payment, RULE_FOR_STAGE[current]) if current in RULE_FOR_STAGE else None,
-            trail=trail(payment), closed_on=payment.closed_on,
+            closed_on=payment.closed_on,
         )
     return result

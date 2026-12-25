@@ -19,6 +19,7 @@ urlpatterns = [
     path("published/<uuid:publication_id>/approval/", api.PublicationApprovalView.as_view()),
     path("drafts/<uuid:draft_id>/history/", api.HistoryView.as_view()),
     path("events/<uuid:event_id>/published/", api.EventPublishedView.as_view()),
+    path("payments/<uuid:payment_id>/published/", api.PaymentPublishedView.as_view()),
     path("published/<uuid:publication_id>/", api.PublicationView.as_view()),
     path("published/<uuid:publication_id>/sent-version/", api.SentVersionView.as_view()),
     path("published/<uuid:publication_id>/download/", api.DownloadView.as_view()),

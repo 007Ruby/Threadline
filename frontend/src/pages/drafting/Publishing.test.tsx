@@ -125,9 +125,9 @@ test("colleagues read the published page but can't add the sent version", async 
 });
 
 test("everyone sees what's published on the event", async () => {
-  const { EventDocuments } = await import("../event/EventDrafts");
+  const { Documents } = await import("../event/EventDrafts");
   stubApi({ [`GET ${P}/events/e1/drafts/`]: [], [`GET ${P}/events/e1/published/`]: [{ ...PUBLISHED, mine: false, draft_id: null, sections: undefined, facts: undefined, sent_version: { id: "s1", title: "Sent" } }] });
-  renderInProject(<EventDocuments eventId="e1" />);
+  renderInProject(<Documents home="events/e1" />);
   expect(await screen.findByRole("link", { name: "Claim: TC-1 breakdown" })).toHaveAttribute("href", "/published/pub1");
   const list = screen.getByText("Drafts and published documents (1)").closest("details");
   expect(list).toHaveTextContent(/published by Ruby on .*, version 1, sent version added/);

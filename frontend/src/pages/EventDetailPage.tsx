@@ -7,7 +7,7 @@ import { References } from "../app/References";
 import { Failed, Loading } from "../app/Status";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
-import { EventDocuments, WriteButtons } from "./event/EventDrafts";
+import { Documents, WriteButtons } from "./event/EventDrafts";
 import { EventNext } from "./event/EventNext";
 import { AddDueDateForm, AddMilestoneForm, AddNoteForm, DOCUMENT_KINDS, MarkSentForm } from "./event/TrailActions";
 import { AddPanel } from "./trail/AddPanel";
@@ -80,7 +80,7 @@ export function EventDetailPage() {
       </header>
       {!binned && <EventNext eventId={event.id} onClose={close} />}
       {!binned && <WriteButtons eventId={event.id} />}
-      <EventDocuments eventId={event.id} readOnly={binned} />
+      <Documents home={home} readOnly={binned} />
       <section className="happened" aria-label="What's happened">
         {binned ? <h2>What's happened</h2> : (
           <AddPanel

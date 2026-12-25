@@ -108,14 +108,14 @@ export function usePayment(projectId: string, paymentId: string | null) {
   });
 }
 
-export const useEventDrafts = (projectId: string, eventId: string) =>
-  useProjectQuery<DraftSummary[]>(projectId, `events/${eventId}/drafts/`);
+// home is where they belong: "events/<id>" or "payments/<id>".
+export const useDrafts = (projectId: string, home: string) => useProjectQuery<DraftSummary[]>(projectId, `${home}/drafts/`);
 
 export const useItemResponses = (projectId: string, itemId: string, enabled: boolean) =>
   useProjectQuery<DraftSummary[]>(projectId, `items/${itemId}/responses/`, enabled);
 
 export const useDraftHistory = (projectId: string, draftId: string) => useProjectQuery<HistoryEntry[]>(projectId, `drafts/${draftId}/history/`);
-export const useEventPublished = (projectId: string, eventId: string) => useProjectQuery<Publication[]>(projectId, `events/${eventId}/published/`);
+export const usePublished = (projectId: string, home: string) => useProjectQuery<Publication[]>(projectId, `${home}/published/`);
 export const usePublication = (projectId: string, publicationId: string) => useProjectQuery<Publication>(projectId, `published/${publicationId}/`);
 
 const DRAFT_POLL_MS = 1500;
