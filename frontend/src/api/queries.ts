@@ -15,6 +15,7 @@ import type {
   HistoryEntry,
   DueDateSource,
   EventDetail,
+  EventIssues,
   EventSummary,
   Forwarding,
   Item,
@@ -83,6 +84,8 @@ export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId
 export const useContractDates = (projectId: string) => useProjectQuery<ContractDates>(projectId, "contract-dates/");
 export const useCompanyDomains = () =>
   useQuery({ queryKey: ["company-domains"], queryFn: () => api<CompanyDomains>("/api/auth/company/domains/") });
+
+export const useEventIssues = (projectId: string, eventId: string) => useProjectQuery<EventIssues>(projectId, `events/${eventId}/issues/`);
 
 export const useEventDrafts = (projectId: string, eventId: string) =>
   useProjectQuery<DraftSummary[]>(projectId, `events/${eventId}/drafts/`);

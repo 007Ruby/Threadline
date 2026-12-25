@@ -505,3 +505,35 @@ export interface DueDateMove {
   from: string | null;
   to: string | null;
 }
+
+export interface IssueStep {
+  key: string;
+  label: string;
+  done: boolean;
+  current: boolean;
+}
+
+export interface Issue {
+  id: string;
+  kind: "notice" | "question";
+  kind_label: string;
+  stage: string;
+  steps: IssueStep[];
+  next_step: string;
+  aware_on: string | null;
+  aware_confirmed: boolean;
+  wants_claim: boolean | null;
+  rejection_disputed: boolean;
+  outcome: string | null;
+  outcome_label: string | null;
+  settled_by: string | null;
+  settled_on: string | null;
+  // A contract date the current step needs that nobody has confirmed yet.
+  rule_needed: string | null;
+  due: { id: string; action: string; due_date: string | null; status: "open" | "done" | "not_applicable" }[];
+}
+
+export interface EventIssues {
+  issues: Issue[];
+  all_settled: boolean;
+}

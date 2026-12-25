@@ -10,6 +10,7 @@ import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
 import { EventDrafts, WriteButtons } from "./event/EventDrafts";
+import { Issues } from "./event/Issues";
 import { AddMilestoneForm, MarkAsDocument, MarkSentForm, MilestoneActions, PublishedRowActions, SentDetails } from "./event/TrailActions";
 import { EventPublished } from "./event/EventPublished";
 import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
@@ -445,6 +446,7 @@ export function EventDetailPage() {
             {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
           </section>
         )}
+        <Issues eventId={event.id} eventOpen={event.status === "open" && !binned} onClose={() => setStatus.mutate("closed")} />
         <EventPublished eventId={event.id} />
         {!binned && <EventDrafts eventId={event.id} />}
         {!binned && <div className="event-add">
