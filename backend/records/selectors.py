@@ -180,7 +180,7 @@ def build_timeline(event, user):
     """Everything that has happened on an event, as far as the person can see, newest first. What's due is in What's next."""
     links = list(
         event.item_links.filter(unlinked_at__isnull=True).filter(link_visible_to(user))
-        .select_related("item", "item__email", "item__owner")
+        .select_related("item", "item__email", "item__owner").prefetch_related("item__attachments")
     )
     also_in = _other_events(event, [link.item_id for link in links])
     entries = [
@@ -199,6 +199,7 @@ def build_timeline(event, user):
             "owner": _person_name(link.item.owner),
             "mine": link.item.owner_id == user.pk,
             "private": link.item.private,
+            "files": [{"id": str(a.pk), "filename": a.filename} for a in link.item.attachments.all()],
         }
         for link in links
     ]

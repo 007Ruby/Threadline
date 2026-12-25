@@ -12,8 +12,10 @@ from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import suggest_due_dates
 from records import selectors, services
+from records.attachments import store_attachments
 from records.models import AISuggestion, Attachment, Deadline, Event, Item, ItemEventLink
 from records.triage import suggest_placement
+from records.visibility import visible_items
 from records.serializers import (
     DeadlineCreateSerializer,
     DeadlineSerializer,
@@ -29,6 +31,9 @@ from records.serializers import (
 from tracking.models import Payment
 from tracking.suggest_ai import refresh_event_suggestions
 from tracking.trail import extend as extend_trail
+
+
+MAX_NOTE_BYTES = 25 * 1024 * 1024  # The same limit as an email.
 
 
 class EventListView(ProjectAPIView):
@@ -97,12 +102,24 @@ class EventRestoreView(EventDetailView):
         return Response(EventSerializer(services.restore_event(request.user, event)).data)
 
 
+def _uploads(request):
+    """Files added with a note, as (name, type, bytes). Each is kept as it was and read, like an email's attachment."""
+    files = request.FILES.getlist("file")
+    if sum(upload.size for upload in files) > MAX_NOTE_BYTES:
+        raise ValidationError({"file": "Choose files up to 25 MB in total."})
+    return [(upload.name, upload.content_type, upload.read()) for upload in files]
+
+
 class EventActionView(EventDetailView):
+    """A note about something that happened, with any files that go with it."""
+
     def post(self, request, project_id, event_id):
         serializer = ItemWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         event = self.get_event(event_id)
-        services.record_action(request.user, event, **serializer.validated_data)
+        files = _uploads(request)
+        item = services.record_action(request.user, event, **serializer.validated_data)
+        store_attachments(item, files)
         # An action can call for a notice or another step, so look for suggestions.
         run_after_commit(refresh_event_suggestions, str(event.pk))
         return Response(status=201)
@@ -228,7 +245,8 @@ class AttachmentDownloadView(ItemActionView):
     """Download an attachment as it arrived. Always as a download, never shown in the page, so a file can't run code."""
 
     def get(self, request, project_id, item_id, attachment_id):
-        item = self.get_item(item_id)
+        # Notes on an event have files too, so this looks at everything the person can see, not only inbox items.
+        item = get_object_or_404(visible_items(request.user, self.project), pk=item_id)
         attachment = get_object_or_404(Attachment, pk=attachment_id, item=item)
         response = FileResponse(attachment.file.open("rb"), as_attachment=True, filename=attachment.filename)
         response["Content-Type"] = "application/octet-stream"
