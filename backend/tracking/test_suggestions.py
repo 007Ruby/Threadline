@@ -12,8 +12,8 @@ from core.ai import FakeProvider
 from projects.models import ProjectMembership
 from records import services
 from records.models import AISuggestion, Deadline
-from tracking import suggestions
-from tracking.models import Issue
+from tracking import suggestions, whats_next
+from tracking.models import Issue, SentRecord
 from tracking.suggest_ai import suggest_for_event
 
 FIXTURE = Path(__file__).resolve().parent.parent / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
@@ -153,11 +153,11 @@ def test_today_pins_overdue_and_contract_deadlines(site, user, project):
     assert [d["pinned"] for d in deadlines] == [True, True, False]  # Overdue, contract deadline, then the rest.
 
 
-def test_late_replies_are_found_by_code(site, user, project):
+def test_a_late_answer_to_an_rfi_comes_first(site, user, project):
     event, _ = site
     issue = Issue.objects.create(project=project, event=event, kind="question", started_by=user)
+    issue.rfi = SentRecord.objects.create(project=project, event=event, kind="rfi", title="RFI 12", sent_on=date(2026, 11, 1), marked_by=user)
+    issue.save()
     Deadline.objects.create(event=event, issue=issue, action="Reply to the RFI", start_date=date(2026, 11, 1), period_days=7, confirmed_by=user, contract_rule="rfi_reply")
-    from django.core.management import call_command
-
-    call_command("daily_check")
-    assert AISuggestion.objects.filter(type="late_reply_follow_up", issue=issue).count() == 1
+    entry = next(e for e in whats_next.for_event(event, user)["items"] if e["kind"] == "answer")
+    assert entry["due_date"] == date(2026, 11, 8) and not entry["waiting"]

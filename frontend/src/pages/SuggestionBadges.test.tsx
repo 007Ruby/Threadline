@@ -29,7 +29,7 @@ test("cards say how many suggestions are waiting", async () => {
 
 test("a card with suggestions opens the event at them", async () => {
   renderList();
-  expect(await screen.findByRole("link", { name: /Access road closure/ })).toHaveAttribute("href", "/events/e2#suggestions");
+  expect(await screen.findByRole("link", { name: /Access road closure/ })).toHaveAttribute("href", "/events/e2#next");
   expect(screen.getByRole("link", { name: /Crane/ })).toHaveAttribute("href", "/events/e1");
 });
 

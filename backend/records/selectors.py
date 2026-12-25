@@ -177,10 +177,10 @@ def _other_events(event, item_ids):
 
 
 def build_timeline(event, user):
-    """Everything on an event the person can see, newest first, ordered by when it happened."""
+    """Everything that has happened on an event, as far as the person can see, newest first. What's due is in What's next."""
     links = list(
         event.item_links.filter(unlinked_at__isnull=True).filter(link_visible_to(user))
-        .select_related("item", "item__email", "item__owner")
+        .select_related("item", "item__email", "item__owner").prefetch_related("item__attachments")
     )
     also_in = _other_events(event, [link.item_id for link in links])
     entries = [
@@ -199,25 +199,10 @@ def build_timeline(event, user):
             "owner": _person_name(link.item.owner),
             "mine": link.item.owner_id == user.pk,
             "private": link.item.private,
+            "files": [{"id": str(a.pk), "filename": a.filename} for a in link.item.attachments.all()],
         }
         for link in links
     ]
-    for deadline in event.deadlines.exclude(due_date=None):
-        entries.append(
-            {
-                "id": str(deadline.pk),
-                "kind": "deadline",
-                "date": deadline.due_date,
-                "title": deadline.action,
-                "body": f"{deadline.period_days} {deadline.get_day_basis_display().lower()} from {deadline.start_date}.",
-                "responds_to_id": None,
-                "status": deadline.status,
-                "status_reason": deadline.status_reason,
-                "origin": "ai" if deadline.suggestion_id else "manual",
-                # Set when a person changed the date by hand, so the calculated one can be offered back.
-                "calculated_date": deadline.calculated_due_date if deadline.due_date_override else None,
-            }
-        )
     return sorted(entries, key=lambda entry: entry["date"], reverse=True)
 
 

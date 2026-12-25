@@ -64,9 +64,9 @@ test("a binned event opens read-only, with a way to restore it", async () => {
   renderEvent();
   const banner = await screen.findByRole("note");
   expect(banner).toHaveTextContent("This event is in the Bin");
-  expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Bin" })).toHaveAttribute("href", "/bin");
+  expect(screen.getByRole("link", { name: "Back to the Bin" })).toHaveAttribute("href", "/bin");
   expect(screen.queryByRole("button", { name: "Close event" })).not.toBeInTheDocument();
-  expect(screen.queryByText("Record an action")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
   await userEvent.click(within(banner).getByRole("button", { name: "Restore" }));
   expect(api.sent(`POST ${P}/events/e1/restore/`)).toHaveLength(1);
 });

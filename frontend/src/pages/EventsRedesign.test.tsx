@@ -14,8 +14,7 @@ const card = (id: string, title: string, next_due: string | null, extra = {}) =>
 const DETAIL = {
   id: "e1", title: "Groundwater", description: "Water at -4.2 m.", occurred_on: null, status: "open",
   timeline: [
-    { id: "d1", kind: "deadline", date: "2026-12-30", title: "Submit detailed claim", body: "", responds_to_id: null, status: "open", origin: "ai" },
-    { id: "m1", kind: "email", date: "2026-12-10", title: "Minutes 18", body: "", responds_to_id: null, status: null, direction: "received", also_in: [{ id: "e2", title: "EI-044" }] },
+    { id: "m1", kind: "email", date: "2026-12-10", title: "Minutes 18", body: "", responds_to_id: null, status: null, direction: "received", party: "Layla Nasser <l.nasser@engineer.example>", also_in: [{ id: "e2", title: "EI-044" }] },
     { id: "s1", kind: "email", date: "2026-11-20", title: "Our notice", body: "", responds_to_id: null, status: null, direction: "sent", also_in: [] },
     { id: "a1", kind: "action", date: "2026-11-19", title: "Pumps mobilised", body: "", responds_to_id: null, status: null, also_in: [] },
   ],
@@ -68,26 +67,30 @@ test("sorting is one tap on a segmented control", async () => {
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Sooner", "Later"]);
 });
 
-test("the event page shows where it sits and sums up the event", async () => {
+test("Close event and Move to Bin sit at the top, across from the way back", async () => {
   stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
   renderAt("/events/e1");
-  const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
-  expect(within(crumbs).getByRole("link", { name: "Events" })).toHaveAttribute("href", "/events");
-  const stat = (name: string) => screen.getByText(name).nextElementSibling;
-  expect(stat("Records")).toHaveTextContent("3");
-  expect(stat("Open due dates")).toHaveTextContent("1");
-  expect(stat("Next due")).toHaveTextContent("30 Dec 2026 in 20 days");
+  const top = (await screen.findByRole("link", { name: "All events" })).parentElement!;
+  expect(within(top).getByRole("button", { name: "Close event" })).toBeInTheDocument();
+  expect(within(top).getByRole("button", { name: "Hold to move this event to the Bin" })).toBeInTheDocument();
 });
 
-test("the timeline is grouped by month and labels each record", async () => {
+test("What's happened says what each record is and who it's with, and nothing about what's due", async () => {
   stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
   renderAt("/events/e1");
-  const december = await screen.findByRole("region", { name: "December 2026" });
-  expect(within(december).getByRole("button", { name: /Received Minutes 18/ })).toBeInTheDocument();
-  expect(within(december).getByRole("button", { name: /Due date Due: Submit detailed claim in 20 days/ })).toBeInTheDocument();
-  const november = screen.getByRole("region", { name: "November 2026" });
-  expect(within(november).getByRole("button", { name: /Sent Our notice/ })).toBeInTheDocument();
-  expect(within(november).getByRole("button", { name: /Action Pumps mobilised/ })).toBeInTheDocument();
+  const trail = await screen.findByRole("region", { name: "What's happened" });
+  expect(within(trail).getByRole("button", { name: /10 December · Received from Layla Nasser Minutes 18/ })).toBeInTheDocument();
+  expect(within(trail).getByRole("button", { name: /20 November · Sent Our notice/ })).toBeInTheDocument();
+  expect(within(trail).getByRole("button", { name: /19 November · Note Pumps mobilised/ })).toBeInTheDocument();
+  expect(within(trail).queryByText(/due/i)).not.toBeInTheDocument();
+});
+
+test("there is no issues tracker, status bar or record picker", async () => {
+  stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
+  renderAt("/events/e1");
+  await screen.findByRole("region", { name: "What's happened" });
+  expect(screen.queryByRole("region", { name: "Issues" })).not.toBeInTheDocument();
+  for (const gone of [/must be included/, "Open due dates", "Records"]) expect(screen.queryByText(gone)).not.toBeInTheDocument();
 });
 
 test("a record filed under other events links to them", async () => {
@@ -98,12 +101,14 @@ test("a record filed under other events links to them", async () => {
   expect(other.closest("li")).toHaveAttribute("id", "item-m1");
 });
 
-test("adding an action or a due date opens from a button", async () => {
+test("one Add button offers everything, one form at a time", async () => {
   stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
   renderAt("/events/e1");
-  const action = (await screen.findByText("Record an action")).closest("details")!;
-  expect(action).not.toHaveAttribute("open");
-  await userEvent.click(screen.getByText("Record an action"));
-  expect(action).toHaveAttribute("open");
-  expect(within(action).getByLabelText("What happened")).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  const choices = screen.getByRole("group", { name: "What do you want to add?" });
+  expect(within(choices).getAllByRole("button").map((button) => button.textContent)).toEqual(["A note or file", "Something you sent", "A milestone", "A due date"]);
+  await userEvent.click(within(choices).getByRole("button", { name: "A milestone" }));
+  expect(screen.getByRole("form", { name: "Add a milestone" })).toBeInTheDocument();
+  await userEvent.click(within(choices).getByRole("button", { name: "A due date" }));
+  expect(screen.queryByRole("form", { name: "Add a milestone" })).not.toBeInTheDocument();
 });

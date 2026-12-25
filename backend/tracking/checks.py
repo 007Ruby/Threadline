@@ -3,44 +3,17 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from records.models import AISuggestion, Deadline, EmailDetail, Event, ItemEventLink
+from records.models import AISuggestion, EmailDetail, Event, ItemEventLink
 from records.visibility import link_shared
-from tracking import issues, suggestions
-from tracking.models import Issue, SentRecord
+from tracking import suggestions
+from tracking.models import SentRecord
 
 T = AISuggestion.Type
-CLAIM_WARNING_DAYS = 14
+WARNING_DAYS = 14
 
 
 def _source(sent):
     return [{"item_id": str(sent.item_id), "quote": ""}] if sent and sent.item_id else []
-
-
-def check_issue(issue, today):
-    event = issue.event
-    if issue.kind == Issue.Kind.NOTICE and issue.notice_id and issue.wants_claim is None:
-        suggestions.propose(event, T.WANT_CLAIM, sources=_source(issue.notice), issue=issue, ai_values={"wants_claim": "yes"},
-                            reason="The notice is marked as sent. Decide whether to go on to a detailed claim.")
-    if issue.kind == Issue.Kind.NOTICE and issue.wants_claim is not False and issue.detailed_claim_id is None:
-        due = issue.deadlines.filter(contract_rule="detailed_claim", status=Deadline.Status.OPEN, due_date__lte=today + timedelta(days=CLAIM_WARNING_DAYS)).first()
-        if due:
-            suggestions.propose(event, T.DETAILED_CLAIM_DUE, sources=_source(issue.notice), issue=issue, key=str(due.pk),
-                                reason=f"The detailed claim is due on {due.due_date:%d %B %Y}.")
-    due = issue.deadlines.filter(contract_rule="interim_claims", status=Deadline.Status.OPEN, due_date__lte=today + timedelta(days=CLAIM_WARNING_DAYS)).first()
-    if due:
-        suggestions.propose(event, T.INTERIM_CLAIM_DUE, sources=_source(issue.last_interim or issue.detailed_claim), issue=issue, key=str(due.pk),
-                            reason=f"The next interim claim is due on {due.due_date:%d %B %Y}.")
-    if issue.kind == Issue.Kind.NOTICE and issues.stage(issue) == "final_claim":
-        # Suggested as soon as the effects end, whatever the period, so the final claim is never missed.
-        due = issue.deadlines.filter(contract_rule="final_claim", status=Deadline.Status.OPEN).first()
-        when = f" It's due on {due.due_date:%d %B %Y}." if due else ""
-        suggestions.propose(event, T.FINAL_CLAIM_DUE, sources=_source(issue.last_interim or issue.detailed_claim), issue=issue,
-                            reason=f"The effects have ended, so the final claim is next.{when}")
-    late = issue.deadlines.filter(contract_rule__in=["engineer_reply", "rfi_reply"], status=Deadline.Status.OPEN, due_date__lt=today).first()
-    if late:
-        sent = issue.detailed_claim or issue.rfi
-        suggestions.propose(event, T.LATE_REPLY, sources=_source(sent), issue=issue, key=str(late.pk),
-                            reason=f"The reply was due on {late.due_date:%d %B %Y} and nothing is recorded as answering it.")
 
 
 def check_unsent(event):
@@ -61,24 +34,33 @@ def check_unsent(event):
             return
 
 
-def close_stale(project):
-    """A card about a due date goes once that date is done or no longer applies: it was about that date only."""
-    stale = AISuggestion.objects.filter(project=project, status=AISuggestion.Status.PENDING, payload__has_key="key",
-                                        type__in=[T.DETAILED_CLAIM_DUE, T.INTERIM_CLAIM_DUE, T.LATE_REPLY])
-    for card in stale:
-        if not Deadline.objects.filter(pk=card.payload["key"], status=Deadline.Status.OPEN).exists():
-            card.status, card.dismiss_reason, card.decided_at = AISuggestion.Status.REJECTED, "resolved", timezone.now()
-            card.save(update_fields=["status", "dismiss_reason", "decided_at"])
+def check_notice(event):
+    """A sent email that says it's a notice, on an event with no notice recorded: ask whether it is the notice."""
+    if SentRecord.objects.filter(event=event, kind=SentRecord.Kind.NOTICE).exists():
+        return
+    links = ItemEventLink.objects.filter(
+        event=event, unlinked_at__isnull=True, item__email__direction=EmailDetail.Direction.SENT, item__title__iregex=r"\mnotice\M",
+        item__responds_to__isnull=True, item__sent_record__isnull=True,
+    ).filter(link_shared())
+    link = links.select_related("item").order_by("item__occurred_at").first()
+    if link is not None:
+        day = link.item.occurred_at.date()
+        suggestions.propose(event, T.MARK_SENT, sources=[{"item_id": str(link.item_id), "quote": ""}], ai_values={"sent_on": day.isoformat()},
+                            payload={"kind": "notice"}, reason=f"You sent “{link.item.title}” on {day.day} {day:%B}.")
+
+
+def check_event(event):
+    """What code can notice on one event."""
+    if event.status == Event.Status.OPEN:
+        check_unsent(event)
+        if not event.is_payment:
+            check_notice(event)
 
 
 def run_checks(project):
-    today = timezone.localdate()
-    close_stale(project)
-    for issue in Issue.objects.filter(project=project, outcome="", event__binned_at__isnull=True).select_related("event", "notice", "detailed_claim", "rfi"):
-        check_issue(issue, today)
     for event in Event.files.filter(project=project, binned_at__isnull=True, status=Event.Status.OPEN):
-        check_unsent(event)
-    check_payments(project, today)
+        check_event(event)
+    check_payments(project, timezone.localdate())
 
 
 def check_payments(project, today):
@@ -91,7 +73,7 @@ def check_payments(project, today):
         current, due = payments.stage(payment), payments.due_dates(payment)
         statement_src = payments.statement(payment)
         source = _source(statement_src)
-        if current == "statement_due" and due["statement"] and due["statement"] <= today + timedelta(days=CLAIM_WARNING_DAYS):
+        if current == "statement_due" and due["statement"] and due["statement"] <= today + timedelta(days=WARNING_DAYS):
             suggestions.propose(None, T.STATEMENT_DUE, sources=[], payment=payment, reason=f"The statement for {payment.month:%B %Y} is due on {due['statement']:%d %B %Y}.")
         if current == "waiting_ipc" and due["ipc"] and due["ipc"] < today:
             suggestions.propose(None, T.IPC_LATE, sources=source, payment=payment, reason=f"The IPC was due on {due['ipc']:%d %B %Y}.")

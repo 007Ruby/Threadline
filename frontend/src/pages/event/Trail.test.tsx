@@ -32,10 +32,8 @@ test("rows say sent or received, who, and milestones stand out", async () => {
     row({ id: "m1", kind: "milestone", title: "Effects ended", date: "2026-12-20" }),
     row({ id: "e1r", kind: "email", direction: "received", title: "TC-1 gearbox", party: "CraneServ" }),
   ]);
-  await screen.findByText("from CraneServ");
-  const rows = within(document.querySelector("ol.timeline") as HTMLElement);
-  expect(rows.getByText("Milestone")).toHaveClass("kind-milestone");
-  expect(rows.getByText("from CraneServ")).toBeInTheDocument();
+  expect(await screen.findByText("15 December · Received from CraneServ")).toBeInTheDocument();
+  expect(screen.getByText("Effects ended")).toHaveClass("is-milestone");
 });
 
 test("a published document waits to be marked as sent, which you do yourself", async () => {
@@ -44,7 +42,7 @@ test("a published document waits to be marked as sent, which you do yourself", a
   });
   await userEvent.click(await screen.findByRole("button", { name: /Published, not marked as sent/ }));
   expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/published/pub1");
-  const rows = within(document.querySelector("ol.timeline") as HTMLElement);
+  const rows = within(document.querySelector("ol.trail") as HTMLElement);
   await userEvent.click(rows.getByRole("button", { name: "Mark as sent" }));
   await userEvent.type(rows.getByLabelText("Sent to"), "Omar Haddad");
   await userEvent.click(rows.getByRole("button", { name: "Mark as sent" }));
@@ -56,7 +54,7 @@ test("a sent email can be marked as the notice", async () => {
     [`POST ${P}/events/e1/sent/`]: { id: "r1" },
   });
   await userEvent.click(await screen.findByRole("button", { name: /Notice TC-1/ }));
-  const rows = within(document.querySelector("ol.timeline") as HTMLElement);
+  const rows = within(document.querySelector("ol.trail") as HTMLElement);
   await userEvent.click(rows.getByRole("button", { name: "Mark as a notice, claim or RFI" }));
   await userEvent.click(rows.getByRole("button", { name: "Mark as sent" }));
   expect(api.sent(`POST ${P}/events/e1/sent/`)[0]).toMatchObject({ kind: "notice", item_id: "s1", sent_on: "2026-12-15" });
@@ -65,7 +63,7 @@ test("a sent email can be marked as the notice", async () => {
 test("a milestone's date can be corrected", async () => {
   const api = open([row({ id: "m1", kind: "milestone", title: "Became aware", date: "2026-12-11" })], { [`PATCH ${P}/milestones/m1/`]: {} });
   await userEvent.click(await screen.findByRole("button", { name: /Became aware/ }));
-  const date = screen.getAllByLabelText("Date").find((input) => (input as HTMLInputElement).value === "2026-12-11")!;
+  const date = screen.getByLabelText("Date");
   await userEvent.clear(date);
   await userEvent.type(date, "2026-12-10");
   await userEvent.click(screen.getByRole("button", { name: "Correct date" }));

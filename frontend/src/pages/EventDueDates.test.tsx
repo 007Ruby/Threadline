@@ -20,8 +20,6 @@ const DETAIL = {
   id: "e1", title: "Drawings delay", description: "", occurred_on: null, status: "open",
   suggested_due_dates: [SUGGESTION],
   timeline: [
-    { id: "d1", kind: "deadline", date: "2026-12-01", title: "Give notice", body: "", responds_to_id: null, status: "open" },
-    { id: "d2", kind: "deadline", date: "2026-11-20", title: "Old step", body: "", responds_to_id: null, status: "done" },
     { id: "m1", kind: "manual", date: "2026-11-01", title: "Site note", body: "Original note", responds_to_id: null, status: null },
   ],
 };
@@ -36,17 +34,14 @@ function renderEvent(routes: Record<string, unknown>, route = "/events/e1") {
   renderInProject(<Routes><Route path="/events/:eventId" element={<EventDetailPage />} /></Routes>, route);
   return api;
 }
-test("only open due dates get a Why? button", async () => {
-  renderEvent({});
-  await screen.findByText("Due: Give notice");
-  expect(screen.getAllByRole("button", { name: "Why is this due?" })).toHaveLength(1);
-});
 test("a manual due date can name the record that starts it", async () => {
   const api = renderEvent({ [`POST ${P}/events/e1/deadlines/`]: {} });
-  await userEvent.type(await screen.findByLabelText("Due action"), "Reply to RFI");
-  await userEvent.selectOptions(screen.getByLabelText("Started by record (optional)"), "Site note");
+  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.click(screen.getByRole("button", { name: "A due date" }));
+  await userEvent.type(screen.getByLabelText("What's due"), "Reply to RFI");
+  await userEvent.selectOptions(screen.getByLabelText("Started by (optional)"), "Site note");
   expect(screen.getByLabelText("Counted from")).toHaveValue("2026-11-01");
-  await userEvent.type(screen.getByLabelText("Calendar days"), "7");
+  await userEvent.type(screen.getByLabelText("Days"), "7");
   await userEvent.click(screen.getByRole("button", { name: "Add due date" }));
   expect(api.sent(`POST ${P}/events/e1/deadlines/`)).toEqual([
     { action: "Reply to RFI", start_date: "2026-11-01", period_days: 7, source_item_id: "m1" },

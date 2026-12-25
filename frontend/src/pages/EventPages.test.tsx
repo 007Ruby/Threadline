@@ -15,7 +15,6 @@ const SUMMARY = [
 const DETAIL = {
   id: "e1", title: "Drawings delay", description: "Late drawings", occurred_on: null, status: "open",
   timeline: [
-    { id: "d1", kind: "deadline", date: "2026-12-01", title: "Give notice", body: "28 calendar days from 2026-11-03.", responds_to_id: null, status: "open" },
     { id: "a1", kind: "action", date: "2026-11-03", title: "Notice sent", body: "Reference 142", responds_to_id: "m1", status: null },
     { id: "m1", kind: "manual", date: "2026-11-01", title: "Site note", body: "Original note", responds_to_id: null, status: null },
   ],
@@ -62,7 +61,7 @@ test("creating an event opens it", async () => {
   await userEvent.type(await screen.findByLabelText("New event title"), "Crane");
   await userEvent.click(screen.getByRole("button", { name: "Create event" }));
   expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Crane" }]);
-  expect(await screen.findByText(/Nothing is linked yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/Nothing yet\. File an email here/)).toBeInTheDocument();
 });
 
 test("items expand, and response links reveal the original", async () => {
@@ -70,7 +69,7 @@ test("items expand, and response links reveal the original", async () => {
   renderAt("/events/e1");
   await userEvent.click(await screen.findByRole("button", { name: /Notice sent/ }));
   expect(screen.getByText("Reference 142")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Site note" }));
+  await userEvent.click(within(screen.getByText(/Written in response to/)).getByRole("button", { name: "Site note" }));
   expect(screen.getByText("Original note")).toBeInTheDocument();
 });
 
@@ -84,33 +83,31 @@ test("a deep link expands the item and removes its highlight after two seconds",
   expect(item).not.toHaveClass("highlighted");
 });
 
-test("an action is sent with its date", async () => {
+test("a note goes with its date and files, then the form closes", async () => {
   const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`POST ${P}/events/e1/actions/`]: {} });
   renderAt("/events/e1");
-  await userEvent.type(await screen.findByLabelText("What happened"), "Letter sent");
-  await userEvent.click(screen.getByRole("button", { name: "Record action" }));
-  expect(api.sent(`POST ${P}/events/e1/actions/`)[0]).toMatchObject({ title: "Letter sent" });
+  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.click(screen.getByRole("button", { name: "A note or file" }));
+  await userEvent.type(screen.getByLabelText("What happened"), "Pumps arrived");
+  await userEvent.upload(screen.getByLabelText("Files (optional)"), new File(["2 pumps"], "delivery.txt"));
+  await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+  const form = api.sent(`POST ${P}/events/e1/actions/`)[0] as FormData;
+  expect(form.get("title")).toBe("Pumps arrived");
+  expect((form.get("file") as File).name).toBe("delivery.txt");
+  expect(screen.queryByLabelText("What happened")).not.toBeInTheDocument();
 });
 
 test("a due date sends its period and not a calculated date", async () => {
   const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`POST ${P}/events/e1/deadlines/`]: {} });
   renderAt("/events/e1");
-  await userEvent.type(await screen.findByLabelText("Due action"), "Notice");
-  await userEvent.type(screen.getByLabelText("Calendar days"), "28");
+  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.click(screen.getByRole("button", { name: "A due date" }));
+  await userEvent.type(screen.getByLabelText("What's due"), "Notice");
+  await userEvent.type(screen.getByLabelText("Days"), "28");
   await userEvent.click(screen.getByRole("button", { name: "Add due date" }));
   const sent = api.sent(`POST ${P}/events/e1/deadlines/`)[0];
   expect(sent).toMatchObject({ action: "Notice", period_days: 28 });
   expect(sent).not.toHaveProperty("due_date");
-});
-
-test("not applicable needs a reason", async () => {
-  const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`PATCH ${P}/deadlines/d1/`]: {} });
-  renderAt("/events/e1?item=d1");
-  const button = await screen.findByRole("button", { name: "Not applicable" });
-  expect(button).toBeDisabled();
-  await userEvent.type(screen.getByLabelText("Reason it doesn't apply"), "Withdrawn");
-  await userEvent.click(button);
-  expect(api.sent(`PATCH ${P}/deadlines/d1/`)).toEqual([{ status: "not_applicable", status_reason: "Withdrawn" }]);
 });
 
 test("an event can be closed", async () => {

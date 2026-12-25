@@ -74,20 +74,62 @@ export interface SentAs {
   received_on: string | null;
   method: string;
   recipient: string;
+  publication_id?: string | null;
+}
+
+/** Everything behind a due date: the clause, the record that started the clock, and the count. */
+export interface DueWhy {
+  clause: { chunk_id: string | null; label: string; quote: string } | null;
+  record: { item_id: string; title: string; date: string; link?: string } | null;
+  start: string | null;
+  start_label: string;
+  days: number | null;
+  basis: string;
+  due: string | null;
+  origin: "ai" | "manual" | "contract";
+}
+
+/** One thing in What's next. A card is a suggestion from an email; the rest are steps worked out by code. */
+export interface NextStep {
+  id: string;
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close";
+  title: string;
+  subject?: string;
+  text: string;
+  due_date: string | null;
+  deadline_id: string | null;
+  // Changed by hand: why.due is the counted date.
+  date_changed: boolean;
+  why: DueWhy | null;
+  // Someone else's turn, so it comes last.
+  waiting: boolean;
+  issue_id?: string;
+  card?: SuggestionCard;
+  document?: string;
+  // Your own document so far. Drafts are private, so colleagues see their own.
+  progress?: { state: "new" | "draft" | "published"; draft_id?: string; publication_id?: string };
+  decline?: { label: string; action: string; body: unknown };
+  can_end_effects?: boolean;
+  disputed?: boolean;
+  aware_on?: string;
+  follow_up_item_id?: string | null;
+  rule?: string;
+}
+
+export interface EventNext {
+  items: NextStep[];
+  settled: { issue_id: string; label: string; on: string | null; kind: string }[];
 }
 
 export interface TimelineEntry {
   id: string;
   // milestone: one line from a fixed list. sent: a document marked as sent. published: published, not marked as sent.
-  kind: "manual" | "action" | "email" | "document" | "deadline" | "milestone" | "sent" | "published" | "receipt";
+  kind: "manual" | "action" | "email" | "document" | "milestone" | "sent" | "published" | "receipt";
   date: string;
   title: string;
   body: string;
   responds_to_id: string | null;
   status: "open" | "done" | "not_applicable" | null;
-  origin?: "ai" | "manual";
-  status_reason?: string;
-  calculated_date?: string | null;
   // Emails only: whether it came in or went out.
   direction?: "received" | "sent" | null;
   // Other events this record is also filed under.
@@ -103,6 +145,7 @@ export interface TimelineEntry {
   milestone_kind?: string;
   document_kind?: string;
   publication_id?: string | null;
+  files?: { id: string; filename: string }[];
 }
 
 export type ReportKind = "due_date_not_applicable" | "due_date_dismissed" | "wrong_source" | "chat_answer";
@@ -554,11 +597,6 @@ export interface Issue {
   due: { id: string; action: string; due_date: string | null; status: "open" | "done" | "not_applicable" }[];
 }
 
-export interface EventIssues {
-  issues: Issue[];
-  all_settled: boolean;
-}
-
 export interface SuggestionEdit {
   key: string;
   label: string;
@@ -573,6 +611,8 @@ export interface SuggestionCard {
   type: string;
   title: string;
   action: string;
+  // "Is this your notice?": which document it asks about.
+  document?: string | null;
   small: boolean;
   reason: string;
   new_evidence: string;

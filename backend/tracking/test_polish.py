@@ -1,14 +1,12 @@
-"""Fixes from the browser check: no due date for a step already sent, and cards that follow their due date."""
-from datetime import date, timedelta
+"""Fixes from the browser check: no due date for a step already sent, and steps that follow what was sent."""
+from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 
 from projects.models import ProjectMembership
 from records import services
-from records.models import AISuggestion
-from tracking import issues, milestones, suggestions
-from tracking.checks import run_checks
+from tracking import issues, milestones, sending, suggestions, whats_next
 from tracking.models import ContractDate, Issue, SentRecord
 
 
@@ -31,25 +29,21 @@ def test_no_due_date_for_a_step_already_sent(issue):
     assert not issue.deadlines.filter(contract_rule__in=["notice", "detailed_claim"]).exists()
 
 
-def test_an_interim_card_closes_when_the_effects_end(issue, user, project):
-    run_checks(project)
-    card = AISuggestion.objects.get(type="interim_claim_due")
+def _subjects(event, user):
+    return [entry.get("subject") for entry in whats_next.for_event(event, user)["items"]]
+
+
+def test_interim_claims_stop_when_the_effects_end(issue, user):
+    assert "Next interim claim" in _subjects(issue.event, user)
     milestones.add(user, issue.event, "effects_ended", timezone.localdate())
-    run_checks(project)
-    card.refresh_from_db()
-    assert card.status == "rejected" and card.dismiss_reason == "resolved"
+    assert "Next interim claim" not in _subjects(issue.event, user) and "Final claim" in _subjects(issue.event, user)
 
 
-def test_the_next_interim_claim_gets_its_own_card(issue, user, project):
-    run_checks(project)
-    first = AISuggestion.objects.get(type="interim_claim_due")
-    suggestions.dismiss(user, first, "already_done", timezone.localdate())  # Records the interim claim as sent.
-    issue.refresh_from_db()
-    issue.deadlines.filter(contract_rule="interim_claims", status="open").update(start_date=date.today() - timedelta(days=25))
-    for deadline in issue.deadlines.filter(contract_rule="interim_claims", status="open"):
-        deadline.save()
-    run_checks(project)
-    assert AISuggestion.objects.filter(type="interim_claim_due", status="pending").exclude(pk=first.pk).exists()
+def test_a_sent_interim_claim_moves_the_date_on(issue, user):
+    before = next(e for e in whats_next.for_event(issue.event, user)["items"] if e.get("subject") == "Next interim claim")
+    sending.mark_sent(user, issue.project, kind="interim_claim", title="Interim 1", sent_on=timezone.localdate(), event=issue.event)
+    after = next(e for e in whats_next.for_event(issue.event, user)["items"] if e.get("subject") == "Next interim claim")
+    assert after["due_date"] > before["due_date"]
 
 
 def test_only_deadline_cards_show_a_due_date(issue, user):

@@ -41,6 +41,7 @@ def extend(event, user, entries):
         row = {
             "sent_id": str(sent.pk), "document_kind": sent.kind, "document_label": sent.get_kind_display(),
             "received_on": sent.received_on, "method": sent.get_method_display(), "recipient": sent.recipient,
+            "publication_id": str(sent.publication_id) if sent.publication_id else None,
         }
         if sent.item_id and str(sent.item_id) in by_id:
             by_id[str(sent.item_id)]["sent_as"] = row  # The email is the document: label its row.
