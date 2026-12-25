@@ -247,6 +247,15 @@ class AISuggestion(ProjectOwnedModel):
         LATE_REPLY = "late_reply_follow_up", "Follow up a late reply"
         INTERIM_CLAIM_DUE = "interim_claim_due", "Interim claim due"
         FINAL_CLAIM_DUE = "final_claim_due", "Final claim due"
+        # Payment cards, all worked out by code.
+        STATEMENT_DUE = "statement_due", "Statement due"
+        STATEMENT_SENT = "statement_sent", "Statement sent"
+        IPC_RECEIVED = "ipc_received", "IPC received"
+        IPC_LATE = "ipc_late", "IPC late"
+        INVOICE_NEEDED = "invoice_needed", "Tax invoice not sent"
+        PAYMENT_RECEIVED = "payment_received", "Payment received"
+        PAYMENT_LATE = "payment_late", "Payment late"
+        REFUSED_WORK = "refused_work", "Refused work to decide"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -264,6 +273,7 @@ class AISuggestion(ProjectOwnedModel):
     decided_at = models.DateTimeField(null=True, blank=True)
     # Suggestion cards (see tracking/suggestions.py). Every one has at least one source: [{"item_id", "quote"}].
     issue = models.ForeignKey("tracking.Issue", null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
+    payment = models.ForeignKey("tracking.Payment", null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
     sources = models.JSONField(default=list, blank=True)
     clause = models.JSONField(default=dict, blank=True)  # {"chunk_id", "label", "quote"} when a contract rule applies.
     # "Threadline says … → Email says …": [{"field", "label", "current", "proposed"}], each one ticked to apply.

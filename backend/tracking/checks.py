@@ -1,4 +1,5 @@
 """Suggestions worked out by code alone, and the daily check. No AI is involved, so these work with the AI off."""
+import re
 from datetime import timedelta
 
 from django.utils import timezone
@@ -67,3 +68,60 @@ def run_checks(project):
         check_issue(issue, today)
     for event in Event.objects.filter(project=project, binned_at__isnull=True, status=Event.Status.OPEN):
         check_unsent(event)
+    check_payments(project, today)
+
+
+# Words that mark a payment email. Code reads these; the AI isn't asked.
+STATEMENT_WORDS = ("statement", "interim payment application", "payment application", "ipa")
+IPC_WORDS = ("interim payment certificate", "payment certificate", "ipc")
+RECEIPT_WORDS = ("remittance", "payment advice", "payment made", "transfer confirmation")
+
+
+def _mentions(item, words):
+    text = f"{item.title} {' '.join(item.references)}".lower()
+    return any(re.search(rf"\b{re.escape(word)}\b", text) for word in words)
+
+
+def check_payments(project, today):
+    from records.models import Item
+    from tracking import payments
+    from tracking.models import Payment, PaymentLine
+
+    payments.ensure_months(project, today)
+    for payment in Payment.objects.filter(project=project, closed_on__isnull=True).order_by("month"):
+        current, due = payments.stage(payment), payments.due_dates(payment)
+        statement_src = payments.statement(payment)
+        source = _source(statement_src)
+        if current == "statement_due" and due["statement"] and due["statement"] <= today + timedelta(days=CLAIM_WARNING_DAYS):
+            suggestions.propose(None, T.STATEMENT_DUE, sources=[], payment=payment, reason=f"The statement for {payment.month:%B %Y} is due on {due['statement']:%d %B %Y}.")
+        if current == "waiting_ipc" and due["ipc"] and due["ipc"] < today:
+            suggestions.propose(None, T.IPC_LATE, sources=source, payment=payment, reason=f"The IPC was due on {due['ipc']:%d %B %Y}.")
+        if current == "tax_invoice":
+            suggestions.propose(None, T.INVOICE_NEEDED, sources=source, payment=payment, ai_values={"sent_on": today.isoformat()},
+                                reason="The IPC is certified, but no tax invoice is recorded. Payment may wait for it.")
+        if payments.overdue_amount(payment, today) > 0:
+            suggestions.propose(None, T.PAYMENT_LATE, sources=_source(payments.invoice(payment)) or source, payment=payment,
+                                reason=f"{payments.overdue_amount(payment, today)} was due on {due['payment']:%d %B %Y} and hasn't all arrived.")
+        if payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision="open").exists():
+            suggestions.propose(None, T.REFUSED_WORK, sources=source, payment=payment,
+                                reason="The Engineer refused some work. Accept it, ask again later, or open an event.")
+    # Payment emails in each person's own mailbox. Their cards are seen only by the email's owner.
+    recent = Item.objects.filter(project=project, type=Item.Type.EMAIL, occurred_at__date__gte=today - timedelta(days=60), binned_at__isnull=True,
+                                 sent_record__isnull=True).select_related("email")
+    for item in recent:
+        direction = item.email.direction
+        if direction == "sent" and _mentions(item, STATEMENT_WORDS):
+            payment = payments.for_month(project, item.occurred_at.date())
+            if payments.statement(payment) is None:
+                suggestions.propose(None, T.STATEMENT_SENT, sources=[{"item_id": str(item.pk), "quote": ""}], payment=payment,
+                                    ai_values={"sent_on": item.occurred_at.date().isoformat()}, reason=f"This looks like the statement for {payment.month:%B %Y}.")
+        elif direction == "received" and _mentions(item, IPC_WORDS):
+            payment = Payment.objects.filter(project=project, certified_on__isnull=True, sent_records__kind="statement").order_by("month").first()
+            if payment:
+                suggestions.propose(None, T.IPC_RECEIVED, sources=[{"item_id": str(item.pk), "quote": ""}], payment=payment,
+                                    ai_values={"certified_on": item.occurred_at.date().isoformat()}, reason=f"This looks like the IPC for {payment.month:%B %Y}.")
+        elif direction == "received" and _mentions(item, RECEIPT_WORDS):
+            payment = Payment.objects.filter(project=project, certified_on__isnull=False, closed_on__isnull=True).order_by("month").first()
+            if payment:
+                suggestions.propose(None, T.PAYMENT_RECEIVED, sources=[{"item_id": str(item.pk), "quote": ""}], payment=payment,
+                                    ai_values={"received_on": item.occurred_at.date().isoformat()}, reason=f"This looks like a payment for {payment.month:%B %Y}.")

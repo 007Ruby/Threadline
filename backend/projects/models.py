@@ -13,6 +13,8 @@ class Project(CompanyOwnedModel):
     engineer_name = models.CharField(max_length=200, blank=True)
     # Codes that only this project's emails carry, such as a contract number. A new email quoting one goes here.
     mail_references = ArrayField(models.CharField(max_length=60), default=list, blank=True)
+    # Payments are shown in this currency. One per project.
+    currency = models.CharField(max_length=3, default="AED")
 
     def save(self, *args, **kwargs):
         self.company_id = self.owner.company_id

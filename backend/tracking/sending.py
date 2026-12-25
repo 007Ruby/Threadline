@@ -23,7 +23,7 @@ def _complete_due_date(event, kind, sent_on):
 
 @transaction.atomic
 def mark_sent(actor, project, *, kind, title, sent_on, event=None, recipient="", method=SentRecord.Method.EMAIL,
-              received_on=None, publication=None, item=None):
+              received_on=None, publication=None, item=None, payment=None):
     if publication is not None and SentRecord.objects.filter(publication=publication).exists():
         raise ValidationError({"detail": "This is already marked as sent."})
     if item is not None and SentRecord.objects.filter(item=item).exists():
@@ -31,7 +31,7 @@ def mark_sent(actor, project, *, kind, title, sent_on, event=None, recipient="",
     if received_on and received_on < sent_on:
         raise ValidationError({"received_on": "It can't be received before it was sent."})
     sent = SentRecord.objects.create(
-        project=project, event=event, kind=kind, title=title[:300], sent_on=sent_on, recipient=recipient[:200],
+        project=project, event=event, payment=payment, kind=kind, title=title[:300], sent_on=sent_on, recipient=recipient[:200],
         method=method, received_on=received_on, publication=publication, item=item, marked_by=actor,
     )
     sent.completed_deadline = _complete_due_date(event, kind, sent_on)
