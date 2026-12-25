@@ -1,6 +1,6 @@
 from django.urls import path
 
-from tracking import api, trail_api
+from tracking import api, issue_api, trail_api
 
 urlpatterns = [
     path("contract-dates/", api.ContractDatesView.as_view()),
@@ -12,4 +12,6 @@ urlpatterns = [
     path("sent/<uuid:sent_id>/", trail_api.SentView.as_view()),
     path("events/<uuid:event_id>/milestones/", trail_api.EventMilestonesView.as_view()),
     path("milestones/<uuid:milestone_id>/", trail_api.MilestoneView.as_view()),
+    path("events/<uuid:event_id>/issues/", issue_api.EventIssuesView.as_view()),
+    path("issues/<uuid:issue_id>/<str:action>/", issue_api.IssueActionView.as_view()),
 ]

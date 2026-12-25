@@ -129,3 +129,47 @@ EVENT_MILESTONES = [
     "reopened", "work_suspended", "work_resumed", "contract_terminated",
 ]
 PAYMENT_MILESTONES = ["certified", "paid", "closed", "work_suspended", "work_resumed", "contract_terminated"]
+
+
+class Issue(ProjectOwnedModel):
+    """Something on an event that needs seeing through: a notice and its claim, or a question asked in an RFI.
+
+    It starts when a person accepts a suggestion or writes the document. Its stage is worked out from what has
+    happened, never typed. Anyone can settle or reopen it, with their name and the date kept. Ignoring it never
+    closes it.
+    """
+
+    class Kind(models.TextChoices):
+        NOTICE = "notice", "Notice and claim"
+        QUESTION = "question", "Question (RFI)"
+
+    class Outcome(models.TextChoices):
+        NO_CLAIM_NEEDED = "no_claim_needed", "No claim needed"
+        CLAIM_AGREED = "claim_agreed", "Claim agreed"
+        REJECTION_ACCEPTED = "rejection_accepted", "Rejection accepted"
+        DROPPED = "dropped", "Dropped"
+        ANSWERED = "answered", "Answered"
+
+    event = models.ForeignKey("records.Event", on_delete=models.CASCADE, related_name="issues")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    # When the contractor became aware. Pre-filled from the earliest record until a person confirms it.
+    aware_on = models.DateField(null=True, blank=True)
+    aware_confirmed = models.BooleanField(default=False)
+    notice = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # "Do you want to claim?": empty until answered.
+    wants_claim = models.BooleanField(null=True, blank=True)
+    detailed_claim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # The Engineer rejected the claim and the contractor disputes it: the issue stays open.
+    rejection_disputed = models.BooleanField(default=False)
+    # A question: the RFI sent, and the answer once the person confirms it.
+    rfi = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    answer_item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    answered_on = models.DateField(null=True, blank=True)
+    outcome = models.CharField(max_length=20, choices=Outcome.choices, blank=True)
+    settled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    settled_on = models.DateField(null=True, blank=True)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+
+    @property
+    def settled(self):
+        return bool(self.outcome)

@@ -38,6 +38,9 @@ def mark_sent(actor, project, *, kind, title, sent_on, event=None, recipient="",
     sent.save(update_fields=["completed_deadline", "updated_at"])
     record_audit(actor, "document.marked_sent", sent, kind=kind, sent_on=str(sent_on),
                  publication=str(publication.pk) if publication else None, item=str(item.pk) if item else None)
+    from tracking.issues import on_sent  # The issue moves to its next step.
+
+    on_sent(actor, sent)
     return sent
 
 
@@ -60,4 +63,7 @@ def unmark(actor, sent):
         deadline.status, deadline.status_reason = Deadline.Status.OPEN, ""
         deadline.save()
     record_audit(actor, "document.unmarked_sent", sent, kind=sent.kind, title=sent.title)
+    from tracking.issues import on_unsent
+
+    on_unsent(sent)
     sent.delete()

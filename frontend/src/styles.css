@@ -582,3 +582,12 @@ a.bin-title:hover { color: var(--line); }
 .contract-date p { margin: 0; }
 .contract-date-check { display: grid; gap: 6px; }
 .mark-sent { padding: 8px 0; }
+
+/* Issues: the progress line and next step on an event. */
+.issue-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; background: var(--sheet); }
+.issue-card h3 { margin: 0; }
+.progress-line { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.progress-line li { padding: 2px 10px; border-radius: 999px; background: var(--hover); color: var(--ink-soft); font-size: 0.85em; }
+.progress-line li.is-done { background: var(--ok-tint); color: var(--ok); }
+.progress-line li.is-current { background: var(--line); color: #fff; }
+.next-step { margin: 0; }
