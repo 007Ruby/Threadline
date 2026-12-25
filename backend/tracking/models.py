@@ -56,6 +56,67 @@ class ContractDate(ProjectOwnedModel):
         return None
 
 
+class Payment(ProjectOwnedModel):
+    """One month's payment: what was asked, certified and paid. Made each month from the confirmed statement date.
+
+    Its stage and status are worked out from what's recorded, never typed. It ends when the certified amount is in
+    and a person confirms it.
+    """
+
+    month = models.DateField(help_text="The first day of the month the statement covers.")
+    asked_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    certified_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    certified_on = models.DateField(null=True, blank=True)
+    # An event opened from this payment, for a notice or to pursue refused work.
+    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    closed_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project", "month"], name="one_payment_per_month")]
+
+
+class PaymentLine(ProjectOwnedModel):
+    """An amount on the IPC that isn't paid: a normal deduction, or work the Engineer refused."""
+
+    company_parent = "payment"
+
+    class Kind(models.TextChoices):
+        RETENTION = "retention", "Retention"
+        ADVANCE_RECOVERY = "advance_recovery", "Advance payment recovery"
+        MATERIALS_RECOVERY = "materials_recovery", "Materials on site recovery"
+        OTHER_DEDUCTION = "other_deduction", "Other agreed deduction"
+        REFUSED = "refused", "Work the Engineer refused"
+
+    class Decision(models.TextChoices):
+        OPEN = "open", "Not decided"
+        ACCEPTED = "accepted", "Accepted"
+        ASK_LATER = "ask_later", "Ask again later"
+        EVENT = "event", "Pursued in an event"
+
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="lines")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    decision = models.CharField(max_length=10, choices=Decision.choices, default=Decision.OPEN)  # Refused work only.
+
+    def save(self, *args, **kwargs):
+        self.project_id = self.payment.project_id
+        super().save(*args, **kwargs)
+
+
+class PaymentReceipt(ProjectOwnedModel):
+    company_parent = "payment"
+
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="receipts")
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    received_on = models.DateField()
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+
+    def save(self, *args, **kwargs):
+        self.project_id = self.payment.project_id
+        super().save(*args, **kwargs)
+
+
 class SentRecord(ProjectOwnedModel):
     """A document the contractor sent: a published notice, claim or RFI, or a sent email or letter marked as one.
 
@@ -81,6 +142,7 @@ class SentRecord(ProjectOwnedModel):
         OTHER = "other", "Other"
 
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="sent_records")
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.CASCADE, related_name="sent_records")
     kind = models.CharField(max_length=20, choices=Kind.choices)
     title = models.CharField(max_length=300)
     sent_on = models.DateField()
@@ -119,6 +181,7 @@ class Milestone(ProjectOwnedModel):
         CONTRACT_TERMINATED = "contract_terminated", "Contract terminated"
 
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
     kind = models.CharField(max_length=30, choices=Kind.choices)
     on_date = models.DateField()
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")

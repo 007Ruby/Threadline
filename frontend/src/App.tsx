@@ -7,6 +7,7 @@ import { ContractPage } from "./pages/ContractPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
 import { EventsPage } from "./pages/EventsPage";
 import { InboxPage } from "./pages/InboxPage";
+import { PaymentsPage } from "./pages/payments/PaymentsPage";
 import { TodayPage } from "./pages/today/TodayPage";
 import { NewEventPage } from "./pages/NewEventPage";
 import { ReviewPage } from "./pages/ReviewPage";
@@ -39,6 +40,7 @@ export function App() {
           <Route path="events/:eventId" element={<EventDetailPage />} />
           <Route path="drafts/:draftId" element={<DraftPage />} />
           <Route path="published/:publicationId" element={<PublishedPage />} />
+          <Route path="payments" element={<PaymentsPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="chatbot" element={<ChatbotPage />} />
           <Route path="contract" element={<ContractPage />} />

@@ -14,7 +14,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Project
-        fields = ["id", "name", "employer_name", "contractor_name", "engineer_name", "mail_references", "my_role", "can_manage"]
+        fields = ["id", "name", "employer_name", "contractor_name", "engineer_name", "mail_references", "currency", "my_role", "can_manage"]
         read_only_fields = ["id"]
 
     def get_my_role(self, project):

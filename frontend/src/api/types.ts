@@ -7,6 +7,8 @@ export interface Project {
   engineer_name: string;
   // Codes only this project's emails carry, such as a contract number. New emails quoting one land here.
   mail_references?: string[];
+  // Payments are shown in this currency, such as "AED".
+  currency?: string;
   my_role: "manager" | "member" | null;
   can_manage: boolean;
 }
@@ -544,7 +546,7 @@ export interface EventIssues {
 export interface SuggestionEdit {
   key: string;
   label: string;
-  kind: "date" | "choice";
+  kind: "date" | "choice" | "number";
   value: string | null;
   ai_value: string | null;
   options?: { id: string; label: string }[];
@@ -560,6 +562,7 @@ export interface SuggestionCard {
   new_evidence: string;
   event: EventRef | null;
   issue_id: string | null;
+  payment?: { id: string; month: string } | null;
   sources: { item_id: string; title: string; date: string; quote: string }[];
   clause: { chunk_id: string; label: string; quote: string } | null;
   // "Threadline says … → Email says …", one tick each.
@@ -585,4 +588,37 @@ export interface Today {
   items: TodayItem[];
   shown: number;
   small: SmallUpdate[];
+}
+
+export interface PaymentRow {
+  id: string;
+  month: string;
+  month_label: string;
+  asked: number | null;
+  certified: number | null;
+  paid: number;
+  status: string;
+  stage: "statement_due" | "waiting_ipc" | "tax_invoice" | "waiting_payment" | "paid";
+  overdue: number;
+  refused: number;
+  due: { statement: string | null; ipc: string | null; payment: string | null };
+  no_tax_invoice: boolean;
+  event_id: string | null;
+  follow_up_item_id: string | null;
+}
+
+export interface PaymentDetail extends PaymentRow {
+  steps: IssueStep[];
+  deductions: { id: string; kind: string; label: string; amount: number }[];
+  refused_lines: { id: string; amount: number; decision: string; decision_label: string }[];
+  trail: { date: string; kind: string; title: string; detail: string }[];
+  closed_on: string | null;
+}
+
+export interface Payments {
+  payments: PaymentRow[];
+  currency: string;
+  overdue_total: number;
+  refused_total: number;
+  statement_date_confirmed: boolean;
 }

@@ -24,7 +24,8 @@ function ProjectDetails({ project }: { project: Project }) {
   const [references, setReferences] = useState((project.mail_references ?? []).join(", "));
   // Codes are typed comma separated and saved as a list.
   const codes = references.split(",").map((code) => code.trim()).filter(Boolean);
-  const save = useProjectMutation(project.id, () => sendJson(projectPath(project.id), "PATCH", { ...fields, mail_references: codes }));
+  const [currency, setCurrency] = useState(project.currency ?? "AED");
+  const save = useProjectMutation(project.id, () => sendJson(projectPath(project.id), "PATCH", { ...fields, mail_references: codes, currency }));
   const input = (key: keyof typeof fields, label: string) => (
     <label className="field">
       {label}
@@ -47,6 +48,12 @@ function ProjectDetails({ project }: { project: Project }) {
         <input value={references} disabled={!project.can_manage} placeholder="For example RG-2025, SAMA/BC/014" onChange={(event) => setReferences(event.target.value)} />
       </label>
       <p className="quiet small">A new email quoting one of these goes to this project, for everyone who connects their mailbox.</p>
+      <label className="field">
+        Currency for payments
+        <select value={currency} disabled={!project.can_manage} onChange={(event) => setCurrency(event.target.value)}>
+          {["AED", "SAR", "QAR", "OMR", "USD", "EUR", "GBP"].map((code) => <option key={code} value={code}>{code}</option>)}
+        </select>
+      </label>
       {save.isError && <Failed error={save.error} />}
       {save.isSuccess && <p className="small" role="status">Details saved.</p>}
       {project.can_manage && (

@@ -34,6 +34,14 @@ Today
   the exact clause and emails. Edit offers only dates and choices. Dismiss asks for a reason from a fixed list. A
   dismissed card only comes back when a new email adds evidence. Nothing changes until a person accepts.
 
+Payments
+- One row per month: asked, certified, paid and status, with "Overdue now" and "Refused by the Engineer" totals.
+  Each month's payment appears by itself once the monthly statement date is confirmed in Settings, Contract dates.
+- Steps: Statement due, Statement sent, Waiting for the IPC, Certified, Tax invoice, Waiting for payment, Paid. Status
+  is worked out from what's recorded and can't be edited. A part payment keeps the payment open.
+- Normal deductions such as retention are kept apart from work the Engineer refused. Refused work stays in the total
+  until you accept it, ask again later, or open an event for it.
+
 Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.
   Filed holds items linked to an event. Not relevant holds items set aside as noise. You holds emails the user sent.

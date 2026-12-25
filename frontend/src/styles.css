@@ -597,3 +597,5 @@ a.bin-title:hover { color: var(--line); }
 .suggestion-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); display: grid; gap: 6px; position: relative; }
 .suggestion-card p { margin: 0; }
 .suggestion-card .changes { list-style: none; padding: 0; margin: 0; }
+.payments { display: grid; gap: 12px; }
+.payment-panel { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); }

@@ -19,7 +19,7 @@ const shown = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(val
 function useAct(card: Card) {
   const project = useProject();
   return useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) =>
-    sendJson<{ event_id?: string | null }>(projectPath(project.id, `suggestions/${card.id}/${action}/`), "POST", body ?? {}),
+    sendJson<{ event_id?: string | null; item_id?: string | null; payment_id?: string | null }>(projectPath(project.id, `suggestions/${card.id}/${action}/`), "POST", body ?? {}),
   );
 }
 
@@ -57,6 +57,8 @@ function Edits({ card, onDone }: { card: Card; onDone: () => void }) {
           {edit.label}
           {edit.kind === "date" ? (
             <input type="date" value={values[edit.key]} onChange={(event) => setValues({ ...values, [edit.key]: event.target.value })} />
+          ) : edit.kind === "number" ? (
+            <input type="number" min="0" step="0.01" value={values[edit.key]} onChange={(event) => setValues({ ...values, [edit.key]: event.target.value })} />
           ) : (
             <select value={values[edit.key]} onChange={(event) => setValues({ ...values, [edit.key]: event.target.value })}>
               {edit.options?.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -108,7 +110,10 @@ export function SuggestionCard({ card }: { card: Card }) {
     act.mutate({ action: "accept", body: card.changes.length ? { ticked } : {} }, {
       onSuccess: (result) => {
         // Steps that happen on the event, such as writing a claim, open it.
-        if (result.event_id && ["detailed_claim_due", "late_reply_follow_up", "rfi_needed"].includes(card.type)) navigate(`/events/${result.event_id}`);
+        if (result.event_id && ["detailed_claim_due", "interim_claim_due", "final_claim_due", "late_reply_follow_up", "rfi_needed"].includes(card.type)) navigate(`/events/${result.event_id}`);
+        // A payment follow-up answers the email being chased; other payment steps open the payment.
+        else if (result.item_id) navigate(`/?item=${result.item_id}`);
+        else if (result.payment_id) navigate(`/payments?payment=${result.payment_id}`);
       },
     });
   const edited = card.edits.filter((edit) => edit.value !== null && edit.value !== edit.ai_value);
@@ -117,6 +122,7 @@ export function SuggestionCard({ card }: { card: Card }) {
       <header className="row">
         <strong>{card.title}</strong>
         {card.event && <Link className="small" to={`/events/${card.event.id}`}>{card.event.title}</Link>}
+        {card.payment && <Link className="small" to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link>}
         {card.due_date && <span className="tag tag-due">Due {formatDate(card.due_date)}</span>}
       </header>
       <p className="small">{card.reason}</p>

@@ -1,0 +1,260 @@
+"""Monthly payments: made from the confirmed statement date, moved on by what's recorded, never typed into a status.
+
+Due dates come from contract dates: the statement after month end, the IPC after the statement, and payment after the
+IPC. A rule nobody has confirmed gives no date, said in words. Nothing here calls the AI.
+"""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from audit.services import record_audit
+from records.dates import calculate_due_date
+from tracking import contract_dates
+from tracking.models import Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
+
+STEPS = [
+    ("statement_due", "Statement due"), ("statement_sent", "Statement sent"), ("waiting_ipc", "Waiting for the IPC"),
+    ("certified", "Certified"), ("tax_invoice", "Tax invoice"), ("waiting_payment", "Waiting for payment"), ("paid", "Paid"),
+]
+DEDUCTIONS = [k for k in PaymentLine.Kind.values if k != PaymentLine.Kind.REFUSED]
+ZERO = Decimal("0")
+
+
+def month_start(day):
+    return day.replace(day=1)
+
+
+def month_end(month):
+    return (month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
+def _period(project, rule, start):
+    found = contract_dates.for_due_date(project, rule)
+    if found is None or start is None:
+        return None
+    days, basis = found
+    return calculate_due_date(start, days, basis)
+
+
+def statement(payment):
+    return payment.sent_records.filter(kind=SentRecord.Kind.STATEMENT).order_by("sent_on").first()
+
+
+def invoice(payment):
+    return payment.sent_records.filter(kind=SentRecord.Kind.INVOICE).order_by("sent_on").first()
+
+
+def received(payment):
+    return sum((r.amount for r in payment.receipts.all()), ZERO)
+
+
+def due_dates(payment):
+    sent = statement(payment)
+    return {
+        "statement": _period(payment.project, "monthly_statement", month_end(payment.month)),
+        "ipc": _period(payment.project, "ipc", sent.sent_on if sent else None),
+        "payment": _period(payment.project, "payment", payment.certified_on),
+    }
+
+
+def stage(payment):
+    if payment.closed_on:
+        return "paid"
+    if statement(payment) is None:
+        return "statement_due"
+    if payment.certified_on is None:
+        return "waiting_ipc"
+    if invoice(payment) is None:
+        return "tax_invoice"
+    return "waiting_payment"
+
+
+def status(payment, today=None):
+    """One plain word or phrase for the row. Worked out, never edited."""
+    today = today or timezone.localdate()
+    current, due = stage(payment), due_dates(payment)
+    paid = received(payment)
+    if current == "paid":
+        return "Paid"
+    if current == "waiting_payment" or (current == "tax_invoice" and payment.certified_amount):
+        if due["payment"] and due["payment"] < today and paid < (payment.certified_amount or ZERO):
+            return "Overdue"
+        if paid > ZERO:
+            return "Part paid"
+        return "Waiting for payment" if current == "waiting_payment" else "Certified, no tax invoice"
+    if current == "waiting_ipc":
+        return "IPC late" if due["ipc"] and due["ipc"] < today else "Waiting for the IPC"
+    return "Statement overdue" if due["statement"] and due["statement"] < today else "Statement due"
+
+
+def overdue_amount(payment, today=None):
+    today = today or timezone.localdate()
+    due = due_dates(payment)["payment"]
+    if payment.closed_on or not payment.certified_amount or due is None or due >= today:
+        return ZERO
+    return max(payment.certified_amount - received(payment), ZERO)
+
+
+def refused_amount(payment):
+    """Refused work stays counted until a person accepts it, asks again later, or opens an event for it."""
+    lines = payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN)
+    return sum((line.amount for line in lines), ZERO)
+
+
+def ensure_months(project, today=None):
+    """Make this month's payment, and last month's, once the statement date is confirmed. Never twice."""
+    if contract_dates.for_due_date(project, "monthly_statement") is None:
+        return []
+    today = today or timezone.localdate()
+    this = month_start(today)
+    made = []
+    for month in (month_start(this - timedelta(days=1)), this):
+        payment, created = Payment.objects.get_or_create(project=project, month=month)
+        if created:
+            record_audit(None, "payment.created", payment, company=project.company, month=str(month))
+            made.append(payment)
+    return made
+
+
+def for_month(project, day):
+    """The payment a statement sent on this day is for: the month before, made if it's missing."""
+    month = month_start(month_start(day) - timedelta(days=1))
+    payment, _ = Payment.objects.get_or_create(project=project, month=month)
+    return payment
+
+
+def _amount(value, field="amount"):
+    try:
+        amount = Decimal(str(value))
+    except Exception as error:
+        raise ValidationError({field: "Enter an amount."}) from error
+    if amount < 0 or amount > Decimal("999999999999"):
+        raise ValidationError({field: "Enter an amount of zero or more."})
+    return amount.quantize(Decimal("0.01"))
+
+
+@transaction.atomic
+def record_statement(actor, payment, sent_on, amount=None, item=None):
+    """The statement went out. A second statement email for the same month moves nothing and adds nothing."""
+    if statement(payment) is not None:
+        return statement(payment)
+    from tracking.sending import mark_sent
+
+    sent = mark_sent(actor, payment.project, kind=SentRecord.Kind.STATEMENT, title=f"Statement for {payment.month:%B %Y}",
+                     sent_on=sent_on, item=item, payment=payment)
+    if amount is not None:
+        payment.asked_amount = _amount(amount)
+        payment.save(update_fields=["asked_amount", "updated_at"])
+    return sent
+
+
+@transaction.atomic
+def record_ipc(actor, payment, certified_on, certified_amount, lines=()):
+    """The IPC: the amount certified for payment, normal deductions, and any work the Engineer refused."""
+    payment.certified_on, payment.certified_amount = certified_on, _amount(certified_amount, "certified_amount")
+    payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
+    payment.lines.all().delete()
+    for line in lines:
+        if line.get("kind") not in PaymentLine.Kind.values:
+            raise ValidationError({"lines": "Choose a deduction type from the list."})
+        PaymentLine.objects.create(payment=payment, kind=line["kind"], amount=_amount(line.get("amount")))
+    Milestone.objects.filter(payment=payment, kind="certified", undone_at__isnull=True).update(undone_at=timezone.now())
+    Milestone.objects.create(project=payment.project, payment=payment, kind="certified", on_date=certified_on, added_by=actor)
+    record_audit(actor, "payment.certified", payment, amount=str(payment.certified_amount), lines=len(lines))
+    return payment
+
+
+@transaction.atomic
+def record_invoice(actor, payment, sent_on, item=None):
+    if invoice(payment) is not None:
+        return invoice(payment)
+    from tracking.sending import mark_sent
+
+    return mark_sent(actor, payment.project, kind=SentRecord.Kind.INVOICE, title=f"Tax invoice for {payment.month:%B %Y}",
+                     sent_on=sent_on, item=item, payment=payment)
+
+
+@transaction.atomic
+def record_receipt(actor, payment, received_on, amount):
+    """Money in. A part payment keeps the payment open."""
+    receipt = PaymentReceipt.objects.create(payment=payment, amount=_amount(amount), received_on=received_on, added_by=actor)
+    record_audit(actor, "payment.received", payment, amount=str(receipt.amount), received_on=str(received_on))
+    return receipt
+
+
+@transaction.atomic
+def close(actor, payment):
+    """Ends only when the certified amount is in, and a person confirms it."""
+    if payment.certified_amount is None or received(payment) < payment.certified_amount:
+        raise ValidationError({"detail": "The certified amount hasn't all been received yet."})
+    payment.closed_by, payment.closed_on = actor, timezone.localdate()
+    payment.save(update_fields=["closed_by", "closed_on", "updated_at"])
+    Milestone.objects.create(project=payment.project, payment=payment, kind="paid", on_date=payment.closed_on, added_by=actor)
+    record_audit(actor, "payment.closed", payment)
+    return payment
+
+
+@transaction.atomic
+def decide_refused(actor, line, decision):
+    """Accept the refusal, ask again later, or pursue it in an event (made here, linked to the payment)."""
+    if line.kind != PaymentLine.Kind.REFUSED or decision not in PaymentLine.Decision.values or decision == "open":
+        raise ValidationError({"decision": "Choose accept, ask again later or open an event."})
+    line.decision = decision
+    line.save(update_fields=["decision", "updated_at"])
+    if decision == PaymentLine.Decision.EVENT:
+        open_event(actor, line.payment, f"Refused work: {line.payment.month:%B %Y} payment")
+    record_audit(actor, "payment.refused_decided", line.payment, decision=decision, amount=str(line.amount))
+    return line
+
+
+def open_event(actor, payment, title):
+    """The payment's event, made on first use, where a notice can be written."""
+    if payment.event_id is None:
+        from records.services import create_event
+
+        payment.event = create_event(actor, payment.project, title=title)
+        payment.save(update_fields=["event", "updated_at"])
+    return payment.event
+
+
+def trail(payment):
+    rows = [{"date": s.sent_on, "kind": "sent", "title": s.title, "detail": s.get_kind_display()} for s in payment.sent_records.all()]
+    rows += [{"date": m.on_date, "kind": "milestone", "title": m.get_kind_display(), "detail": "Milestone"}
+             for m in payment.milestones.filter(undone_at__isnull=True)]
+    rows += [{"date": r.received_on, "kind": "received", "title": f"Payment received: {r.amount}", "detail": "Received"} for r in payment.receipts.all()]
+    return sorted(rows, key=lambda row: row["date"], reverse=True)
+
+
+def _words(day):
+    return day.isoformat() if day else None
+
+
+def data(payment, full=False):
+    current = stage(payment)
+    keys = [key for key, _ in STEPS]
+    position = keys.index(current) if current != "waiting_ipc" else keys.index("waiting_ipc")
+    due = due_dates(payment)
+    deductions = payment.lines.exclude(kind=PaymentLine.Kind.REFUSED)
+    result = {
+        "id": str(payment.pk), "month": payment.month, "month_label": f"{payment.month:%B %Y}",
+        "asked": payment.asked_amount, "certified": payment.certified_amount, "paid": received(payment),
+        "status": status(payment), "stage": current, "overdue": overdue_amount(payment), "refused": refused_amount(payment),
+        "due": {key: _words(value) for key, value in due.items()},
+        "no_tax_invoice": current == "tax_invoice",
+        "event_id": str(payment.event_id) if payment.event_id else None,
+    }
+    chased = invoice(payment) or statement(payment)
+    # A follow-up answers the email being chased, where Draft response is.
+    result["follow_up_item_id"] = str(chased.item_id) if chased and chased.item_id else None
+    if full:
+        result.update(
+            steps=[{"key": k, "label": label, "done": i < position, "current": i == position} for i, (k, label) in enumerate(STEPS)],
+            deductions=[{"id": str(l.pk), "kind": l.kind, "label": l.get_kind_display(), "amount": l.amount} for l in deductions],
+            refused_lines=[{"id": str(l.pk), "amount": l.amount, "decision": l.decision, "decision_label": l.get_decision_display()}
+                           for l in payment.lines.filter(kind=PaymentLine.Kind.REFUSED)],
+            trail=trail(payment), closed_on=payment.closed_on,
+        )
+    return result

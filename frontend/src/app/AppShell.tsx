@@ -97,6 +97,7 @@ export function AppShell() {
           <NavLink to="/" end>Today</NavLink>
           <NavLink to="/inbox"><EnvelopeIcon /> Inbox<Count value={waiting.toSort} label="emails to sort" /></NavLink>
           <NavLink to="/events">Events<Count value={waiting.toReview} label="suggestions to review" attention /></NavLink>
+          <NavLink to="/payments">Payments</NavLink>
           <NavLink to="/calendar">Calendar</NavLink>
           <NavLink to="/chatbot">Chatbot</NavLink>
           <NavLink to="/contract">Contract</NavLink>

@@ -22,6 +22,8 @@ import type {
   Member,
   MyReport,
   Note,
+  PaymentDetail,
+  Payments,
   Publication,
   Project,
   StaffReport,
@@ -92,6 +94,15 @@ export const useEventIssues = (projectId: string, eventId: string) => useProject
 export const useToday = (projectId: string) => useProjectQuery<Today>(projectId, "today/");
 export const useEventSuggestions = (projectId: string, eventId: string) =>
   useProjectQuery<SuggestionCard[]>(projectId, `events/${eventId}/suggestions/`);
+
+export const usePayments = (projectId: string) => useProjectQuery<Payments>(projectId, "payments/");
+export function usePayment(projectId: string, paymentId: string | null) {
+  return useQuery({
+    queryKey: [...scope(projectId), `payments/${paymentId}/`],
+    queryFn: () => api<PaymentDetail>(projectPath(projectId, `payments/${paymentId}/`)),
+    enabled: paymentId !== null,
+  });
+}
 
 export const useEventDrafts = (projectId: string, eventId: string) =>
   useProjectQuery<DraftSummary[]>(projectId, `events/${eventId}/drafts/`);
