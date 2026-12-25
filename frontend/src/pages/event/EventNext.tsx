@@ -18,8 +18,12 @@ import { MarkSentForm } from "./TrailActions";
 export const NOTHING_NEXT = "Nothing needed right now. If a new email changes that, you'll see it here.";
 
 /** "Fully detailed claim due in 20 days", or the plain title when there's no date. */
-export const nextTitle = (step: { title: string; subject?: string | undefined; due_date: string | null }) =>
-  step.due_date && step.subject ? `${step.subject} ${dueWords(step.due_date)}` : step.title;
+export function nextTitle(step: { title: string; subject?: string | undefined; due_date: string | null }) {
+  if (!step.due_date || !step.subject) return step.title;
+  const words = dueWords(step.due_date);
+  // Two numbers side by side read as one: "AED 3,400,000, 54 days late".
+  return `${step.subject}${/\d$/.test(step.subject) && /^\d/.test(words) ? "," : ""} ${words}`;
+}
 
 /** Start a notice, claim or RFI and open it straight away. */
 export function useStartDraft(home: string) {
@@ -41,11 +45,16 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   const act = useProjectMutation(project.id, ({ path, method = "POST", body }: { path: string; method?: "POST" | "PATCH"; body?: unknown }) =>
     sendJson(projectPath(project.id, path), method, body ?? {}),
   );
+  // Reopening asks "Do you want to claim?" again, so undoing "Not needed" on a claim also answers it as before.
+  const undo = async (action: string) => {
+    await act.mutateAsync({ path: `issues/${step.issue_id}/reopen/` }).catch(() => undefined);
+    if (action === "claim" && step.document === "claim") act.mutate({ path: `issues/${step.issue_id}/claim/`, body: { wants_claim: true } });
+  };
   // Awaited rather than passed as onSuccess: a finished step leaves the page, and its onSuccess would go with it.
   const issue = (action: string, body?: unknown, done?: string) =>
     act.mutateAsync({ path: `issues/${step.issue_id}/${action}/`, body }).then(() => {
       setPanel("");
-      if (done) toast({ message: done, onAction: () => act.mutate({ path: `issues/${step.issue_id}/reopen/` }) });
+      if (done) toast({ message: done, onAction: () => void undo(action) });
     }, () => undefined); // A failure shows through act.isError.
   const deadline = (status: "done" | "not_applicable", message: string) =>
     act.mutateAsync({ path: `deadlines/${step.deadline_id}/`, method: "PATCH", body: { status, ...(status === "not_applicable" ? { status_reason: "Not needed" } : {}) } }).then(() => {
