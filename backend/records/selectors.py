@@ -102,8 +102,16 @@ def visible_links():
 
 
 def inbox_items(project, user):
-    """The person's own items: an inbox only ever holds emails from their own mailbox and records they made."""
-    return _with_placement(Item.objects.filter(project=project, owner=user))
+    """The person's own items: an inbox only ever holds emails from their own mailbox and records they made.
+
+    Two lists span all of the person's projects, so they appear in every project's inbox: emails waiting for a
+    project, and their Not relevant list.
+    """
+    projects = Q(project=project) | Q(project__memberships__user=user)
+    here = Q(project=project, project_unsure=False, not_relevant=False)
+    everywhere = Q(project_unsure=True) | Q(not_relevant=True)
+    mine = Item.objects.filter(owner=user).filter(pk__in=Item.objects.filter(projects).values("pk"))
+    return _with_placement(mine.filter(here | everywhere))
 
 
 def seen_items(project, user):
@@ -127,7 +135,7 @@ def _with_placement(items):
     return (
         items.filter(type__in=[Item.Type.MANUAL, Item.Type.EMAIL], binned_at__isnull=True)
         .exclude(pk__in=only_in_bin)
-        .select_related("email", "owner", "duplicate_of")
+        .select_related("email", "owner", "duplicate_of", "project")
         .prefetch_related(
             Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"),
             # Every event the item is filed under, in the order it was filed.
@@ -144,6 +152,8 @@ def _with_placement(items):
 
 def item_tab(item):
     """Every item lands in exactly one tab. Emails you sent have their own tab, filed or not."""
+    if item.project_unsure:
+        return "choose_project"
     email = getattr(item, "email", None)
     if email is not None and email.direction == EmailDetail.Direction.SENT:
         return "you"

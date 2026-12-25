@@ -2,8 +2,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from projects.access import ProjectAPIView
-from projects.forwarding import issue_forwarding_token, stop_forwarding
-from projects.models import MailboxConnection
+from projects.forwarding import issue_forwarding_token, personal_mailbox, stop_forwarding
 
 
 class ForwardingSerializer(serializers.Serializer):
@@ -11,10 +10,10 @@ class ForwardingSerializer(serializers.Serializer):
 
 
 class ForwardingView(ProjectAPIView):
-    """Each member sets up forwarding for their own mailbox, and sees only their own."""
+    """Each person sets up forwarding for their own mailbox, once for all their projects, and sees only their own."""
 
     def state(self):
-        mailbox = MailboxConnection.objects.filter(project=self.project, user=self.request.user).first()
+        mailbox = personal_mailbox(self.request.user)
         return {"active": bool(mailbox and mailbox.inbound_token_hash), "address": mailbox.address if mailbox else ""}
 
     def get(self, request, project_id):

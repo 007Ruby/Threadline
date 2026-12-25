@@ -21,7 +21,10 @@ function ProjectDetails({ project }: { project: Project }) {
     contractor_name: project.contractor_name,
     engineer_name: project.engineer_name,
   });
-  const save = useProjectMutation(project.id, () => sendJson(projectPath(project.id), "PATCH", fields));
+  const [references, setReferences] = useState((project.mail_references ?? []).join(", "));
+  // Codes are typed comma separated and saved as a list.
+  const codes = references.split(",").map((code) => code.trim()).filter(Boolean);
+  const save = useProjectMutation(project.id, () => sendJson(projectPath(project.id), "PATCH", { ...fields, mail_references: codes }));
   const input = (key: keyof typeof fields, label: string) => (
     <label className="field">
       {label}
@@ -39,6 +42,11 @@ function ProjectDetails({ project }: { project: Project }) {
       {input("employer_name", "Employer")}
       {input("contractor_name", "Contractor")}
       {input("engineer_name", "Engineer")}
+      <label className="field">
+        Project references in emails
+        <input value={references} disabled={!project.can_manage} placeholder="For example RG-2025, SAMA/BC/014" onChange={(event) => setReferences(event.target.value)} />
+      </label>
+      <p className="quiet small">A new email quoting one of these goes to this project, for everyone who connects their mailbox.</p>
       {save.isError && <Failed error={save.error} />}
       {save.isSuccess && <p className="small" role="status">Details saved.</p>}
       {project.can_manage && (

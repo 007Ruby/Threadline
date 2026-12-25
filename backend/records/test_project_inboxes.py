@@ -1,0 +1,174 @@
+"""One mailbox per person, sorted into their projects."""
+import json
+
+import pytest
+from django.utils import timezone
+
+from audit.models import AuditLog
+from conftest import api_client
+from core.ai import FakeProvider
+from projects.forwarding import issue_forwarding_token, personal_mailbox
+from projects.models import MailboxConnection, Project, ProjectMembership
+from records import project_placement, services
+from records.intake import receive_email
+from records.models import AISuggestion, Item, ItemEventLink
+
+
+class Scripted(FakeProvider):
+    def __init__(self, project):
+        self.project = project
+
+    def complete(self, instructions, input):
+        return json.dumps({"project": self.project})
+
+
+@pytest.fixture
+def second(user):
+    project = Project.objects.create(owner=user, name="Reem Gardens")
+    ProjectMembership.objects.create(project=project, user=user, role="manager")
+    return project
+
+
+@pytest.fixture
+def first(project, user):
+    ProjectMembership.objects.create(project=project, user=user, role="manager")
+    return project
+
+
+@pytest.fixture
+def mailbox(first, user):
+    return MailboxConnection.objects.create(project=first, user=user, address="ruby@gulf.test", connected_at=timezone.now())
+
+
+@pytest.fixture
+def colleague_api(first, second, colleague):
+    for project in (first, second):
+        ProjectMembership.objects.create(project=project, user=colleague, role="member")
+    return api_client(colleague)
+
+
+def email(message_id, subject="Crane TC-1", reply_to=""):
+    headers = f"From: Omar <o@engineer.example>\nTo: ruby@gulf.test\nSubject: {subject}\nMessage-ID: <{message_id}>\n"
+    if reply_to:
+        headers += f"In-Reply-To: <{reply_to}>\n"
+    return (headers + "\nBody text").encode()
+
+
+def inbox(client, project):
+    return client.get(f"/api/projects/{project.pk}/items/").json()
+
+
+def test_one_project_takes_every_email(mailbox, first):
+    item, _ = receive_email(mailbox, email("a@x"))
+    assert item.project == first and not item.project_unsure
+
+
+def test_a_reply_follows_its_thread(mailbox, first, second, user):
+    original, _ = receive_email(mailbox, email("a@x"))
+    project_placement.move(user, original, second)
+    reply, _ = receive_email(mailbox, email("b@x", reply_to="a@x"))
+    assert reply.project == second and not reply.project_unsure
+
+
+def test_a_project_reference_places_it(mailbox, first, second):
+    second.mail_references = ["RG-2025"]
+    second.save()
+    item, _ = receive_email(mailbox, email("a@x", subject="EI-12 under RG-2025"))
+    assert item.project == second and not item.project_unsure
+
+
+def test_two_matching_references_are_not_sure(mailbox, first, second):
+    first.mail_references, second.mail_references = ["TC-1"], ["TC-1"]
+    first.save()
+    second.save()
+    item, _ = receive_email(mailbox, email("a@x"))
+    assert item.project_unsure
+
+
+def test_an_unsure_email_waits_in_every_inbox_for_its_owner_only(mailbox, first, second, user, colleague_api):
+    item, _ = receive_email(mailbox, email("a@x"))
+    assert item.project_unsure and not item.suggestions.exists()  # No event suggestions before a project.
+    owner = api_client(user)
+    for project in (first, second):
+        rows = [row for row in inbox(owner, project) if row["id"] == str(item.pk)]
+        assert rows[0]["tab"] == "choose_project" and rows[0]["project_name"] == "Marina Heights"
+        assert inbox(colleague_api, project) == []
+
+
+def test_the_ai_may_choose_a_project(mailbox, first, second, monkeypatch):
+    item, _ = receive_email(mailbox, email("a@x"))
+    monkeypatch.setattr(project_placement, "get_provider", lambda: Scripted("P2"))  # Projects are listed by name.
+    project_placement.choose_with_ai(item.pk)
+    item.refresh_from_db()
+    assert item.project == second and not item.project_unsure
+
+
+def test_the_ai_never_guesses(mailbox, first, second, monkeypatch):
+    item, _ = receive_email(mailbox, email("a@x"))
+    monkeypatch.setattr(project_placement, "get_provider", lambda: Scripted(None))
+    project_placement.choose_with_ai(item.pk)
+    item.refresh_from_db()
+    assert item.project_unsure
+
+
+def test_moving_leaves_the_first_inbox_with_its_suggestions(mailbox, first, second, user):
+    item, _ = receive_email(mailbox, email("a@x"))
+    event = services.create_event(user, first, title="Crane breakdown")
+    services.link_item(user, item, event)
+    AISuggestion.objects.create(project=first, item=item, type="new_event", payload={"title": "Crane"})
+    owner = api_client(user)
+    preview = owner.post(f"/api/items/{item.pk}/move/", {"project_id": str(second.pk), "preview": True}, format="json").json()
+    assert preview == {"leaves": [{"id": str(event.pk), "title": "Crane breakdown"}], "blocked": []}
+    result = owner.post(f"/api/items/{item.pk}/move/", {"project_id": str(second.pk)}, format="json").json()
+    assert result["undo"] == {"project_id": str(first.pk), "event_ids": [str(event.pk)]}
+    assert str(item.pk) not in [row["id"] for row in inbox(owner, first)]
+    assert not AISuggestion.objects.filter(item=item, status="pending").exists()
+    assert not ItemEventLink.objects.filter(item=item, unlinked_at__isnull=True).exists()
+    assert AuditLog.objects.filter(action="item.moved_project").exists()
+    # Undo puts it back under the event it left.
+    owner.post(f"/api/items/{item.pk}/move/", {"project_id": str(first.pk), "relink_event_ids": [str(event.pk)]}, format="json")
+    assert ItemEventLink.objects.filter(item=item, event=event, unlinked_at__isnull=True).exists()
+
+
+def test_published_work_holds_an_email_in_place(mailbox, first, second, user, monkeypatch):
+    item, _ = receive_email(mailbox, email("a@x"))
+    monkeypatch.setattr("records.visibility.published_uses", lambda found: ["Claim (published version 1)"])
+    response = api_client(user).post(f"/api/items/{item.pk}/move/", {"project_id": str(second.pk)}, format="json")
+    assert response.status_code == 400 and "Claim (published version 1)" in response.json()["detail"]
+
+
+def test_only_the_owner_moves_and_only_to_their_projects(mailbox, first, second, user, colleague_api, other_project):
+    item, _ = receive_email(mailbox, email("a@x"))
+    assert colleague_api.post(f"/api/items/{item.pk}/move/", {"project_id": str(second.pk)}, format="json").status_code == 404
+    response = api_client(user).post(f"/api/items/{item.pk}/move/", {"project_id": str(other_project.pk)}, format="json")
+    assert response.status_code == 404
+
+
+def test_not_relevant_is_one_private_list(mailbox, first, second, user, colleague_api):
+    item, _ = receive_email(mailbox, email("a@x"))
+    project_placement.move(user, item, first)  # Two projects and no clue, so it was waiting for a project.
+    item.refresh_from_db()
+    item.not_relevant = True
+    item.save()
+    owner = api_client(user)
+    assert [row["tab"] for row in inbox(owner, second) if row["id"] == str(item.pk)] == ["not_relevant"]
+    assert inbox(colleague_api, first) == [] and inbox(colleague_api, second) == []
+    # Moving it out asks for the project; choosing its own project just makes it relevant again.
+    api_client(user).post(f"/api/items/{item.pk}/move/", {"project_id": str(first.pk)}, format="json")
+    item.refresh_from_db()
+    assert not item.not_relevant and item.project == first
+
+
+def test_one_mailbox_for_every_project(first, second, user):
+    issue_forwarding_token(user, first, "ruby@gulf.test")
+    issue_forwarding_token(user, second, "ruby@gulf.test")
+    assert MailboxConnection.objects.filter(user=user).count() == 1
+    assert personal_mailbox(user).project == first
+
+
+def test_an_older_second_address_does_not_add_the_email_twice(first, second, user):
+    one = MailboxConnection.objects.create(project=first, user=user, connected_at=timezone.now())
+    two = MailboxConnection.objects.create(project=second, user=user, connected_at=timezone.now())
+    receive_email(one, email("a@x"))
+    _, created = receive_email(two, email("a@x"))
+    assert not created and Item.objects.count() == 1

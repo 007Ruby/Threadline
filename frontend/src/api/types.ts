@@ -5,6 +5,8 @@ export interface Project {
   employer_name: string;
   contractor_name: string;
   engineer_name: string;
+  // Codes only this project's emails carry, such as a contract number. New emails quoting one land here.
+  mail_references?: string[];
   my_role: "manager" | "member" | null;
   can_manage: boolean;
 }
@@ -149,7 +151,8 @@ export interface BinContents {
   items: BinnedItem[];
 }
 
-export type InboxTab = "action" | "filed" | "not_relevant" | "you";
+// choose_project: waiting for its owner to say which project it belongs to.
+export type InboxTab = "action" | "filed" | "not_relevant" | "you" | "choose_project";
 
 export interface Suggestion {
   id: string;
@@ -187,6 +190,9 @@ export interface Item {
   event_id: string | null;
   event_title: string | null;
   tab: InboxTab;
+  // Where the item lives. The inbox also lists emails waiting for a project and Not relevant emails from every project.
+  project_id?: string;
+  project_name?: string;
   email: EmailInfo | null;
   suggestion: Suggestion | null;
   not_relevant?: boolean;
