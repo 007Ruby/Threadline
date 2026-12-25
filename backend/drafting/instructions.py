@@ -1,13 +1,19 @@
 """What each kind of document should contain. Applied automatically; the author never picks a "skill"."""
 from assistant.prompts import SCL_GUIDANCE
 
-CLAIM = """Draft a claim about the event, from the contractor to the Engineer.
-- If no notice of claim has been given yet, write a formal notice of claim: describe the event and the date the
-  contractor became aware of it, name the clauses that give entitlement and the notice clause, and reserve the
-  contractor's rights to time and money without quantifying them.
-- If notice has been given, write a fully detailed claim with these sections: summary of what is claimed; facts,
-  as a dated chronology; contractual entitlement; notices given and when; cause and effect, shown from the records;
-  quantum, by cost heading.
+NOTICE = """Draft a notice of claim about the event, from the contractor to the Engineer.
+- Keep it short and precise. Say what happened and the date the contractor became aware of it, from the records.
+- Say the contractor considers it may be entitled to an extension of time and/or additional payment. Never state an
+  amount, a number of days or any other quantity.
+- Name the clause that requires the notice, and the clause that may give entitlement, by their numbers as the
+  contract passages give them. Never name a clause that isn't in the passages.
+- Don't argue entitlement, set out a chronology, or describe effects in detail: that belongs in the detailed claim.
+- State that this notice is given under the named clause, and that further particulars will follow."""
+
+CLAIM = """Draft a fully detailed claim about the event, from the contractor to the Engineer. Notice is a separate
+document, so never write a notice here.
+- Sections: summary of what is claimed; facts, as a dated chronology; contractual entitlement; notices given and
+  when; cause and effect, shown from the records; quantum, by cost heading.
 - Entitlement: for each clause the claim relies on, name it by its number as the contract passages give it. Read
   from that passage what the contractor must show to be entitled (each condition or test it sets) and argue each one
   with the facts on file. Work from the project's own passages, never from memory of a standard form.
@@ -39,4 +45,8 @@ a follow-up from them).
 - Keep it as short as the email allows. Never commit the contractor to a cost, a date or an admission the records
   don't support."""
 
-BY_KIND = {"claim": CLAIM, "rfi": RFI, "response": RESPONSE}
+REQUIRED = """
+- Each record listed in <must_include> was chosen by the author: cite every one of them at least once, where its
+  words support what the sentence says."""
+
+BY_KIND = {"notice": NOTICE, "claim": CLAIM, "rfi": RFI, "response": RESPONSE}

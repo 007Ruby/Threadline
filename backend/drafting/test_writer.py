@@ -161,7 +161,7 @@ def test_an_ai_failure_is_saved_on_the_draft(site, user, script):
 
 def test_rfi_and_claim_instructions_are_applied_automatically(site, user, script):
     draft = first_draft(site, user, script)
-    assert "Draft a claim about the event" in script.provider.prompts[0]
+    assert "Draft a fully detailed claim about the event" in script.provider.prompts[0]
     script.provider = Script(FIRST)
     rfi = Draft.objects.create(project=site.event.project, kind="rfi", event=site.event, author=user)
     write_version(str(rfi.pk))

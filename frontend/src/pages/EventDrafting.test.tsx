@@ -27,7 +27,7 @@ test("Write claim starts a claim and opens it straight away", async () => {
   });
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Write claim" }));
-  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "claim" }]);
+  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "claim", required_item_ids: [] }]);
   expect(await screen.findByText("Draft page")).toBeInTheDocument();
 });
 
@@ -39,7 +39,7 @@ test("Write RFI starts an RFI", async () => {
   });
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Write RFI" }));
-  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "rfi" }]);
+  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "rfi", required_item_ids: [] }]);
 });
 
 test("your saved claims and RFIs are listed, private to you", async () => {
@@ -51,7 +51,7 @@ test("your saved claims and RFIs are listed, private to you", async () => {
     ],
   });
   open();
-  const list = await screen.findByRole("region", { name: "Claims, RFIs and responses" });
+  const list = await screen.findByRole("region", { name: "Notices, claims, RFIs and responses" });
   expect(screen.getByRole("link", { name: "Claim: TC-1 breakdown" })).toHaveAttribute("href", "/drafts/d1");
   expect(screen.getByRole("link", { name: "Untitled RFI" })).toHaveAttribute("href", "/drafts/d2");
   expect(list).toHaveTextContent("Only you can see these.");

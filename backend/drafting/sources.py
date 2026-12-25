@@ -87,10 +87,16 @@ def event_sources(draft, provider):
         visible_links().filter(event=event).filter(links_for_audience())
         .select_related("item", "item__email").order_by("item__occurred_at")
     )
-    add_records(sources, [link.item for link in links], draft.project)
+    items = [link.item for link in links]
+    # Records the author chose come first, so the record limit never drops one.
+    required = {str(pk) for pk in draft.required_items}
+    add_records(sources, sorted(items, key=lambda item: str(item.pk) not in required), draft.project)
     add_clauses(sources, draft.project, provider, f"{draft.get_kind_display()} {event.title} {event.description}")
     add_comments(sources, draft)
     sources.preface = f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
+    chosen = [key for key, item in sources.records.items() if str(item.pk) in required]
+    if chosen:
+        sources.preface += f"\n\n<must_include>\n{', '.join(chosen)}\n</must_include>"
     return sources
 
 

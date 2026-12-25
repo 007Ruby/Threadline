@@ -359,7 +359,7 @@ export interface StrongerSuggestion {
 
 export interface Draft {
   id: string;
-  kind: "claim" | "rfi" | "response";
+  kind: "notice" | "claim" | "rfi" | "response";
   title: string;
   status: "writing" | "ready" | "failed";
   error: string;

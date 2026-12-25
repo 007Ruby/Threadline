@@ -15,9 +15,9 @@ import { FactList } from "./FactList";
 import { PublishPanel } from "./PublishPanel";
 import { StrongerPanel } from "./StrongerPanel";
 
-export const KIND_LABEL = { claim: "Claim", rfi: "RFI", response: "Response" } as const;
+export const KIND_LABEL = { notice: "Notice", claim: "Claim", rfi: "RFI", response: "Response" } as const;
 // The same, mid-sentence.
-export const KIND_NOUN = { claim: "claim", rfi: "RFI", response: "response" } as const;
+export const KIND_NOUN = { notice: "notice", claim: "claim", rfi: "RFI", response: "response" } as const;
 
 function homeCrumbs(draft: Draft) {
   if (draft.event) return [{ label: "Events", to: "/events" }, { label: draft.event.title, to: `/events/${draft.event.id}` }];
