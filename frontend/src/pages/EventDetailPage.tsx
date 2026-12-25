@@ -396,7 +396,7 @@ export function EventDetailPage() {
           </div>
           {!binned && (
             <div className="event-actions">
-              <WriteButtons eventId={event.id} />
+              <WriteButtons eventId={event.id} records={records} />
               <DueDateCheck eventId={event.id} />
               <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
                 {event.status === "open" ? "Close event" : "Reopen event"}

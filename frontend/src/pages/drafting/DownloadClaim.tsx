@@ -14,12 +14,12 @@ interface Manifest {
  * Download claim (or RFI): the latest published version, as a PDF whose citations jump to the cited page, or as a
  * Word file with the same text. Files that can't become pages download one by one.
  */
-export function DownloadClaim({ publicationId, kind }: { publicationId: string; kind: "claim" | "rfi" }) {
+export function DownloadClaim({ publicationId, kind }: { publicationId: string; kind: "notice" | "claim" | "rfi" }) {
   const project = useProject();
   const [busy, setBusy] = useState<"pdf" | "docx" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
-  const label = kind === "rfi" ? "RFI" : "claim";
+  const label = kind === "rfi" ? "RFI" : kind;
   const path = (suffix: string) => projectPath(project.id, `published/${publicationId}/download/${suffix}`);
 
   // The server asks for approval first when the claim uses internal content; the popup then retries.
