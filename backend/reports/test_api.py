@@ -112,8 +112,8 @@ def test_answers_can_be_marked_helpful(manager_api, project, user):
     assert manager_api.post(f"/api/projects/{project.pk}/chats/messages/{reply.pk}/rating/", {"rating": 5}, format="json").status_code == 400
 
 
-def test_timeline_due_dates_say_whether_they_came_from_the_ai(manager_api, project, user, ai_deadline):
+def test_due_dates_say_whether_they_came_from_the_ai(manager_api, project, user, ai_deadline):
     services.add_deadline(user, ai_deadline.event, action="Mine", start_date=date(2026, 11, 3), period_days=7)
-    timeline = manager_api.get(f"/api/projects/{project.pk}/events/{ai_deadline.event_id}/").json()["timeline"]
-    origins = {entry["title"]: entry["origin"] for entry in timeline if entry["kind"] == "deadline"}
+    items = manager_api.get(f"/api/projects/{project.pk}/events/{ai_deadline.event_id}/next/").json()["items"]
+    origins = {entry["title"]: entry["why"]["origin"] for entry in items if entry["kind"] == "due"}
     assert origins == {"Submit claim": "ai", "Mine": "manual"}

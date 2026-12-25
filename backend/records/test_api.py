@@ -90,12 +90,12 @@ def test_event_summary_counts_items_and_next_due(manager_api, event, item, base,
     assert summary["next_due"] == "2026-03-30"
 
 
-def test_timeline_is_newest_first_with_deadlines(manager_api, event, item, base, user):
+def test_the_trail_is_newest_first_and_holds_only_what_happened(manager_api, event, item, base, user):
     services.link_item(user, item, event)
     services.record_action(user, event, "Notice sent", "", date(2026, 3, 5))
     services.add_deadline(user, event, action="Claim", start_date=date(2026, 3, 2), period_days=28)
     timeline = manager_api.get(f"{base}/events/{event.pk}/").json()["timeline"]
-    assert [entry["kind"] for entry in timeline] == ["deadline", "action", "manual"]
+    assert [entry["kind"] for entry in timeline] == ["action", "manual"]  # The due date is in What's next.
 
 
 def test_event_can_be_closed(manager_api, event, base):

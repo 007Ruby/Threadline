@@ -36,13 +36,11 @@ KINDS = {
     T.LATE_ANSWER_NOTICE: Kind("A late answer may need a notice", "Start the notice", edits=("aware_on",), rule="notice", done_records="notice"),
     T.RFI_NEEDED: Kind("Ask the Engineer (RFI)", "Start the RFI", done_records="rfi"),
     T.RFI_ANSWERED: Kind("This answers your RFI", "Mark answered", small=True, edits=("answered_on",)),
-    T.MARK_SENT: Kind("Mark as sent", "Mark as sent", edits=("sent_on",)),
+    T.MARK_SENT: Kind("Mark as sent", "Yes, mark it as sent", edits=("sent_on",)),
     T.OUT_OF_DATE: Kind("Threadline is out of date", "Update"),
     T.SETTLED_CHECK: Kind("Is this settled?", "Settle it", edits=("outcome",)),
     T.REOPEN_EVENT: Kind("Reopen this event?", "Reopen"),
     T.EFFECTS_ENDED: Kind("Have the effects ended?", "Record the end date", edits=("ended_on",)),
-    T.INTERIM_CLAIM_DUE: Kind("Interim claim due", "Open the event", ai=False, deadline=True, done_records="interim_claim"),
-    T.FINAL_CLAIM_DUE: Kind("Final claim due", "Open the event", ai=False, deadline=True, done_records="final_claim"),
     T.STATEMENT_DUE: Kind("Monthly statement due", "Open the payment", ai=False, deadline=True),
     T.STATEMENT_SENT: Kind("Is this your monthly statement?", "Mark the statement sent", edits=("sent_on",), ai=False),
     T.IPC_RECEIVED: Kind("Record the IPC", "Record it", edits=("certified_on", "amount"), ai=False),
@@ -51,11 +49,11 @@ KINDS = {
     T.PAYMENT_RECEIVED: Kind("Record a payment received", "Record it", edits=("received_on", "amount"), ai=False),
     T.PAYMENT_LATE: Kind("Payment is late", "Write follow-up", ai=False, deadline=True),
     T.REFUSED_WORK: Kind("Decide on refused work", "Open the payment", ai=False),
-    T.WANT_CLAIM: Kind("Do you want to claim?", "Yes, claim", edits=("wants_claim",), ai=False),
-    T.DETAILED_CLAIM_DUE: Kind("Detailed claim due", "Open the event", ai=False, deadline=True, done_records="claim"),
-    T.LATE_REPLY: Kind("Follow up a late reply", "Open the event", ai=False, deadline=True),
 }
 CARD_TYPES = list(KINDS)
+# "Is this your notice?": what a sent email looks like, asked in its own words.
+DOCUMENT_WORDS = {"notice": "notice", "claim": "claim", "interim_claim": "interim claim", "final_claim": "final claim", "rfi": "RFI",
+                  "suspension": "notice of suspension", "termination": "notice of termination"}
 
 DISMISS_REASONS = {
     "already_done": "Already done",
@@ -65,7 +63,7 @@ DISMISS_REASONS = {
     "other": "Other",
 }
 REMIND = {"tomorrow": 1, "three_days": 3, "next_week": 7}
-OUTCOMES = {key: label for key, label in Issue.Outcome.choices if key != "answered"}
+OUTCOMES = {key: label for key, label in Issue.Outcome.choices if key not in ("answered", "fixed")}
 EDITS = {
     "aware_on": ("When you became aware", "date"),
     "answered_on": ("Answered on", "date"),
@@ -75,7 +73,6 @@ EDITS = {
     "received_on": ("Date received", "date"),
     "amount": ("Amount", "number"),
     "outcome": ("How it ended", "choice"),
-    "wants_claim": ("Claim?", "choice"),
 }
 
 
@@ -102,14 +99,9 @@ def due_date(suggestion):
         return due.get(key) if key else None
     if suggestion.issue_id is None:
         return None
-    rule = {T.DETAILED_CLAIM_DUE: "detailed_claim", T.NOTICE_NEEDED: "notice", T.INTERIM_CLAIM_DUE: "interim_claims",
-            T.FINAL_CLAIM_DUE: "final_claim", T.LATE_REPLY: None}.get(suggestion.type)
-    if suggestion.type not in (T.DETAILED_CLAIM_DUE, T.NOTICE_NEEDED, T.INTERIM_CLAIM_DUE, T.FINAL_CLAIM_DUE, T.LATE_REPLY):
+    if suggestion.type != T.NOTICE_NEEDED:
         return None  # Only cards about a deadline show one.
-    deadlines = suggestion.issue.deadlines.filter(status="open").exclude(due_date=None)
-    if rule:
-        deadlines = deadlines.filter(contract_rule=rule)
-    first = deadlines.order_by("due_date").first()
+    first = suggestion.issue.deadlines.filter(status="open", contract_rule="notice").exclude(due_date=None).order_by("due_date").first()
     return first.due_date if first else None
 
 
@@ -123,12 +115,12 @@ def card(suggestion, user):
         entry = {"key": key, "label": label, "kind": control, "value": chosen.get(key), "ai_value": suggestion.ai_values.get(key)}
         if key == "outcome":
             entry["options"] = [{"id": k, "label": v} for k, v in OUTCOMES.items()]
-        if key == "wants_claim":
-            entry["options"] = [{"id": "yes", "label": "Yes, claim"}, {"id": "no", "label": "No claim needed"}]
         edits.append(entry)
     due = due_date(suggestion)
+    document = suggestion.payload.get("kind", "notice") if suggestion.type == T.MARK_SENT else None
+    title = f"Is this your {DOCUMENT_WORDS.get(document, 'document')}?" if document else kind.title
     return {
-        "id": str(suggestion.pk), "type": suggestion.type, "title": kind.title, "action": kind.action, "small": kind.small,
+        "id": str(suggestion.pk), "type": suggestion.type, "title": title, "action": kind.action, "document": document, "small": kind.small,
         "reason": suggestion.reason, "new_evidence": suggestion.new_evidence,
         "event": {"id": str(suggestion.event_id), "title": suggestion.event.title} if suggestion.event_id else None,
         "issue_id": str(suggestion.issue_id) if suggestion.issue_id else None,
@@ -216,8 +208,7 @@ def _clean_edit(kind, key, value):
             return date.fromisoformat(str(value)).isoformat()
         except ValueError as error:
             raise ValidationError({key: "Choose a date."}) from error
-    options = OUTCOMES if key == "outcome" else {"yes": 1, "no": 0}
-    if value not in options:
+    if value not in OUTCOMES:
         raise ValidationError({key: "Choose one of the options."})
     return value
 
@@ -294,9 +285,6 @@ def accept(actor, suggestion, ticked=None):
     elif t == T.REOPEN_EVENT:
         event.status = Event.Status.OPEN
         event.save(update_fields=["status", "updated_at"])
-    elif t == T.WANT_CLAIM:
-        issues.decide_claim(actor, issue, chosen.get("wants_claim", "yes") == "yes")
-    # Claims due and late replies open the event, where the person writes or follows up.
     suggestion.status, suggestion.decided_by, suggestion.decided_at = AISuggestion.Status.ACCEPTED, actor, timezone.now()
     suggestion.issue = issue
     suggestion.save(update_fields=["status", "decided_by", "decided_at", "issue"])

@@ -5,7 +5,7 @@ from rest_framework.response import Response
 
 from projects.access import ProjectAPIView
 from records.models import AISuggestion, Event
-from tracking import suggestions
+from tracking import suggestions, whats_next
 from tracking.today import today_for
 
 
@@ -14,10 +14,11 @@ class TodayView(ProjectAPIView):
         return Response(today_for(self.project, request.user))
 
 
-class EventSuggestionsView(ProjectAPIView):
+class EventNextView(ProjectAPIView):
+    """What's next on an event. An empty list is normal: not every event needs something."""
+
     def get(self, request, project_id, event_id):
-        event = get_object_or_404(Event, pk=event_id, project=self.project)
-        return Response([suggestions.card(s, request.user) for s in suggestions.pending(self.project, request.user, event)])
+        return Response(whats_next.for_event(get_object_or_404(Event, pk=event_id, project=self.project), request.user))
 
 
 class SuggestionActionView(ProjectAPIView):

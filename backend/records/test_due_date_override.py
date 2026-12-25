@@ -42,9 +42,9 @@ def test_a_not_applicable_due_date_can_be_reopened(manager_api, project, deadlin
     assert body["status"] == "open" and body["status_reason"] == ""
 
 
-def test_the_timeline_and_source_show_both_dates(manager_api, project, deadline):
+def test_whats_next_and_the_source_show_both_dates(manager_api, project, deadline):
     manager_api.patch(url(project, deadline), {"due_date_override": "2026-12-20", "override_reason": "Agreed"}, format="json")
-    entry = next(e for e in manager_api.get(f"/api/projects/{project.pk}/events/{deadline.event_id}/").json()["timeline"] if e["kind"] == "deadline")
-    assert entry["date"] == "2026-12-20" and entry["calculated_date"] == "2026-12-15"
+    entry = manager_api.get(f"/api/projects/{project.pk}/events/{deadline.event_id}/next/").json()["items"][0]
+    assert entry["due_date"] == "2026-12-20" and entry["date_changed"] and entry["why"]["due"] == "2026-12-15"
     source = manager_api.get(f"{url(project, deadline)}source/").json()
     assert source["override"] == {"date": "2026-12-20", "reason": "Agreed"} and source["calculated_due_date"] == "2026-12-15"

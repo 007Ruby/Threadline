@@ -6,9 +6,7 @@ import pytest
 from conftest import api_client
 from projects.models import ProjectMembership
 from records import services
-from records.models import AISuggestion
-from tracking import issues, suggestions
-from tracking.checks import run_checks
+from tracking import issues, suggestions, whats_next
 from tracking.models import ContractDate, Issue
 
 
@@ -43,7 +41,7 @@ def test_each_interim_claim_brings_the_next(issue, user):
     assert open_dates == [date(2027, 3, 20)]
 
 
-def test_a_repaired_crane_records_effects_ended_and_suggests_the_final_claim(issue, user, project):
+def test_a_repaired_crane_records_effects_ended_and_the_final_claim_is_next(issue, user, project):
     repaired = services.create_manual_item(user, project, "TC-1 back in service", "Crane repaired and working.", date(2027, 3, 3))
     services.file_item(user, repaired, [issue.event])
     card = suggestions.propose(issue.event, "effects_ended", sources=[{"item_id": str(repaired.pk), "quote": "Crane repaired"}],
@@ -54,8 +52,8 @@ def test_a_repaired_crane_records_effects_ended_and_suggests_the_final_claim(iss
     assert issue.event.milestones.get(kind="effects_ended").on_date == date(2027, 3, 3)
     assert issues.stage(issue) == "final_claim" and not issue.settled
     assert issue.deadlines.get(contract_rule="final_claim").due_date == date(2027, 3, 31)
-    run_checks(project)
-    assert AISuggestion.objects.filter(type="final_claim_due", issue=issue, status="pending").exists()
+    first = whats_next.for_event(issue.event, user)["items"][0]
+    assert first["subject"] == "Final claim" and first["document"] == "claim" and first["due_date"] == date(2027, 3, 31)
 
 
 def test_correcting_the_end_date_moves_the_final_claim(issue, user):
