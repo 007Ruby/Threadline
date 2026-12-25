@@ -47,3 +47,15 @@ export function timeLeft(iso: string, today: Date = new Date()): { text: string;
 export function monthLabel(iso: string): string {
   return parseIso(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
+
+/** A date the way people say it: "8 December", with the year only when it isn't this one. */
+export function dayLabel(iso: string, today: Date = new Date()): string {
+  const date = parseIso(iso);
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
+}
+
+/** Reads after a name: "Notice due in 5 days", "Notice due today", "Notice 3 days late". */
+export function dueWords(iso: string, today: Date = new Date()): string {
+  const { text } = timeLeft(iso, today);
+  return text.startsWith("in ") ? `due ${text}` : text;
+}

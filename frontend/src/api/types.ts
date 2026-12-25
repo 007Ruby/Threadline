@@ -76,6 +76,18 @@ export interface SentAs {
   recipient: string;
 }
 
+/** Everything behind a due date: the clause, the record that started the clock, and the count. */
+export interface DueWhy {
+  clause: { chunk_id: string | null; label: string; quote: string } | null;
+  record: { item_id: string; title: string; date: string; link?: string } | null;
+  start: string | null;
+  start_label: string;
+  days: number | null;
+  basis: string;
+  due: string | null;
+  origin: "ai" | "manual" | "contract";
+}
+
 export interface TimelineEntry {
   id: string;
   // milestone: one line from a fixed list. sent: a document marked as sent. published: published, not marked as sent.
