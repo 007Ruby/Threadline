@@ -65,18 +65,22 @@ def _claim_stage(event):
     return {"interim": "interim", "final_claim": "final"}.get(current, "detailed")
 
 
-def start_draft(author, kind, event=None, item=None, required_items=()):
+def start_draft(author, kind, event=None, item=None, required_items=(), reason=""):
     """Create a draft and have the AI write it straight away. The page shows progress until it's ready."""
     draft = Draft.objects.create(
         project=(event or item).project, kind=kind, event=event, item=item, author=author, required_items=list(required_items),
         claim_stage=_claim_stage(event) if kind == Draft.Kind.CLAIM else "",
+        notice_reason=reason if kind in (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION) else "",
     )
     record_audit(author, "draft.started", draft, kind=kind, required=[str(pk) for pk in required_items])
-    if event is not None and kind in {Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI}:
+    if event is not None and kind != Draft.Kind.RESPONSE:
         # Writing the document starts its issue, so the steps and due dates show on the event.
         from tracking.issues import start as start_issue
 
-        start_issue(author, event, "question" if kind == Draft.Kind.RFI else "notice")
+        issue = start_issue(author, event, {"rfi": "question", "claim": "notice"}.get(kind, kind))
+        if reason and not issue.reason:
+            issue.reason = reason
+            issue.save(update_fields=["reason", "updated_at"])
     _start_writing(draft)
     return draft
 

@@ -19,14 +19,34 @@ NOTICE_STEPS = [
     ("final_claim", "Final claim"), ("reply", "Reply"), ("settled", "Settled"),
 ]
 QUESTION_STEPS = [("rfi", "RFI"), ("reply", "Answer"), ("settled", "Settled")]
+WARNING_STEPS = [("write", "Notice"), ("countdown", "Notice period"), ("check", "Fixed?"), ("settled", "Fixed")]
+WARNING_RULES = {"suspension": "suspension_notice", "termination": "termination_notice"}
+# What the app says when the notice period ends and the problem wasn't fixed. It never says "you can terminate".
+NOT_FIXED = {
+    "suspension": "You may now be able to suspend work.",
+    "termination": "The notice period has ended. Get legal advice before going further.",
+}
 
 # Each due date an issue brings: (step, rule, action, what it counts from).
 NOTICE_DUE = [("notice", "notice", "Give notice", "aware"), ("detailed_claim", "detailed_claim", "Send the detailed claim", "aware")]
 
 
+def countdown_end(issue):
+    """When the notice period ends, from the confirmed contract date. None while unknown."""
+    found = issue.deadlines.filter(contract_rule=WARNING_RULES.get(issue.kind, "")).exclude(due_date=None).first()
+    return found.due_date if found else None
+
+
 def stage(issue):
     if issue.settled:
         return "settled"
+    if issue.kind in WARNING_RULES:
+        if issue.warning_id is None:
+            return "write"
+        end = countdown_end(issue)
+        if issue.not_fixed:
+            return "ended"
+        return "check" if end and end <= timezone.localdate() else "countdown"
     if issue.kind == Issue.Kind.QUESTION:
         return "rfi" if issue.rfi_id is None else "reply"
     if issue.notice_id is None:
@@ -50,6 +70,8 @@ def effects_ended(issue):
 
 
 def steps(issue):
+    if issue.kind in WARNING_RULES:
+        return WARNING_STEPS
     return NOTICE_STEPS if issue.kind == Issue.Kind.NOTICE else QUESTION_STEPS
 
 
@@ -101,6 +123,11 @@ def ensure_due_dates(issue, actor=None):
                 _due(issue, "final_claim", "Send the final claim", "effects_ended", effects_ended(issue), actor)
             if current == "reply":
                 _due(issue, "engineer_reply", "Engineer's reply to the claim", "claim_received", claim.received_on or claim.sent_on, actor)
+    elif issue.kind in WARNING_RULES:
+        if issue.warning_id:
+            warning = issue.warning
+            # The countdown runs from when they received it, if known.
+            _due(issue, WARNING_RULES[issue.kind], "Notice period ends", "notice_sent", warning.received_on or warning.sent_on, actor)
     elif issue.rfi_id:
         rfi = issue.rfi
         _due(issue, "rfi_reply", "Reply to the RFI", "rfi_sent", rfi.received_on or rfi.sent_on, actor)
@@ -229,6 +256,10 @@ def on_sent(actor, sent):
         issue.final_claim = sent
         issue.deadlines.filter(contract_rule="final_claim", status=Deadline.Status.OPEN).update(
             status=Deadline.Status.DONE, status_reason=f"Sent on {sent.sent_on:%d %B %Y}.")
+    elif sent.kind in (SentRecord.Kind.SUSPENSION, SentRecord.Kind.TERMINATION):
+        issue = start(actor, sent.event, sent.kind)
+        if issue.warning_id is None:
+            issue.warning = sent
     elif sent.kind == SentRecord.Kind.RFI:
         # Each RFI is its own question.
         issue = Issue.objects.filter(event=sent.event, kind=Issue.Kind.QUESTION, outcome="", rfi__isnull=True).first() \
@@ -243,7 +274,7 @@ def on_sent(actor, sent):
 
 def on_unsent(sent):
     """Undoing "mark as sent" steps its issue back."""
-    for field in ("notice", "detailed_claim", "last_interim", "final_claim", "rfi"):
+    for field in ("notice", "detailed_claim", "last_interim", "final_claim", "rfi", "warning"):
         Issue.objects.filter(**{field: sent}).update(**{field: None})
 
 
@@ -260,6 +291,9 @@ NEXT = {
     "final_claim": "The effects have ended. Write and send the final claim.",
     "reply": "Waiting for the Engineer's reply.",
     "rfi": "Send the RFI.",
+    "write": "Write the notice, send it yourself, then mark it sent with the date they received it.",
+    "countdown": "The notice period is running. Was this fixed? A reply isn't a fix.",
+    "check": "The notice period has ended. Has this been fixed?",
 }
 RULE_FOR_STEP = {"notice": "notice", "detailed_claim": "detailed_claim", "interim": "interim_claims", "final_claim": "final_claim"}
 
@@ -267,7 +301,10 @@ RULE_FOR_STEP = {"notice": "notice", "detailed_claim": "detailed_claim", "interi
 def rule_needed(issue):
     """The contract date the current step needs that nobody has confirmed, so the small box can ask."""
     current = stage(issue)
-    rule = RULE_FOR_STEP.get(current) if issue.kind == Issue.Kind.NOTICE else ("rfi_reply" if current == "reply" else None)
+    if issue.kind in WARNING_RULES:
+        rule = WARNING_RULES[issue.kind] if current == "countdown" else None
+    else:
+        rule = RULE_FOR_STEP.get(current) if issue.kind == Issue.Kind.NOTICE else ("rfi_reply" if current == "reply" else None)
     if rule and contract_dates.for_due_date(issue.project, rule) is None:
         return rule
     return None
@@ -276,9 +313,11 @@ def rule_needed(issue):
 def data(issue):
     current = stage(issue)
     keys = [key for key, _ in steps(issue)]
-    position = keys.index(current)
+    position = keys.index("check" if current == "ended" else current)
     person = issue.settled_by
-    if issue.kind == Issue.Kind.QUESTION and current == "reply":
+    if current == "ended":
+        next_step = NOT_FIXED[issue.kind]
+    elif issue.kind == Issue.Kind.QUESTION and current == "reply":
         next_step = "Waiting for the answer. Confirm it here once it's answered."
     elif current == "settled":
         next_step = f"Settled: {issue.get_outcome_display()}."
@@ -291,8 +330,28 @@ def data(issue):
         "next_step": next_step, "aware_on": issue.aware_on, "aware_confirmed": issue.aware_confirmed,
         "wants_claim": issue.wants_claim, "rejection_disputed": issue.rejection_disputed,
         "effects_ended_on": effects_ended(issue) if issue.kind == Issue.Kind.NOTICE else None,
+        "countdown_ends": countdown_end(issue) if issue.kind in WARNING_RULES else None,
         "outcome": issue.outcome or None, "outcome_label": issue.get_outcome_display() if issue.outcome else None,
         "settled_by": (person.display_name or person.username) if person else None, "settled_on": issue.settled_on,
         "rule_needed": rule_needed(issue),
         "due": [{"id": str(d.pk), "action": d.action, "due_date": d.due_date, "status": d.status} for d in issue.deadlines.order_by("due_date")],
     }
+
+
+@transaction.atomic
+def fixed(actor, issue):
+    """The problem was put right (a reply alone isn't a fix): the notice is settled."""
+    if issue.kind not in WARNING_RULES:
+        raise ValidationError({"detail": "Only a notice of suspension or termination asks this."})
+    return settle(actor, issue, Issue.Outcome.FIXED)
+
+
+@transaction.atomic
+def not_fixed(actor, issue):
+    """The notice period ended without a fix. Recorded; what to do next is the person's decision."""
+    if issue.kind not in WARNING_RULES:
+        raise ValidationError({"detail": "Only a notice of suspension or termination asks this."})
+    issue.not_fixed = True
+    issue.save(update_fields=["not_fixed", "updated_at"])
+    record_audit(actor, "issue.not_fixed", issue, kind=issue.kind)
+    return issue

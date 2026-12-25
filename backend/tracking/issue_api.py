@@ -49,6 +49,10 @@ class IssueActionView(ProjectAPIView):
             issues.reopen(request.user, issue)
         elif action == "dispute":
             issues.dispute_rejection(request.user, issue, serializers.DateField().run_validation(request.data.get("on_date")))
+        elif action == "fixed":
+            issues.fixed(request.user, issue)
+        elif action == "not-fixed":
+            issues.not_fixed(request.user, issue)
         elif action == "answer":
             item = None
             if request.data.get("item_id"):

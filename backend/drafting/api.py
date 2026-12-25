@@ -35,7 +35,17 @@ def summary(draft):
 
 
 class StartSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI])
+    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI, Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION])
+    # Suspension and termination only: the reason, from a fixed list.
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, data):
+        from drafting.instructions import SUSPENSION_REASONS, TERMINATION_REASONS
+
+        reasons = {Draft.Kind.SUSPENSION: SUSPENSION_REASONS, Draft.Kind.TERMINATION: TERMINATION_REASONS}.get(data["kind"])
+        if reasons is not None and data["reason"] not in reasons:
+            raise serializers.ValidationError({"reason": "Pick the reason from the list."})
+        return data
     # Optional records the document must use. Only the event's shared records, since others may read it.
     required_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list, max_length=20)
 
@@ -65,7 +75,8 @@ class EventDraftsView(ProjectAPIView):
         )
         if wanted - shared:
             raise ValidationError({"required_item_ids": "Choose from the event's shared records."})
-        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=event, required_items=sorted(wanted, key=str))
+        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=event, required_items=sorted(wanted, key=str),
+                                     reason=serializer.validated_data["reason"])
         return Response(draft_data(draft, request.user), status=201)
 
 

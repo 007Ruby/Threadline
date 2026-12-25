@@ -133,6 +133,8 @@ class SentRecord(ProjectOwnedModel):
         STATEMENT = "statement", "Statement"
         INVOICE = "invoice", "Tax invoice"
         RESPONSE = "response", "Response"
+        SUSPENSION = "suspension", "Notice of suspension"
+        TERMINATION = "termination", "Notice of termination"
 
     class Method(models.TextChoices):
         EMAIL = "email", "Email"
@@ -207,6 +209,8 @@ class Issue(ProjectOwnedModel):
     class Kind(models.TextChoices):
         NOTICE = "notice", "Notice and claim"
         QUESTION = "question", "Question (RFI)"
+        SUSPENSION = "suspension", "Notice of suspension"
+        TERMINATION = "termination", "Notice of termination"
 
     class Outcome(models.TextChoices):
         NO_CLAIM_NEEDED = "no_claim_needed", "No claim needed"
@@ -214,9 +218,10 @@ class Issue(ProjectOwnedModel):
         REJECTION_ACCEPTED = "rejection_accepted", "Rejection accepted"
         DROPPED = "dropped", "Dropped"
         ANSWERED = "answered", "Answered"
+        FIXED = "fixed", "Fixed"
 
     event = models.ForeignKey("records.Event", on_delete=models.CASCADE, related_name="issues")
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
     # When the contractor became aware. Pre-filled from the earliest record until a person confirms it.
     aware_on = models.DateField(null=True, blank=True)
     aware_confirmed = models.BooleanField(default=False)
@@ -233,6 +238,10 @@ class Issue(ProjectOwnedModel):
     rfi = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     answer_item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     answered_on = models.DateField(null=True, blank=True)
+    # Suspension or termination: the notice sent, the reason picked, and whether the problem was fixed in time.
+    warning = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reason = models.CharField(max_length=30, blank=True)
+    not_fixed = models.BooleanField(default=False)
     outcome = models.CharField(max_length=20, choices=Outcome.choices, blank=True)
     settled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     settled_on = models.DateField(null=True, blank=True)
