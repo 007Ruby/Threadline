@@ -65,6 +65,7 @@ class Scenario:
 
     def load(self):
         self.load_events()
+        self.load_payments()
         self.load_emails()
         self.load_actions()
         self.load_deadlines()
@@ -78,6 +79,15 @@ class Scenario:
                 self.user, self.project, title=spec["title"], description=spec["description"],
                 occurred_on=self.day(spec["days_ago"]),
             )
+
+    def load_payments(self):
+        """A payment's emails are filed under the payment itself, through its file."""
+        from tracking.models import Payment
+        from tracking.payments import month_start
+
+        for spec in getattr(self.data, "PAYMENTS", []):
+            month = month_start(month_start(self.day(spec["statement_days_ago"])) - timedelta(days=1))
+            self.events[spec["key"]] = Payment.objects.create(project=self.project, month=month).file
 
     def load_emails(self):
         for spec in self.data.EMAILS:

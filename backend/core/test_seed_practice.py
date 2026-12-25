@@ -50,13 +50,26 @@ def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
     assert statement.owner.username == "noor" and statement.email.from_to_cc["from"] == "Noor Khalil, Quantity Surveyor <noor@buildco.example>"
 
 
-def test_due_dates_have_real_sources(seeded):
-    # The practice guide's own due dates; issues add others from the contract dates.
-    deadlines = Deadline.objects.filter(event__project=seeded, issue__isnull=True)
-    assert deadlines.count() == len(practice.DEADLINES)
-    assert all(d.source_chunk_id and d.source_quote for d in deadlines)
-    claim = deadlines.get(action="Submit fully detailed claim")
-    assert claim.due_date == timezone.now().date() + timedelta(days=22)
+def test_due_dates_have_real_sources_and_none_is_there_twice(seeded):
+    """Due dates come from the contract dates, so there's one claim date, with the clause and the email behind it."""
+    from tracking.whats_next import for_event
+
+    groundwater = Event.objects.get(project=seeded, title="Unforeseen groundwater at Building D")
+    claim, aware = for_event(groundwater, seeded.owner)["items"]
+    assert claim["subject"] == "Fully detailed claim" and claim["due_date"] == timezone.now().date() + timedelta(days=22)
+    assert claim["why"]["clause"]["quote"] and claim["why"]["record"]["title"] == "Building D excavation — groundwater at -4.2 m"
+    assert aware["kind"] == "aware"
+    assert Deadline.objects.filter(event=groundwater, status="open").count() == 1
+
+
+def test_payment_emails_are_filed_under_their_own_payments(seeded):
+    """IPC 7 is a payment, not an event, and no other month's emails are mixed in with it."""
+    from tracking.models import Payment
+
+    assert not Event.objects.filter(project=seeded, title__icontains="IPC").exists()
+    filed = {p.asked_amount: set(p.file.item_links.values_list("item__title", flat=True)) for p in Payment.objects.filter(project=seeded)}
+    assert filed[4850000] == {"Interim Statement No. 7", "Interim Payment Certificate No. 7"}
+    assert filed[2900000] == {"Interim Payment Certificate No. 6"} and filed[3600000] == {"Remittance advice — IPC 5"}
 
 
 def test_running_again_changes_nothing(seeded):

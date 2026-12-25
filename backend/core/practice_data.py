@@ -5,7 +5,7 @@ you (the contracts manager) and Noor Khalil (the quantity surveyor). Each histor
 ("owner"), two are kept private to their owner, and one is left unfiled, so the privacy and drafting rules can be tried. The practice seed guide
 describes every record and what each person sees. Names are fictional.
 """
-from core.demo_data import NOTICE_28, DETAILED_42, PART_I, PART_PRIORITY, PAYMENT_56  # noqa: F401
+from core.demo_data import PART_PRIORITY  # noqa: F401
 
 PROJECT = {
     "name": "Reem Gardens — Package 3 (practice)",
@@ -44,18 +44,16 @@ EVENTS = [
         "days_ago": 12,
     },
     {
-        "key": "ipc7",
-        "title": "IPC 7 certified short",
-        "description": "Statement 7 claimed AED 4,850,000. The Engineer certified AED 3,920,000, deducting AED 930,000.",
-        "days_ago": 40,
-    },
-    {
         "key": "crane",
         "title": "Tower crane TC-1 breakdown",
         "description": "TC-1's slewing gearbox failed. BuildCo's own crane, out of service while a gearbox is shipped.",
         "days_ago": 8,
     },
 ]
+
+# Payments whose emails arrive below. Each is for the month before its statement went out. Emails name one as their
+# "event", the same way, and are filed under the payment itself.
+PAYMENTS = [{"key": "ipc7", "statement_days_ago": 40}]
 
 EMAILS = [
     {"key": "gw-site", "subject": "Building D excavation — groundwater at -4.2 m", "from": SITE, "to": YOU,
@@ -146,15 +144,8 @@ ACTIONS = [
      "body": "Two lifting crews stood by for 3 days while TC-1 was out of service. Photo of the idle crews attached."},
 ]
 
-DEADLINES = [
-    {"event": "groundwater", "action": "Give notice of claim (Sub-Clause 20.1)", "start_days_ago": 20, "period_days": 28,
-     "status": "done", "start": "gw-site", "clause": (PART_I, "20.1"), "quote": NOTICE_28},
-    {"event": "groundwater", "action": "Submit fully detailed claim", "start_days_ago": 20, "period_days": 42,
-     "status": "open", "start": "gw-site", "clause": (PART_I, "20.1"), "quote": DETAILED_42, "from_ai": True,
-     "reason": "BuildCo became aware of the groundwater on the day the site team reported it, which starts the 42 days."},
-    {"event": "ipc7", "action": "Payment of IPC 7 due (Sub-Clause 14.7)", "start_days_ago": 40, "period_days": 56,
-     "status": "open", "start": "statement-7", "clause": (PART_I, "14.7"), "quote": PAYMENT_56},
-]
+# Notices, claims and payments get their due dates from the contract dates (core/practice_tracking.py).
+DEADLINES = []
 
 SUGGESTED_DUE_DATES = []
 

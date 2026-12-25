@@ -11,6 +11,7 @@ from core import practice_data as practice
 from core.practice_tracking import EXTRA_EVENTS
 from projects.models import Project
 from records.models import Item
+from tracking.models import Payment
 
 pytestmark = pytest.mark.django_db
 GMAIL = "ruby@gmail.example"
@@ -32,11 +33,15 @@ def people(user):
     return view
 
 
+def ipc7(project):
+    return Payment.objects.get(project=project, asked_amount=4850000)
+
+
 def timeline(client, project, title):
     events = client.get(f"/api/projects/{project.pk}/events/").json()
     event = next(e for e in events if e["title"] == title)
     detail = client.get(f"/api/projects/{project.pk}/events/{event['id']}/").json()
-    return [entry["title"] for entry in detail["timeline"] if entry["kind"] != "deadline"], event["item_count"]
+    return [entry["title"] for entry in detail["timeline"]], event["item_count"]
 
 
 HIRE = "Mobile crane hire — extend to 31 December?"  # Left unfiled on purpose, for Draft response.
@@ -84,7 +89,7 @@ def test_waiting_mode_shows_no_duplicate_until_ruby_shares(people):
     assert mine["Bank details changed for INV-2291 — action needed today"]["suspicious_reason"]
     # Ruby files E3, and Noor's copy now warns.
     original = Item.objects.get(project=project, owner__username="oid-1", title="IPC 7 deductions — what we need to release them")
-    event = next(e for e in ruby.get(f"/api/projects/{project.pk}/events/").json() if e["title"] == "IPC 7 certified short")
+    event = {"id": str(ipc7(project).file_id)}
     ruby.post(f"/api/projects/{project.pk}/items/{original.pk}/link/", {"event_ids": [event["id"]]}, format="json")
     assert inbox(noor, project)["IPC 7 deductions — what we need to release them"]["duplicate"]["how"] == "exact"
 
@@ -92,13 +97,14 @@ def test_waiting_mode_shows_no_duplicate_until_ruby_shares(people):
 def test_filed_mode_matches_the_guide(people):
     project, ruby, noor, _ = people("filed")
     titles = {e["title"] for e in noor.get(f"/api/projects/{project.pk}/events/").json()}
-    assert len(titles) == 8 + len(EXTRA_EVENTS) and titles == {e["title"] for e in ruby.get(f"/api/projects/{project.pk}/events/").json()}
+    assert len(titles) == 7 + len(EXTRA_EVENTS) and titles == {e["title"] for e in ruby.get(f"/api/projects/{project.pk}/events/").json()}
     ruby_gw, ruby_count = timeline(ruby, project, "Unforeseen groundwater at Building D")
     noor_gw, noor_count = timeline(noor, project, "Unforeseen groundwater at Building D")
     assert (ruby_count, noor_count) == (8, 10)
     assert "Pumping logs, Building D, 18 Nov to 8 Dec" in noor_gw and "Pumping logs, Building D, 18 Nov to 8 Dec" not in ruby_gw
-    # Plus the three payment emails the practice cards use (core/practice_tracking.py).
-    assert timeline(ruby, project, "IPC 7 certified short")[1] == 6 + 3
+    # IPC 7 is a payment, with its own emails: the statement, the IPC, E3, E10, N4 and N9.
+    records = ruby.get(f"/api/projects/{project.pk}/payments/{ipc7(project).pk}/").json()["timeline"]
+    assert len([r for r in records if r["kind"] == "email"]) == 6 and not any("IPC 7" in title for title in titles)
     mine = inbox(noor, project)
     set_aside = {title for title, item in mine.items() if item["tab"] == "not_relevant"}
     assert set_aside == {

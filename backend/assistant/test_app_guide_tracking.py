@@ -12,6 +12,13 @@ def test_guide_covers_contract_dates_issues_and_the_trail():
         assert phrase in APP_GUIDE
 
 
+def test_guide_covers_whats_next_and_payments_of_their_own():
+    for phrase in ["What's next\n", "Is this your notice?", "not to an event", "What's happened", "Read the\n  contract again"]:
+        assert phrase in APP_GUIDE
+    for gone in ["progress line", "Choose records", "Record an action"]:
+        assert gone not in APP_GUIDE
+
+
 def test_guide_covers_payments_inboxes_and_serious_notices():
     for phrase in ["Refused by the Engineer", "Choose a project", "Get legal advice before sending", "never says you\n  can terminate"]:
         assert phrase in APP_GUIDE
