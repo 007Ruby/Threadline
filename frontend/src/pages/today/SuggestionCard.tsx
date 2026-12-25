@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { projectPath, useEventSuggestions, useProjectMutation } from "../../api/queries";
-import type { SuggestionCard as Card } from "../../api/types";
+import { projectPath, useProjectMutation } from "../../api/queries";
+import type { Draft, SuggestionCard as Card } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
-import { formatDate, toIso } from "../../data/dates";
+import { dueWords, formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { clauseLink } from "../sources/SourceDetails";
 
@@ -26,7 +26,7 @@ function useAct(card: Card) {
 /** Why? The exact clause and the emails behind the card, each a link. */
 function Why({ card }: { card: Card }) {
   return (
-    <div className="why-popup" role="dialog" aria-label="Why Threadline suggests this">
+    <div className="why-panel" role="group" aria-label="Why Threadline suggests this">
       {card.clause && (
         <p>
           <strong>Contract:</strong> <Link to={clauseLink(card.clause.chunk_id, card.clause.quote)}>{card.clause.label}</Link>
@@ -43,6 +43,12 @@ function Why({ card }: { card: Card }) {
     </div>
   );
 }
+
+// Cards whose main button starts a document.
+const STARTS: Record<string, string> = { notice_needed: "notice", late_answer_notice: "notice", rfi_needed: "rfi" };
+
+/** Most cards only need a different date. */
+const editLabel = (card: Card) => (card.edits.every((edit) => edit.kind === "date") ? "Change date" : "Change details");
 
 /** Edit: only date pickers and choices. The proposal stays beside what you pick, with undo. */
 function Edits({ card, onDone }: { card: Card; onDone: () => void }) {
@@ -78,7 +84,7 @@ function Dismiss({ card, onDone }: { card: Card; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [doneOn, setDoneOn] = useState(toIso(new Date()));
   return (
-    <div className="stack" role="group" aria-label="Why dismiss it?">
+    <div className="stack" role="group" aria-label="Why isn't it needed?">
       <div className="row">
         {card.dismiss_reasons.map((option) => (
           <button key={option.id} type="button" className={reason === option.id ? "btn btn-primary" : "btn"}
@@ -99,33 +105,38 @@ function Dismiss({ card, onDone }: { card: Card; onDone: () => void }) {
   );
 }
 
-/** One suggestion: title, one-line reason, main action, Edit, Dismiss, Why?. */
-export function SuggestionCard({ card }: { card: Card }) {
+/** One suggestion: what, why in a line, the main action, then Why?, changes and Not needed. On its own page (here), it doesn't name it. */
+export function SuggestionCard({ card, here = false }: { card: Card; here?: boolean }) {
+  const project = useProject();
   const act = useAct(card);
   const navigate = useNavigate();
   const [mode, setMode] = useState<"" | "edit" | "dismiss" | "remind">("");
   const [why, setWhy] = useState(false);
   const [ticked, setTicked] = useState(card.changes.map((change) => change.field));
-  const accept = () =>
-    act.mutate({ action: "accept", body: card.changes.length ? { ticked } : {} }, {
-      onSuccess: (result) => {
-        // Steps that happen on the event, such as writing a claim, open it.
-        if (result.event_id && ["detailed_claim_due", "interim_claim_due", "final_claim_due", "late_reply_follow_up", "rfi_needed"].includes(card.type)) navigate(`/events/${result.event_id}`);
-        // A payment follow-up answers the email being chased; other payment steps open the payment.
-        else if (result.item_id) navigate(`/?item=${result.item_id}`);
-        else if (result.payment_id) navigate(`/payments?payment=${result.payment_id}`);
-      },
-    });
+  // Awaited rather than passed as onSuccess: an accepted card leaves the page, and its onSuccess would go with it.
+  const accept = async () => {
+    try {
+      const result = await act.mutateAsync({ action: "accept", body: card.changes.length ? { ticked } : {} });
+      const kind = STARTS[card.type];
+      if (kind && result.event_id) {
+        // "Start the notice" means just that: the draft opens and the AI starts writing.
+        const draft = await sendJson<Draft>(projectPath(project.id, `events/${result.event_id}/drafts/`), "POST", { kind });
+        navigate(`/drafts/${draft.id}`);
+      }
+      // A payment follow-up answers the email being chased; other payment steps open the payment.
+      else if (result.item_id) navigate(`/?item=${result.item_id}`);
+      else if (result.payment_id) navigate(`/payments?payment=${result.payment_id}`);
+    } catch {
+      // Shown through act.isError.
+    }
+  };
   const edited = card.edits.filter((edit) => edit.value !== null && edit.value !== edit.ai_value);
   return (
-    <article className="suggestion-card" aria-label={card.title} id={`suggestion-${card.id}`}>
-      <header className="row">
-        <strong>{card.title}</strong>
-        {card.event && <Link className="small" to={`/events/${card.event.id}`}>{card.event.title}</Link>}
-        {card.payment && <Link className="small" to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link>}
-        {card.due_date && <span className="tag tag-due">Due {formatDate(card.due_date)}</span>}
-      </header>
-      <p className="small">{card.reason}</p>
+    <article className="next-item" aria-label={card.title} id={`suggestion-${card.id}`}>
+      <h3>{card.due_date ? `${card.title}, ${dueWords(card.due_date)}` : card.title}</h3>
+      {!here && card.event && <p><Link to={`/events/${card.event.id}`}>{card.event.title}</Link></p>}
+      {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
+      <p>{card.reason}</p>
       {card.new_evidence && <p className="small tag-suggested">{card.new_evidence}</p>}
       {card.changes.length > 0 && (
         <ul className="changes">
@@ -147,12 +158,12 @@ export function SuggestionCard({ card }: { card: Card }) {
         </p>
       )}
       {mode === "" && (
-        <div className="row">
-          <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={accept}>{card.action}</button>
-          {card.edits.length > 0 && <button type="button" className="btn" onClick={() => setMode("edit")}>Edit</button>}
-          <button type="button" className="btn" onClick={() => setMode("dismiss")}>Dismiss</button>
+        <div className="next-actions">
+          <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={() => void accept()}>{card.action}</button>
+          {(card.sources.length > 0 || card.clause) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
+          {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
+          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document ? "No" : "Not needed"}</button>
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}
-          <button type="button" className="why-button" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>
         </div>
       )}
       {mode === "edit" && <Edits card={card} onDone={() => setMode("")} />}
@@ -166,18 +177,5 @@ export function SuggestionCard({ card }: { card: Card }) {
       {why && <Why card={card} />}
       {act.isError && <Failed error={act.error} />}
     </article>
-  );
-}
-
-/** The cards on one event, where the event list's marker leads. */
-export function EventSuggestions({ eventId }: { eventId: string }) {
-  const project = useProject();
-  const cards = useEventSuggestions(project.id, eventId);
-  if (!cards.data?.length) return null;
-  return (
-    <section className="stack" aria-label="Suggestions" id="suggestions">
-      <h2>Suggestions</h2>
-      {cards.data.map((card) => <SuggestionCard key={card.id} card={card} />)}
-    </section>
   );
 }

@@ -19,27 +19,27 @@ const open = () =>
     "/events/e1",
   );
 
-test("Write claim starts a claim and opens it straight away", async () => {
+test("Claim starts a claim and opens it straight away", async () => {
   const api = stubApi({
     "GET /api/projects/p1/events/e1/": EVENT,
     "GET /api/projects/p1/events/e1/drafts/": [],
     "POST /api/projects/p1/events/e1/drafts/": sampleDraft({ status: "writing" }),
   });
   open();
-  await userEvent.click(await screen.findByRole("button", { name: "Write claim" }));
-  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "claim", required_item_ids: [] }]);
+  await userEvent.click(await screen.findByRole("button", { name: "Claim" }));
+  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "claim" }]);
   expect(await screen.findByText("Draft page")).toBeInTheDocument();
 });
 
-test("Write RFI starts an RFI", async () => {
+test("RFI starts an RFI", async () => {
   const api = stubApi({
     "GET /api/projects/p1/events/e1/": EVENT,
     "GET /api/projects/p1/events/e1/drafts/": [],
     "POST /api/projects/p1/events/e1/drafts/": sampleDraft({ kind: "rfi" }),
   });
   open();
-  await userEvent.click(await screen.findByRole("button", { name: "Write RFI" }));
-  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "rfi", required_item_ids: [] }]);
+  await userEvent.click(await screen.findByRole("button", { name: "RFI" }));
+  expect(api.sent("POST /api/projects/p1/events/e1/drafts/")).toEqual([{ kind: "rfi" }]);
 });
 
 test("your saved claims and RFIs are listed, private to you", async () => {
@@ -51,15 +51,16 @@ test("your saved claims and RFIs are listed, private to you", async () => {
     ],
   });
   open();
-  const list = await screen.findByRole("region", { name: "Notices, claims, RFIs and responses" });
+  const list = (await screen.findByText("Drafts and published documents (2)")).closest("details")!;
+  expect(list).not.toHaveAttribute("open");
   expect(screen.getByRole("link", { name: "Claim: TC-1 breakdown" })).toHaveAttribute("href", "/drafts/d1");
   expect(screen.getByRole("link", { name: "Untitled RFI" })).toHaveAttribute("href", "/drafts/d2");
-  expect(list).toHaveTextContent("Only you can see these.");
+  expect(list).toHaveTextContent("Only you can see it.");
 });
 
 test("a binned event offers no writing", async () => {
   stubApi({ "GET /api/projects/p1/events/e1/": { ...EVENT, binned_at: "2026-12-16T00:00:00Z" }, "GET /api/projects/p1/events/e1/drafts/": [] });
   open();
   await screen.findByRole("heading", { name: "Crane breakdown" });
-  expect(screen.queryByRole("button", { name: "Write claim" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Claim" })).not.toBeInTheDocument();
 });

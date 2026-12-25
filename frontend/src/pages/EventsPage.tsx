@@ -87,7 +87,7 @@ export function EventsPage() {
       <div className="event-grid">
         {cards.map((event) => (
           <div key={event.id} className="event-card-wrap">
-            <Link to={`/events/${event.id}${waiting(event) ? "#suggestions" : ""}`} className={event.status === "closed" ? "event-card event-card-closed" : "event-card"}>
+            <Link to={`/events/${event.id}${waiting(event) ? "#next" : ""}`} className={event.status === "closed" ? "event-card event-card-closed" : "event-card"}>
               <h2>{event.title}</h2>
               {waiting(event) > 0 && (
                 <p>

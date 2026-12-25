@@ -18,7 +18,6 @@ export function RecordPrivacy({ entry, readOnly }: { entry: TimelineEntry; readO
   const change = useProjectMutation(project.id, (keepPrivate: boolean) =>
     sendJson(projectPath(project.id, `items/${entry.id}/privacy/`), "POST", { private: keepPrivate }),
   );
-  if (entry.kind === "deadline") return null;
   if (!entry.mine) return <p className="small quiet">Filed by {entry.owner}</p>;
   const flip = (keepPrivate: boolean) =>
     change.mutate(keepPrivate, {
