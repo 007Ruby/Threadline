@@ -1,7 +1,8 @@
 """Monthly payments: made from the confirmed statement date, moved on by what's recorded, never typed into a status.
 
-Due dates come from contract dates: the statement after month end, the IPC after the statement, and payment after the
-IPC. A rule nobody has confirmed gives no date, said in words. Nothing here calls the AI.
+Due dates come from contract dates, each counted from whatever the contract counts it from: many contracts count
+payment from the Engineer receiving the statement, not from the IPC. A rule nobody has confirmed gives no date, said
+in words. Nothing here calls the AI.
 """
 from datetime import timedelta
 from decimal import Decimal
@@ -13,7 +14,8 @@ from rest_framework.exceptions import ValidationError
 from audit.services import record_audit
 from records.dates import calculate_due_date
 from tracking import contract_dates
-from tracking.models import Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
+from tracking.models import ContractDate, Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
+from tracking.rules import STARTS
 
 STEPS = [
     ("statement_due", "Statement due"), ("statement_sent", "Statement sent"), ("waiting_ipc", "Waiting for the IPC"),
@@ -31,12 +33,41 @@ def month_end(month):
     return (month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
 
 
-def _period(project, rule, start):
-    found = contract_dates.for_due_date(project, rule)
-    if found is None or start is None:
+def _starts(payment):
+    """The dates a period can count from, for this payment. A missing one means the clock hasn't started."""
+    sent, tax_invoice = statement(payment), invoice(payment)
+    return {
+        "month_end": month_end(payment.month),
+        "statement_sent": sent.sent_on if sent else None,
+        # Until someone records when they received it, the day it was sent stands in.
+        "statement_received": (sent.received_on or sent.sent_on) if sent else None,
+        "ipc_certified": payment.certified_on,
+        "ipc_received": payment.certified_on,
+        "invoice_sent": tax_invoice.sent_on if tax_invoice else None,
+    }
+
+
+# What each due date usually counts from, for a contract date saved without saying.
+USUAL_START = {"monthly_statement": "month_end", "ipc": "statement_received", "payment": "statement_received"}
+
+
+def explain(payment, rule):
+    """How one due date is worked out: the date, what it counts from, and the contract's words. None if it can't be."""
+    date = ContractDate.objects.filter(project=payment.project, rule=rule).first()
+    period = date.usable_period if date else None
+    if period is None:
         return None
-    days, basis = found
-    return calculate_due_date(start, days, basis)
+    counted_from = date.counted_from or USUAL_START[rule]
+    start = _starts(payment).get(counted_from)
+    if start is None:
+        return None
+    days, basis = period
+    return {
+        "due": calculate_due_date(start, days, basis), "start": start, "counted_from": counted_from,
+        "counted_from_label": STARTS[counted_from], "days": days, "basis": basis,
+        "clause": {"chunk_id": str(date.source_chunk_id) if date.source_chunk_id else None, "label": date.source_label,
+                   "quote": date.source_quote} if (date.source_label or date.source_quote) else None,
+    }
 
 
 def statement(payment):
@@ -52,12 +83,11 @@ def received(payment):
 
 
 def due_dates(payment):
-    sent = statement(payment)
-    return {
-        "statement": _period(payment.project, "monthly_statement", month_end(payment.month)),
-        "ipc": _period(payment.project, "ipc", sent.sent_on if sent else None),
-        "payment": _period(payment.project, "payment", payment.certified_on),
-    }
+    found = {"statement": "monthly_statement", "ipc": "ipc", "payment": "payment"}
+    return {key: (explain(payment, rule) or {}).get("due") for key, rule in found.items()}
+
+
+RULE_FOR_STAGE = {"statement_due": "monthly_statement", "waiting_ipc": "ipc", "tax_invoice": "payment", "waiting_payment": "payment"}
 
 
 def stage(payment):
@@ -149,6 +179,17 @@ def record_statement(actor, payment, sent_on, amount=None, item=None):
         payment.asked_amount = _amount(amount)
         payment.save(update_fields=["asked_amount", "updated_at"])
     return sent
+
+
+@transaction.atomic
+def statement_received(actor, payment, received_on):
+    """When the Engineer received the statement. Dates counted from it move with it."""
+    sent = statement(payment)
+    if sent is None:
+        raise ValidationError({"detail": "Mark the statement as sent first."})
+    from tracking.sending import set_received
+
+    return set_received(actor, sent, received_on)
 
 
 @transaction.atomic
@@ -255,6 +296,7 @@ def data(payment, full=False):
             deductions=[{"id": str(l.pk), "kind": l.kind, "label": l.get_kind_display(), "amount": l.amount} for l in deductions],
             refused_lines=[{"id": str(l.pk), "amount": l.amount, "decision": l.decision, "decision_label": l.get_decision_display()}
                            for l in payment.lines.filter(kind=PaymentLine.Kind.REFUSED)],
+            why=explain(payment, RULE_FOR_STAGE[current]) if current in RULE_FOR_STAGE else None,
             trail=trail(payment), closed_on=payment.closed_on,
         )
     return result
