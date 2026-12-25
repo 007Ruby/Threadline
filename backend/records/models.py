@@ -62,6 +62,9 @@ class Item(ProjectOwnedModel):
     private = models.BooleanField(default=False)
     # Set when the owner marks their copy "not needed" because it duplicates this item. See records/duplicates.py.
     duplicate_of = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # True while Threadline can't tell which of the owner's projects an email belongs to. It waits in "Choose a
+    # project", seen only by its owner, and is kept in their first mailbox's project until they choose.
+    project_unsure = models.BooleanField(default=False)
 
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]

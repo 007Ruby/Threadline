@@ -5,19 +5,21 @@ from django.db import IntegrityError, models, transaction
 
 from audit.services import record_audit
 from records.email_parsing import parse_email
+from core.background import run_after_commit
 from records.models import EmailDetail, Item
+from records.project_placement import choose_with_ai, place
 from records.references import refresh_references
 
 logger = logging.getLogger(__name__)
 
 
-def _parent(mailbox, message_ids):
+def _parent(mailbox, project, message_ids):
     """The email this one replies to, if its owner can see it: their own, or one a colleague shared."""
     from records.visibility import visible_items
 
     if not message_ids:
         return None
-    seen = visible_items(mailbox.user, mailbox.project).values("pk")
+    seen = visible_items(mailbox.user, project).values("pk")
     details = EmailDetail.objects.filter(item__in=seen, internet_message_id__in=message_ids).select_related("item")
     # A copy in the owner's own mailbox comes first, so a reply threads with what they can act on.
     found = {}
@@ -38,16 +40,17 @@ def receive_email(mailbox, raw, graph_message_id=None):
     same = models.Q(graph_message_id=graph_id)
     if parsed.message_id:
         same |= models.Q(internet_message_id=parsed.message_id)
-    existing = EmailDetail.objects.filter(same, mailbox=mailbox).first()
+    # One copy per person: an older second forwarding address of theirs doesn't add the email twice.
+    existing = EmailDetail.objects.filter(same, mailbox__user=mailbox.user).first()
     if existing:
         return existing.item, False
-    project = mailbox.project
+    project, sure = place(mailbox, parsed.subject, parsed.body, parsed.replies_to)
     sent = bool(mailbox.address) and parsed.sender_address == mailbox.address.lower()
     try:
         with transaction.atomic():
             item = Item.objects.create(
                 project=project, owner=mailbox.user, type=Item.Type.EMAIL, title=parsed.subject, body=parsed.body,
-                occurred_at=parsed.sent_at, responds_to=_parent(mailbox, parsed.replies_to),
+                occurred_at=parsed.sent_at, responds_to=_parent(mailbox, project, parsed.replies_to), project_unsure=not sure,
             )
             EmailDetail.objects.create(
                 item=item, mailbox=mailbox, graph_message_id=graph_id, internet_message_id=parsed.message_id,
@@ -57,10 +60,14 @@ def receive_email(mailbox, raw, graph_message_id=None):
             record_audit(None, "email.received", item, company=project.company, message_id=parsed.message_id)
     except IntegrityError:
         # The same email arrived twice at once. The unique constraint kept one copy.
-        return EmailDetail.objects.filter(same, mailbox=mailbox).first().item, False
+        return EmailDetail.objects.filter(same, mailbox__user=mailbox.user).first().item, False
     _keep_attachments(item, parsed.attachment_files)
     refresh_references(item)
-    _suggest(item)
+    if sure:
+        _suggest(item)
+    else:
+        # Event suggestions wait until the email has a project.
+        run_after_commit(choose_with_ai, item.pk)
     return item, True
 
 

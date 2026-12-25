@@ -80,11 +80,15 @@ class ItemSerializer(serializers.ModelSerializer):
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
             "not_relevant", "events", "files", "suspicious_reason", "references", "private", "owner", "mine",
-            "duplicate", "duplicate_of",
+            "duplicate", "duplicate_of", "project_id", "project_name",
         ]
 
     duplicate = serializers.SerializerMethodField()
     duplicate_of = serializers.SerializerMethodField()
+    # Which project the item is in. The person's inbox also lists their emails waiting for a project and their
+    # Not relevant emails from every project, so the app needs to know where each one lives.
+    project_id = serializers.UUIDField(read_only=True)
+    project_name = serializers.CharField(source="project.name", read_only=True)
 
     def get_duplicate(self, item):
         """A visible item this unfiled email copies, so its owner can decide whether to file it anyway."""
