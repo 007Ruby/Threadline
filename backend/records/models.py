@@ -212,6 +212,8 @@ class Deadline(CompanyOwnedModel):
     # What the period counts from, such as "aware" or "effects_ended". A milestone of that kind on the event sets the
     # start date, so correcting the milestone moves this date with no AI involved.
     starts_from = models.CharField(max_length=20, blank=True)
+    # The issue this date belongs to, such as a notice issue's "Give notice". Empty for dates added on their own.
+    issue = models.ForeignKey("tracking.Issue", null=True, blank=True, on_delete=models.SET_NULL, related_name="deadlines")
 
     def save(self, *args, **kwargs):
         self.calculated_due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)

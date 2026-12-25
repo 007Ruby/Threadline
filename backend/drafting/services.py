@@ -61,6 +61,11 @@ def start_draft(author, kind, event=None, item=None, required_items=()):
         project=(event or item).project, kind=kind, event=event, item=item, author=author, required_items=list(required_items),
     )
     record_audit(author, "draft.started", draft, kind=kind, required=[str(pk) for pk in required_items])
+    if event is not None and kind in {Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI}:
+        # Writing the document starts its issue, so the steps and due dates show on the event.
+        from tracking.issues import start as start_issue
+
+        start_issue(author, event, "question" if kind == Draft.Kind.RFI else "notice")
     _start_writing(draft)
     return draft
 

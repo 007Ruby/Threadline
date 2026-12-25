@@ -116,6 +116,9 @@ def _confirm(actor, date, values, *, by_hand, source=None):
     record_audit(actor, "contract_date.confirmed", date, rule=date.rule, before=was, after=values, by_hand=by_hand)
     if was:
         _move(actor, date)
+    from tracking.issues import ensure_for_rule  # Open issues waiting on this rule get their due dates.
+
+    ensure_for_rule(date.project, actor)
     return date
 
 
