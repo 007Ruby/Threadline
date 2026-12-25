@@ -97,6 +97,14 @@ function NextStep({ issue, eventId }: { issue: Issue; eventId: string }) {
       )}
       {issue.rejection_disputed && issue.stage !== "settled" && <p className="small">The rejection is disputed, so this stays open.</p>}
       {issue.stage === "interim" && <EffectsEnded eventId={eventId} />}
+      {issue.countdown_ends && issue.stage === "countdown" && <p className="small">The notice period ends {formatDate(issue.countdown_ends)}.</p>}
+      {issue.stage === "countdown" && <button type="button" className="btn" onClick={() => run("fixed")}>It's been fixed</button>}
+      {issue.stage === "check" && (
+        <div className="row">
+          <button type="button" className="btn" onClick={() => run("fixed")}>Yes, it's fixed</button>
+          <button type="button" className="btn" onClick={() => run("not-fixed")}>No, it isn't fixed</button>
+        </div>
+      )}
       {issue.effects_ended_on && <p className="small">Effects ended {formatDate(issue.effects_ended_on)}.</p>}
       {issue.kind === "question" && issue.stage === "reply" && (
         <div className="row">

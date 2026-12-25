@@ -45,6 +45,31 @@ a follow-up from them).
 - Keep it as short as the email allows. Never commit the contractor to a cost, a date or an admission the records
   don't support."""
 
+# The fixed reasons a person picks from. The AI never chooses or suggests these notices.
+SUSPENSION_REASONS = {
+    "late_payment": "The Employer hasn't paid an amount certified on time",
+    "no_certificate": "The Engineer hasn't issued a payment certificate on time",
+    "no_financing": "The Employer hasn't shown it can pay",
+}
+TERMINATION_REASONS = {
+    "late_payment": "The Employer still hasn't paid an amount certified",
+    "prolonged_suspension": "Work has been suspended for longer than the contract allows",
+    "employer_default": "The Employer's other serious default under the contract",
+}
+
+_WARNING = """Draft a formal notice from the contractor to the Employer, copied to the Engineer, of the contractor's intention
+to %s, for this reason: %s.
+- Keep it short, formal and precise. State the facts behind the reason, with dates, from the records only.
+- Name the clause that allows it and the notice period, by number and words as the contract passages give them. If
+  no passage gives the right, don't invent one: write only what the records support and say in advice that no
+  clause was found.
+- Say what the Employer must do to put it right, and that the contractor will %s if it isn't put right by the end of
+  the notice period.
+- No threats, no other demands, and no figures beyond those in the records."""
+
+SUSPENSION = _WARNING % ("suspend (or reduce the rate of) work", "%s", "suspend work")
+TERMINATION = _WARNING % ("terminate the contract", "%s", "be entitled to consider terminating the contract")
+
 # Added to the claim instructions for a claim that isn't the first, detailed one.
 CLAIM_STAGES = {
     "interim": """
@@ -60,4 +85,14 @@ REQUIRED = """
 - Each record listed in <must_include> was chosen by the author: cite every one of them at least once, where its
   words support what the sentence says."""
 
-BY_KIND = {"notice": NOTICE, "claim": CLAIM, "rfi": RFI, "response": RESPONSE}
+BY_KIND = {"notice": NOTICE, "claim": CLAIM, "rfi": RFI, "response": RESPONSE, "suspension": SUSPENSION, "termination": TERMINATION}
+
+
+def instructions_for(draft):
+    """The kind's instructions, with the picked reason for a notice of suspension or termination."""
+    text = BY_KIND[draft.kind]
+    if draft.kind == "suspension":
+        return text % SUSPENSION_REASONS.get(draft.notice_reason, "the reason given")
+    if draft.kind == "termination":
+        return text % TERMINATION_REASONS.get(draft.notice_reason, "the reason given")
+    return text

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Draft } from "../../api/types";
 import { projectPath } from "../../api/queries";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
@@ -14,7 +15,7 @@ interface Manifest {
  * Download claim (or RFI): the latest published version, as a PDF whose citations jump to the cited page, or as a
  * Word file with the same text. Files that can't become pages download one by one.
  */
-export function DownloadClaim({ publicationId, kind }: { publicationId: string; kind: "notice" | "claim" | "rfi" }) {
+export function DownloadClaim({ publicationId, kind }: { publicationId: string; kind: Exclude<Draft["kind"], "response"> }) {
   const project = useProject();
   const [busy, setBusy] = useState<"pdf" | "docx" | null>(null);
   const [error, setError] = useState<unknown>(null);

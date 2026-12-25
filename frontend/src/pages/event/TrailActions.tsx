@@ -10,7 +10,7 @@ import { sendJson } from "../../lib/api";
 
 export const DOCUMENT_KINDS: Record<string, string> = {
   notice: "Notice", claim: "Detailed claim", interim_claim: "Interim claim", final_claim: "Final claim", rfi: "RFI",
-  statement: "Statement", invoice: "Tax invoice", response: "Response",
+  statement: "Statement", invoice: "Tax invoice", response: "Response", suspension: "Notice of suspension", termination: "Notice of termination",
 };
 const METHODS: Record<string, string> = { email: "Email", letter: "Letter", hand: "By hand", portal: "Project portal", other: "Other" };
 export const EVENT_MILESTONES: Record<string, string> = {

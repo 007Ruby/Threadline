@@ -379,7 +379,7 @@ export interface StrongerSuggestion {
 
 export interface Draft {
   id: string;
-  kind: "notice" | "claim" | "rfi" | "response";
+  kind: "notice" | "claim" | "rfi" | "response" | "suspension" | "termination";
   title: string;
   status: "writing" | "ready" | "failed";
   error: string;
@@ -518,7 +518,7 @@ export interface IssueStep {
 
 export interface Issue {
   id: string;
-  kind: "notice" | "question";
+  kind: "notice" | "question" | "suspension" | "termination";
   kind_label: string;
   stage: string;
   steps: IssueStep[];
@@ -529,6 +529,8 @@ export interface Issue {
   rejection_disputed: boolean;
   // Notice issues: when the event's effects ended, or null while they continue.
   effects_ended_on?: string | null;
+  // Suspension or termination: when the notice period ends.
+  countdown_ends?: string | null;
   outcome: string | null;
   outcome_label: string | null;
   settled_by: string | null;

@@ -16,7 +16,7 @@ from django.db import transaction
 
 from audit.services import record_audit
 from core.ai import AINotConfigured, AIServiceError, get_provider
-from drafting.instructions import BY_KIND, CLAIM_STAGES, REQUIRED
+from drafting.instructions import CLAIM_STAGES, REQUIRED, instructions_for
 from drafting.models import Draft, DraftFact, DraftVersion
 from drafting.review import review
 from drafting.sources import gather
@@ -139,7 +139,7 @@ def _numbered(sections):
 
 def _first(draft, sources, provider):
     extra = FOLLOW_UP if draft.kind == Draft.Kind.RESPONSE else ""
-    data = _json(provider.complete(BY_KIND[draft.kind] + CLAIM_STAGES.get(draft.claim_stage, "") + (REQUIRED if draft.required_items else "") + "\n\n" + RULES + "\n\n" + FIRST % extra, sources.prompt()))
+    data = _json(provider.complete(instructions_for(draft) + CLAIM_STAGES.get(draft.claim_stage, "") + (REQUIRED if draft.required_items else "") + "\n\n" + RULES + "\n\n" + FIRST % extra, sources.prompt()))
     book = FactBook(draft, sources)
     for raw in data.get("facts", []) if isinstance(data.get("facts"), list) else []:
         if isinstance(raw, dict):
@@ -183,7 +183,7 @@ def _redraft(draft, sources, provider, previous):
         + f"\n\n<restored_facts>\n{restored or 'None.'}\n</restored_facts>"
         + f"\n\n<new_comments>\n{fresh}\n</new_comments>"
     )
-    data = _json(provider.complete(BY_KIND[draft.kind] + CLAIM_STAGES.get(draft.claim_stage, "") + (REQUIRED if draft.required_items else "") + "\n\n" + RULES + "\n\n" + REDRAFT % extra, prompt))
+    data = _json(provider.complete(instructions_for(draft) + CLAIM_STAGES.get(draft.claim_stage, "") + (REQUIRED if draft.required_items else "") + "\n\n" + RULES + "\n\n" + REDRAFT % extra, prompt))
     for raw in data.get("facts", []) if isinstance(data.get("facts"), list) else []:
         if isinstance(raw, dict):
             book.add(raw)

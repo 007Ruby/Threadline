@@ -15,9 +15,16 @@ import { FactList } from "./FactList";
 import { PublishPanel } from "./PublishPanel";
 import { StrongerPanel } from "./StrongerPanel";
 
-export const KIND_LABEL = { notice: "Notice", claim: "Claim", rfi: "RFI", response: "Response" } as const;
+export const KIND_LABEL = {
+  notice: "Notice", claim: "Claim", rfi: "RFI", response: "Response", suspension: "Notice of suspension", termination: "Notice of termination",
+} as const;
 // The same, mid-sentence.
-export const KIND_NOUN = { notice: "notice", claim: "claim", rfi: "RFI", response: "response" } as const;
+export const KIND_NOUN = {
+  notice: "notice", claim: "claim", rfi: "RFI", response: "response", suspension: "notice of suspension", termination: "notice of termination",
+} as const;
+
+/** Shown on the drafting pages of the two notices that can end a working relationship. */
+export const SERIOUS = "This can have serious consequences. Get legal advice before sending.";
 
 function homeCrumbs(draft: Draft) {
   if (draft.event) return [{ label: "Events", to: "/events" }, { label: draft.event.title, to: `/events/${draft.event.id}` }];
@@ -100,6 +107,7 @@ export function DraftPage() {
       <header className="page-head row">
         <div className="stack">
           <span className="tag">{KIND_LABEL[draft.kind]}</span>
+          {(draft.kind === "suspension" || draft.kind === "termination") && <p className="phishing-banner" role="alert">{SERIOUS}</p>}
           <h1>{draft.title || `New ${KIND_NOUN[draft.kind]}`}</h1>
         </div>
         {draft.versions.length > 1 && (

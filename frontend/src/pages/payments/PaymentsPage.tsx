@@ -6,6 +6,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { WarningNotices } from "../event/WarningNotices";
 
 // Deductions an IPC normally makes. Refused work is kept apart from these.
 const DEDUCTIONS: Record<string, string> = {
@@ -147,6 +148,7 @@ export function PaymentPanel({ paymentId }: { paymentId: string }) {
         )}
         <button type="button" className="btn" onClick={writeNotice}>Write notice</button>
       </div>
+      <WarningNotices eventFor={async () => (await act.mutateAsync({ action: "event" })).event_id!} />
       {act.isError && <Failed error={act.error} />}
       <ol className="timeline">
         {payment.trail.map((row, index) => (
