@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from audit.services import record_audit
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from drafting import approval, export, publishing, services
+from drafting.instructions import SUSPENSION_REASONS, TERMINATION_REASONS
 from drafting.models import Draft, DraftComment, Publication
 from drafting.responses import CannotRespond, check_can_respond
 from drafting.serializers import draft_data, publication_data
@@ -18,6 +19,7 @@ from projects.access import ProjectAPIView
 from records.models import Event, Item
 from records.selectors import visible_links
 from records.visibility import links_for_audience
+from tracking.models import Payment
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
@@ -35,19 +37,47 @@ def summary(draft):
 
 
 class StartSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI, Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION])
+    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI])
+    # Optional records the document must use. Only the event's shared records, since others may read it.
+    required_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list, max_length=20)
+
+
+class PaymentStartSerializer(serializers.Serializer):
+    """What can be written on a payment. Suspension and termination are only ever about not being paid, so only here."""
+
+    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION])
     # Suspension and termination only: the reason, from a fixed list.
     reason = serializers.CharField(required=False, allow_blank=True, default="")
 
     def validate(self, data):
-        from drafting.instructions import SUSPENSION_REASONS, TERMINATION_REASONS
-
         reasons = {Draft.Kind.SUSPENSION: SUSPENSION_REASONS, Draft.Kind.TERMINATION: TERMINATION_REASONS}.get(data["kind"])
         if reasons is not None and data["reason"] not in reasons:
             raise serializers.ValidationError({"reason": "Pick the reason from the list."})
         return data
-    # Optional records the document must use. Only the event's shared records, since others may read it.
-    required_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list, max_length=20)
+
+
+def own_drafts(user, event):
+    """Your drafts here, and your responses to emails filed here."""
+    filed = event.item_links.filter(unlinked_at__isnull=True).values("item_id")
+    drafts = Draft.objects.filter(project=event.project, author=user).filter(Q(event=event) | Q(item_id__in=filed))
+    return [summary(d) for d in drafts.order_by("-created_at")]
+
+
+class PaymentDraftsView(ProjectAPIView):
+    """Write a notice on a payment, and list your drafts there."""
+
+    def get_payment(self, payment_id):
+        return get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project)
+
+    def get(self, request, project_id, payment_id):
+        return Response(own_drafts(request.user, self.get_payment(payment_id).file))
+
+    def post(self, request, project_id, payment_id):
+        serializer = PaymentStartSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=self.get_payment(payment_id).file,
+                                     reason=serializer.validated_data["reason"])
+        return Response(draft_data(draft, request.user), status=201)
 
 
 class EventDraftsView(ProjectAPIView):
@@ -58,12 +88,7 @@ class EventDraftsView(ProjectAPIView):
 
     def get(self, request, project_id, event_id):
         """Your claims and RFIs here, and your responses to emails filed here."""
-        event = self.get_event(event_id)
-        filed = event.item_links.filter(unlinked_at__isnull=True).values("item_id")
-        drafts = Draft.objects.filter(project=self.project, author=request.user).filter(
-            Q(event=event) | Q(item_id__in=filed)
-        ).order_by("-created_at")
-        return Response([summary(d) for d in drafts])
+        return Response(own_drafts(request.user, self.get_event(event_id)))
 
     def post(self, request, project_id, event_id):
         serializer = StartSerializer(data=request.data)
@@ -75,8 +100,7 @@ class EventDraftsView(ProjectAPIView):
         )
         if wanted - shared:
             raise ValidationError({"required_item_ids": "Choose from the event's shared records."})
-        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=event, required_items=sorted(wanted, key=str),
-                                     reason=serializer.validated_data["reason"])
+        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=event, required_items=sorted(wanted, key=str))
         return Response(draft_data(draft, request.user), status=201)
 
 

@@ -20,5 +20,7 @@ urlpatterns = [
     path("suggestions/<uuid:suggestion_id>/<str:action>/", suggestion_api.SuggestionActionView.as_view()),
     path("payments/", payment_api.PaymentsView.as_view()),
     path("payments/<uuid:payment_id>/", payment_api.PaymentView.as_view()),
+    path("payments/<uuid:event_id>/sent/", trail_api.PaymentSentView.as_view()),
+    path("payments/<uuid:event_id>/milestones/", trail_api.PaymentMilestonesView.as_view()),
     path("payments/<uuid:payment_id>/<str:action>/", payment_api.PaymentActionView.as_view()),
 ]

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { projectPath, usePayment, usePayments, useProjectMutation } from "../../api/queries";
-import type { PaymentDetail } from "../../api/types";
+import type { Draft, PaymentDetail } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
-import { WarningNotices } from "../event/WarningNotices";
+import { WarningNotices } from "./WarningNotices";
 
 // Deductions an IPC normally makes. Refused work is kept apart from these.
 const DEDUCTIONS: Record<string, string> = {
@@ -107,11 +107,12 @@ export function PaymentPanel({ paymentId }: { paymentId: string }) {
   const money = useMoney();
   const found = usePayment(project.id, paymentId);
   const act = usePaymentAction(paymentId);
+  const start = useProjectMutation(project.id, () => sendJson<Draft>(projectPath(project.id, `payments/${paymentId}/drafts/`), "POST", { kind: "notice" }));
   if (found.isPending) return <Loading />;
   if (found.isError) return <Failed error={found.error} />;
   const payment = found.data;
   const due = payment.stage === "statement_due" ? payment.due.statement : payment.stage === "waiting_ipc" ? payment.due.ipc : payment.due.payment;
-  const writeNotice = () => act.mutate({ action: "event" }, { onSuccess: (result) => navigate(`/events/${result.event_id}`) });
+  const writeNotice = () => start.mutate(undefined, { onSuccess: (draft) => navigate(`/drafts/${draft.id}`) });
   return (
     <section className="payment-panel stack" aria-label={`${payment.month_label} payment`}>
       <h2>{payment.month_label}</h2>
@@ -148,7 +149,7 @@ export function PaymentPanel({ paymentId }: { paymentId: string }) {
         )}
         <button type="button" className="btn" onClick={writeNotice}>Write notice</button>
       </div>
-      <WarningNotices eventFor={async () => (await act.mutateAsync({ action: "event" })).event_id!} />
+      <WarningNotices paymentId={payment.id} />
       {act.isError && <Failed error={act.error} />}
       <ol className="timeline">
         {payment.trail.map((row, index) => (

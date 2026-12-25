@@ -273,7 +273,7 @@ def decide_refused(actor, line, decision):
 
 
 def open_event(actor, payment, title):
-    """The payment's event, made on first use, where a notice can be written."""
+    """The event that disputes refused work, made on first use."""
     if payment.event_id is None:
         from records.services import create_event
 
@@ -299,6 +299,13 @@ def timeline(payment, user):
     from tracking.trail import extend
 
     return extend(payment.file, user, build_timeline(payment.file, user))
+
+
+def warnings(payment):
+    """Its notices of suspension and termination, each with its countdown and next step."""
+    from tracking.issues import WARNING_RULES, data as issue_data
+
+    return [issue_data(issue) for issue in payment.file.issues.filter(kind__in=WARNING_RULES).order_by("created_at")]
 
 
 def matching(item, create=False):

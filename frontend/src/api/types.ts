@@ -192,6 +192,8 @@ export interface Suggestion {
 export interface EventRef {
   id: string;
   title: string;
+  // Set when it's a payment rather than an event.
+  payment_id?: string;
 }
 
 export interface EmailInfo {
@@ -386,7 +388,7 @@ export interface Draft {
   title: string;
   status: "writing" | "ready" | "failed";
   error: string;
-  event?: { id: string; title: string };
+  event?: EventRef;
   item?: { id: string; title: string; private: boolean; events: { id: string; title: string }[] };
   follow_up: boolean;
   follow_up_suggested: boolean;
@@ -441,7 +443,7 @@ export interface Publication {
   published_by: string;
   mine: boolean;
   draft_id: string | null;
-  event: { id: string; title: string } | null;
+  event: EventRef | null;
   item_id: string | null;
   sent_version: { id: string; title: string } | null;
   latest: boolean;
@@ -630,6 +632,8 @@ export interface PaymentDetail extends PaymentRow {
   trail: { date: string; kind: string; title: string; detail: string }[];
   // Its emails, notes, sent documents and money received, in the same shape as an event's trail.
   timeline?: TimelineEntry[];
+  // Notices of suspension and termination, with their countdowns.
+  warnings?: Issue[];
   // How the date it's waiting for is worked out.
   why?: { due: string; start: string; counted_from: string; counted_from_label: string; days: number; basis: string; clause: ContractDateClause | null } | null;
   closed_on: string | null;

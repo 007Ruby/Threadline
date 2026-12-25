@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { projectPath, useDraft, useProjectMutation } from "../../api/queries";
-import type { Draft } from "../../api/types";
+import type { Draft, EventRef } from "../../api/types";
 import { Breadcrumbs } from "../../app/Breadcrumbs";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
@@ -26,8 +26,18 @@ export const KIND_NOUN = {
 /** Shown on the drafting pages of the two notices that can end a working relationship. */
 export const SERIOUS = "This can have serious consequences. Get legal advice before sending.";
 
+/** Where a document belongs: its event, or its payment. */
+export function homeOf(home: EventRef) {
+  return home.payment_id
+    ? { list: { label: "Payments", to: "/payments" }, page: { label: home.title, to: `/payments?payment=${home.payment_id}` } }
+    : { list: { label: "Events", to: "/events" }, page: { label: home.title, to: `/events/${home.id}` } };
+}
+
 function homeCrumbs(draft: Draft) {
-  if (draft.event) return [{ label: "Events", to: "/events" }, { label: draft.event.title, to: `/events/${draft.event.id}` }];
+  if (draft.event) {
+    const { list, page } = homeOf(draft.event);
+    return [list, page];
+  }
   return [{ label: "Inbox", to: "/" }, { label: draft.item!.title, to: `/?item=${draft.item!.id}` }];
 }
 
