@@ -15,10 +15,10 @@ test("without Microsoft set up, it shows only the username and password form", a
   expect(screen.queryByText(/Microsoft/)).not.toBeInTheDocument();
 });
 
-test("with Microsoft set up, Sign in with Microsoft sits beside the form", async () => {
+test("with Microsoft set up, Continue with Microsoft sits beside the form", async () => {
   stubApi({ "GET /api/auth/options/": { microsoft: true } });
   renderApp(<SignInPage />);
-  expect(await screen.findByRole("link", { name: "Sign in with Microsoft" })).toHaveAttribute("href", "/api/auth/microsoft/login/?purpose=signin");
+  expect(await screen.findByRole("link", { name: "Continue with Microsoft" })).toHaveAttribute("href", "/api/auth/microsoft/login/?purpose=signin");
   expect(screen.getByLabelText("Password")).toBeInTheDocument();
 });
 

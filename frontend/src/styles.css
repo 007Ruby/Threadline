@@ -107,8 +107,6 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
 }
 .segmented > button[aria-selected="true"], .segmented > button[aria-pressed="true"] { background: var(--sheet); box-shadow: var(--shadow-card); }
 
-.signin { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--paper); }
-.signin-card { width: min(26rem, 100%); background: var(--sheet); padding: 1.75rem; border-radius: 14px; box-shadow: var(--shadow-raised); display: grid; gap: 14px; }
 .notice { padding: 8px 12px; border-radius: var(--radius-control); background: var(--due-tint); color: #7d0c14; font-size: 0.875rem; }
 
 /* Toasts: confirm what just happened, with a way to undo it. They rise from the bottom and leave the same way. */
@@ -574,7 +572,6 @@ a.bin-title:hover { color: var(--line); }
 /* Paused while the AI writes: greyed out, and every control in it is disabled too. */
 .is-locked { opacity: 0.55; transition: opacity var(--medium) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .is-locked { transition: none; } }
-.signin-or { text-align: center; margin: 0; }
 
 /* Settings → Contract dates: one rule per row. */
 .contract-dates { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }

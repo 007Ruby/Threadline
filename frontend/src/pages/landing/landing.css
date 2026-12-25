@@ -72,3 +72,10 @@
   .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .tl-icons svg { width: 62px; height: 62px; margin: -31px 0 0 -31px; }
 }
+
+/* Signing in, and choosing a username after Microsoft. */
+.tl-account { display: flex; flex-direction: column; min-height: 100vh; background: var(--tl-navy); color: #fff; }
+.tl-account header { width: 100%; padding-block: 20px; }
+.tl-account main { flex: 1; display: grid; place-items: center; padding: 16px 20px 64px; }
+.tl-account h1 { font-weight: 800; font-size: 2.5rem; line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.tl-account .tl-form > p:not(.notice) { color: var(--tl-sky); }

@@ -86,7 +86,7 @@ test("a weak password shows the validation message", async () => {
 
 test("the two pages link to each other", async () => {
   renderAuth("/sign-in");
-  await userEvent.click(screen.getByRole("link", { name: "Create an account" }));
+  await userEvent.click(screen.getByRole("link", { name: "Sign up instead" }));
   expect(form().getByLabelText("Password")).toBeInTheDocument();
   await userEvent.click(form().getByRole("link", { name: "I already have an account" }));
   expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
