@@ -104,6 +104,8 @@ def due_date(suggestion):
         return None
     rule = {T.DETAILED_CLAIM_DUE: "detailed_claim", T.NOTICE_NEEDED: "notice", T.INTERIM_CLAIM_DUE: "interim_claims",
             T.FINAL_CLAIM_DUE: "final_claim", T.LATE_REPLY: None}.get(suggestion.type)
+    if suggestion.type not in (T.DETAILED_CLAIM_DUE, T.NOTICE_NEEDED, T.INTERIM_CLAIM_DUE, T.FINAL_CLAIM_DUE, T.LATE_REPLY):
+        return None  # Only cards about a deadline show one.
     deadlines = suggestion.issue.deadlines.filter(status="open").exclude(due_date=None)
     if rule:
         deadlines = deadlines.filter(contract_rule=rule)
@@ -159,7 +161,7 @@ def pending(project, user, event=None):
 
 @transaction.atomic
 def propose(event, type, *, sources, reason="", clause=None, issue=None, ai_values=None, changes=None, actor=None, payload=None,
-            payment=None):
+            payment=None, key=None):
     """Add a card, or add sources to the open card of the same type: the same thing in several emails is one card.
 
     A dismissed card only comes back when a source is new, and then it says what's new.
@@ -168,6 +170,10 @@ def propose(event, type, *, sources, reason="", clause=None, issue=None, ai_valu
         raise ValueError(f"Not a suggestion type: {type}")
     ids = [s["item_id"] for s in sources]
     same = AISuggestion.objects.filter(event=event, type=type, issue=issue, payment=payment).order_by("-created_at")
+    if key:
+        # A card worked out by code is about one thing, such as one due date: the next interim claim is a new card.
+        same = same.filter(payload__key=key)
+        payload = {**(payload or {}), "key": key}
     open_card = same.filter(status=AISuggestion.Status.PENDING).first()
     if open_card is not None:
         known = {s["item_id"] for s in open_card.sources}

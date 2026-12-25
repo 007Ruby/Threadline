@@ -108,6 +108,8 @@ def ensure_due_dates(issue, actor=None):
         for step, rule, action, start in NOTICE_DUE:
             if step == "detailed_claim" and issue.wants_claim is False:
                 continue
+            if (step == "notice" and issue.notice_id) or (step == "detailed_claim" and issue.detailed_claim_id):
+                continue  # Already sent, so nothing is due.
             _due(issue, rule, action, start, issue.aware_on, actor)
         if issue.detailed_claim_id:
             claim = issue.final_claim or issue.detailed_claim

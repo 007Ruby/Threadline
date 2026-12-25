@@ -25,11 +25,11 @@ def check_issue(issue, today):
     if issue.kind == Issue.Kind.NOTICE and issue.wants_claim is not False and issue.detailed_claim_id is None:
         due = issue.deadlines.filter(contract_rule="detailed_claim", status=Deadline.Status.OPEN, due_date__lte=today + timedelta(days=CLAIM_WARNING_DAYS)).first()
         if due:
-            suggestions.propose(event, T.DETAILED_CLAIM_DUE, sources=_source(issue.notice), issue=issue,
+            suggestions.propose(event, T.DETAILED_CLAIM_DUE, sources=_source(issue.notice), issue=issue, key=str(due.pk),
                                 reason=f"The detailed claim is due on {due.due_date:%d %B %Y}.")
     due = issue.deadlines.filter(contract_rule="interim_claims", status=Deadline.Status.OPEN, due_date__lte=today + timedelta(days=CLAIM_WARNING_DAYS)).first()
     if due:
-        suggestions.propose(event, T.INTERIM_CLAIM_DUE, sources=_source(issue.last_interim or issue.detailed_claim), issue=issue,
+        suggestions.propose(event, T.INTERIM_CLAIM_DUE, sources=_source(issue.last_interim or issue.detailed_claim), issue=issue, key=str(due.pk),
                             reason=f"The next interim claim is due on {due.due_date:%d %B %Y}.")
     if issue.kind == Issue.Kind.NOTICE and issues.stage(issue) == "final_claim":
         # Suggested as soon as the effects end, whatever the period, so the final claim is never missed.
@@ -40,7 +40,7 @@ def check_issue(issue, today):
     late = issue.deadlines.filter(contract_rule__in=["engineer_reply", "rfi_reply"], status=Deadline.Status.OPEN, due_date__lt=today).first()
     if late:
         sent = issue.detailed_claim or issue.rfi
-        suggestions.propose(event, T.LATE_REPLY, sources=_source(sent), issue=issue,
+        suggestions.propose(event, T.LATE_REPLY, sources=_source(sent), issue=issue, key=str(late.pk),
                             reason=f"The reply was due on {late.due_date:%d %B %Y} and nothing is recorded as answering it.")
 
 
@@ -62,8 +62,19 @@ def check_unsent(event):
             return
 
 
+def close_stale(project):
+    """A card about a due date goes once that date is done or no longer applies: it was about that date only."""
+    stale = AISuggestion.objects.filter(project=project, status=AISuggestion.Status.PENDING, payload__has_key="key",
+                                        type__in=[T.DETAILED_CLAIM_DUE, T.INTERIM_CLAIM_DUE, T.LATE_REPLY])
+    for card in stale:
+        if not Deadline.objects.filter(pk=card.payload["key"], status=Deadline.Status.OPEN).exists():
+            card.status, card.dismiss_reason, card.decided_at = AISuggestion.Status.REJECTED, "resolved", timezone.now()
+            card.save(update_fields=["status", "dismiss_reason", "decided_at"])
+
+
 def run_checks(project):
     today = timezone.localdate()
+    close_stale(project)
     for issue in Issue.objects.filter(project=project, outcome="", event__binned_at__isnull=True).select_related("event", "notice", "detailed_claim", "rfi"):
         check_issue(issue, today)
     for event in Event.objects.filter(project=project, binned_at__isnull=True, status=Event.Status.OPEN):

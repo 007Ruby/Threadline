@@ -170,15 +170,13 @@ def seed(user, project, events, noor):
     waiting.save()
     Deadline.objects.create(event=practice, issue=waiting, action="Reply to the RFI", start_date=today - timedelta(days=40), period_days=14,
                             confirmed_by=user, contract_rule="rfi_reply")
-    gw.wants_claim = True
-    gw.save()  # The detailed claim on the groundwater event is now the next step...
-    gw.deadlines.filter(contract_rule="detailed_claim").update(start_date=today - timedelta(days=35))
-    for deadline in gw.deadlines.filter(contract_rule="detailed_claim"):
-        deadline.save()  # ...due within the fortnight, so it shows as a card.
-    wants = Issue.objects.create(project=project, event=crane, kind=Issue.Kind.NOTICE, started_by=noor,
-                                 aware_on=breakdown.occurred_at.date(), aware_confirmed=True)
-    wants.notice = SentRecord.objects.create(project=project, event=crane, kind=SentRecord.Kind.NOTICE, title="Notice: TC-1 breakdown", sent_on=today - timedelta(days=1), marked_by=noor)
-    wants.save()  # "Do you want to claim?"
+    # EI-044: notice given for the change, the claim decided, and the detailed claim due within the fortnight.
+    variation = Issue.objects.create(project=project, event=ei044, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
+                                     aware_on=today - timedelta(days=30), aware_confirmed=True)
+    variation.notice = SentRecord.objects.create(project=project, event=ei044, kind=SentRecord.Kind.NOTICE, title="Notice: EI-044 podium waterproofing",
+                                                 sent_on=today - timedelta(days=25), marked_by=user)
+    variation.save()
+    issues.ensure_due_dates(variation, user)  # Detailed claim 42 days from awareness: due in 12 days.
 
     # Payments: November due, IPC 7 certified short with refused work and no tax invoice, older months late or paid.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")
