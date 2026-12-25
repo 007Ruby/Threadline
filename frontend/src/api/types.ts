@@ -525,6 +525,8 @@ export interface Issue {
   aware_confirmed: boolean;
   wants_claim: boolean | null;
   rejection_disputed: boolean;
+  // Notice issues: when the event's effects ended, or null while they continue.
+  effects_ended_on?: string | null;
   outcome: string | null;
   outcome_label: string | null;
   settled_by: string | null;
