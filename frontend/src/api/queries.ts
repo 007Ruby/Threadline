@@ -8,6 +8,7 @@ import type {
   ChatThreadSummary,
   ContractPartText,
   CompanyDomains,
+  ContractDates,
   ContractSummary,
   Draft,
   DraftSummary,
@@ -79,6 +80,7 @@ export function useStaffReport(reportId: string | null) {
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
+export const useContractDates = (projectId: string) => useProjectQuery<ContractDates>(projectId, "contract-dates/");
 export const useCompanyDomains = () =>
   useQuery({ queryKey: ["company-domains"], queryFn: () => api<CompanyDomains>("/api/auth/company/domains/") });
 
