@@ -145,6 +145,15 @@ def agree(actor, project, rule, preview=False):
 
 
 @transaction.atomic
+def agree_all(actor, project):
+    """Accept each suggested date that isn't confirmed yet. Returns the rules accepted."""
+    waiting = [date.rule for date in all_rows(project) if status(date) == "to_check"]
+    for rule in waiting:
+        agree(actor, project, rule)
+    return waiting
+
+
+@transaction.atomic
 def edit(actor, project, rule, values, preview=False):
     """A manager enters or changes the values. The clause link stays, so the quote can still be checked against it."""
     if not can_manage(actor, project):

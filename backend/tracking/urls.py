@@ -4,6 +4,7 @@ from tracking import api, issue_api, payment_api, suggestion_api, trail_api
 
 urlpatterns = [
     path("contract-dates/", api.ContractDatesView.as_view()),
+    path("contract-dates/agree-all/", api.AgreeAllView.as_view()),
     path("contract-dates/check/", api.CheckContractView.as_view()),
     path("contract-dates/<str:rule>/", api.ContractDateView.as_view()),
     path("contract-dates/<str:rule>/agree/", api.AgreeView.as_view()),
