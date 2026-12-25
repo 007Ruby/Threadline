@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -104,6 +104,7 @@ test("Not needed can be undone", async () => {
   expect(api.sent(`POST ${P}/issues/i1/claim/`)).toEqual([{ wants_claim: false }]);
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/issues/i1/reopen/`)).toHaveLength(1);
+  await waitFor(() => expect(api.sent(`POST ${P}/issues/i1/claim/`)[1]).toEqual({ wants_claim: true })); // Straight back to the claim.
 });
 
 test("becoming aware is confirmed in one click, or changed", async () => {
