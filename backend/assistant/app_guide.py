@@ -108,7 +108,7 @@ Events
 - An event is one issue, such as a delay or an instruction, with all its records. A monthly payment isn't an event; it's in
   Payments. The Events page lists them, with search and sorting by last activity, next due date, or events with
   suggestions to review first.
-- Each card shows its next due date and how long is left, in red within a week or once late, and in amber within
+- Each row shows its next due date and how long is left, in red within a week or once late, and in amber within
   three weeks.
 - An event's page has "Close event" and "Move to Bin" at the top, then What's next, then "Or write your own" with
   Notice, Claim and RFI, then what's happened.

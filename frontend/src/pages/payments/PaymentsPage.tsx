@@ -79,7 +79,7 @@ function PaymentList() {
       <section className="happened" aria-label="Every payment">
         <AddMonth />
         {!ready && (
-          <p className="notice">New months appear by themselves once you accept the monthly statement date in <Link to="/settings?tab=contract-dates">Contract dates</Link>.</p>
+          <p className="draft-note">New months appear by themselves once you accept the monthly statement date in <Link to="/settings?tab=contract-dates">Contract dates</Link>.</p>
         )}
         {payments.length > 0 && (
           <div className="table-scroll">
