@@ -64,9 +64,19 @@ export interface DueDateSource {
   override?: { date: string; reason: string } | null;
 }
 
+export interface SentAs {
+  sent_id: string;
+  document_kind: string;
+  document_label: string;
+  received_on: string | null;
+  method: string;
+  recipient: string;
+}
+
 export interface TimelineEntry {
   id: string;
-  kind: "manual" | "action" | "email" | "document" | "deadline";
+  // milestone: one line from a fixed list. sent: a document marked as sent. published: published, not marked as sent.
+  kind: "manual" | "action" | "email" | "document" | "deadline" | "milestone" | "sent" | "published";
   date: string;
   title: string;
   body: string;
@@ -83,6 +93,13 @@ export interface TimelineEntry {
   owner?: string;
   mine?: boolean;
   private?: boolean;
+  // Who it came from (received) or went to (sent).
+  party?: string;
+  // Set when this row is a document marked as sent, or an email marked as one.
+  sent_as?: SentAs;
+  milestone_kind?: string;
+  document_kind?: string;
+  publication_id?: string | null;
 }
 
 export type ReportKind = "due_date_not_applicable" | "due_date_dismissed" | "wrong_source" | "chat_answer";

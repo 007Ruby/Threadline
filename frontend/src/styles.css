@@ -433,6 +433,8 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
 .kind-sent { background: var(--ok-tint); color: var(--ok); }
 .kind-due { background: var(--due-tint); color: var(--due); }
 .kind-action { background: var(--attention-tint); color: var(--attention); }
+.kind-milestone { background: #efe7fb; color: #5b2fa3; }
+.kind-published { background: var(--attention-tint); color: var(--attention); }
 .also-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 10px calc(7rem + 24px); }
 .also-in .chip { padding-right: 10px; color: var(--ink); text-decoration: none; }
 .also-in .chip:hover { color: var(--line); }
@@ -579,3 +581,4 @@ a.bin-title:hover { color: var(--line); }
 .contract-date { border-top: 1px solid var(--rule); padding-top: 10px; display: grid; gap: 4px; }
 .contract-date p { margin: 0; }
 .contract-date-check { display: grid; gap: 6px; }
+.mark-sent { padding: 8px 0; }
