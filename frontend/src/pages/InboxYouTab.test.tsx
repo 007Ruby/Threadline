@@ -32,7 +32,7 @@ test("the You tab counts and lists the emails you sent", async () => {
   const tab = await screen.findByRole("tab", { name: /You/ });
   expect(tab).toHaveTextContent("You 2");
   await userEvent.click(tab);
-  expect(screen.getByRole("button", { name: /Sent a/ })).toHaveTextContent("No event yet");
+  expect(screen.getByRole("button", { name: /Sent a/ })).toHaveTextContent("Not filed yet");
   expect(screen.getByRole("button", { name: /Sent b/ })).toHaveTextContent("Groundwater");
   expect(screen.getByRole("button", { name: /Sent a/ })).toHaveTextContent("To o@engineer.example");
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { projectPath, useEvent, useProjectMutation } from "../api/queries";
 import type { TimelineEntry } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -29,7 +29,7 @@ function kindLabel(entry: TimelineEntry) {
   if (entry.kind === "sent") return "Sent";
   if (entry.kind === "published") return "Published, not marked as sent";
   if (entry.kind === "email") return entry.direction === "sent" ? "Sent" : "Received";
-  return { action: "Action", manual: "Note", document: "Draft" }[entry.kind] ?? "Record";
+  return { action: "Action", manual: "Note", document: "Draft", receipt: "Received" }[entry.kind] ?? "Record";
 }
 
 /** The timeline in months, newest first. Entries arrive already sorted. */
@@ -255,6 +255,10 @@ export function EventDetailPage() {
   if (query.isPending) return <Loading />;
   if (query.isError) return <p>This event couldn't be opened. <Link to="/events">Go back to Events</Link></p>;
 
+  if (query.data.payment_id) {
+    // A link to a payment's record, such as from the inbox or a chat source.
+    return <Navigate to={`/payments?payment=${query.data.payment_id}${target ? `&item=${target}` : ""}`} replace />;
+  }
   const event = query.data;
   const toggle = (id: string) =>
     setExpanded((current) => {

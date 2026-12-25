@@ -79,7 +79,7 @@ export interface SentAs {
 export interface TimelineEntry {
   id: string;
   // milestone: one line from a fixed list. sent: a document marked as sent. published: published, not marked as sent.
-  kind: "manual" | "action" | "email" | "document" | "deadline" | "milestone" | "sent" | "published";
+  kind: "manual" | "action" | "email" | "document" | "deadline" | "milestone" | "sent" | "published" | "receipt";
   date: string;
   title: string;
   body: string;
@@ -146,6 +146,8 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   binned_at?: string | null;
   // Every reference in the event's records.
   references?: string[];
+  // Set when the ID is a payment's file: the app opens that payment instead.
+  payment_id?: string;
 }
 
 export interface BinnedEvent {
@@ -257,7 +259,8 @@ export interface Brief {
 }
 
 export interface CalendarDay {
-  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string }[];
+  // A payment's due date has payment_id; everything else belongs to an event.
+  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string }[];
   items: { id: string; title: string; event_id: string | null }[];
 }
 
@@ -615,6 +618,8 @@ export interface PaymentRow {
   due: { statement: string | null; ipc: string | null; payment: string | null };
   no_tax_invoice: boolean;
   event_id: string | null;
+  // Where its emails are filed. Used like an event ID when filing.
+  file_id?: string;
   follow_up_item_id: string | null;
 }
 
@@ -623,6 +628,10 @@ export interface PaymentDetail extends PaymentRow {
   deductions: { id: string; kind: string; label: string; amount: number }[];
   refused_lines: { id: string; amount: number; decision: string; decision_label: string }[];
   trail: { date: string; kind: string; title: string; detail: string }[];
+  // Its emails, notes, sent documents and money received, in the same shape as an event's trail.
+  timeline?: TimelineEntry[];
+  // How the date it's waiting for is worked out.
+  why?: { due: string; start: string; counted_from: string; counted_from_label: string; days: number; basis: string; clause: ContractDateClause | null } | null;
   closed_on: string | null;
 }
 
