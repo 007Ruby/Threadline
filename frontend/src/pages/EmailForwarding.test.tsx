@@ -37,5 +37,5 @@ test("forwarding is about your own mailbox, and says your emails stay private un
   renderInProject(<EmailForwarding projectId="p1" />);
   expect(await screen.findByRole("status")).toHaveTextContent("Off. None of your emails are being received.");
   expect(screen.getByRole("heading", { name: "Your email forwarding" })).toBeInTheDocument();
-  expect(screen.getByText(/Each member forwards their own mailbox/)).toHaveTextContent("Your emails stay private until you file them.");
+  expect(screen.getByText(/You connect one mailbox for all your projects/)).toHaveTextContent("Your emails stay private until you file them.");
 });

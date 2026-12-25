@@ -17,7 +17,8 @@ export function EmailForwarding({ projectId }: { projectId: string }) {
     <section className="panel" aria-label="Email forwarding">
       <h2>Your email forwarding</h2>
       <p className="quiet small">
-        Each member forwards their own mailbox. Emails reach your inbox in this project through an inbound email service,
+        You connect one mailbox for all your projects. Each email goes to the project of its thread, or the project whose
+        reference it quotes; anything unclear waits in "Choose a project". Emails arrive through an inbound email service,
         such as Postmark, that posts them to a secret URL. Your emails stay private until you file them. See SETUP.md for the steps.
       </p>
       {state.isError && <Failed error={state.error} />}

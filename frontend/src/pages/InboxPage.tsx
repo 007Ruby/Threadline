@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
 import { Attachments } from "./inbox/Attachments";
 import { ResponseActions } from "./inbox/ResponseActions";
+import { ProjectMove } from "./inbox/ProjectMove";
 import { References } from "../app/References";
 import { ItemPlacement, filedEvents, suggestedEvents, type PlacementCommands } from "./inbox/ItemPlacement";
 import type { InboxTab, Item } from "../api/types";
@@ -14,6 +15,7 @@ import { formatDate, toIso } from "../data/dates";
 import { sendJson } from "../lib/api";
 
 const TABS: { id: InboxTab; label: string }[] = [
+  { id: "choose_project", label: "Choose a project" },
   { id: "action", label: "Action required" },
   { id: "filed", label: "Filed" },
   { id: "not_relevant", label: "Not relevant" },
@@ -107,7 +109,10 @@ export function InboxPage() {
   const commands = useRef<PlacementCommands>({});
   const list = items.data ?? [];
   const linkedItem = list.find((item) => item.id === linkedId);
-  const tab = chosenTab ?? linkedItem?.tab ?? "action";
+  // "Choose a project" only shows while something is waiting there.
+  const waiting = list.filter((item) => item.tab === "choose_project").length;
+  const tabs = TABS.filter(({ id }) => id !== "choose_project" || waiting > 0);
+  const tab = chosenTab ?? linkedItem?.tab ?? (waiting > 0 ? "choose_project" : "action");
   const visible = list.filter((item) => item.tab === tab);
   // On a wide screen the first item opens by itself, like a mail app. On a phone the list comes first.
   const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 900px)").matches;
@@ -160,7 +165,7 @@ export function InboxPage() {
           kind="tabs"
           label="Inbox filters"
           value={tab}
-          options={TABS.map(({ id, label }) => ({
+          options={tabs.map(({ id, label }) => ({
             id,
             label: <>{label} <span className="quiet">{list.filter((item) => item.tab === id).length}</span></>,
           }))}
@@ -214,14 +219,22 @@ export function InboxPage() {
               <EmailMeta item={selected} />
               <References references={selected.references} />
               <p className="prewrap reader-text">{selected.body || "No details were added."}</p>
-              <ResponseActions item={selected} />
-              <ItemPlacement
-                item={selected}
-                events={events.data ?? []}
-                presetEventId={selected.id === linkedId ? params.get("event") : null}
-                onDone={afterDecision}
-                commands={commands}
-              />
+              {selected.tab === "choose_project" || (selected.project_id && selected.project_id !== project.id) ? (
+                // Waiting for a project, or a Not relevant email from another project: choosing its project is the only step.
+                <ProjectMove item={selected} onMoved={afterDecision} ask />
+              ) : (
+                <>
+                  <ResponseActions item={selected} />
+                  {selected.mine !== false && <ProjectMove item={selected} onMoved={afterDecision} />}
+                  <ItemPlacement
+                    item={selected}
+                    events={events.data ?? []}
+                    presetEventId={selected.id === linkedId ? params.get("event") : null}
+                    onDone={afterDecision}
+                    commands={commands}
+                  />
+                </>
+              )}
             </article>
           ) : (
             <p className="reader-empty quiet">{visible.length ? "Select an item to read it and file it." : ""}</p>
