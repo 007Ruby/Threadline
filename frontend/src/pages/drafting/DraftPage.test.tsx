@@ -83,7 +83,7 @@ test("while the AI writes, the page says so and checks back", async () => {
   let calls = 0;
   stubApi({ [`GET ${URL}`]: () => (++calls === 1 ? sampleDraft({ status: "writing", version: null, versions: [], latest: null }) : sampleDraft()) });
   open();
-  expect(await screen.findByRole("status")).toHaveTextContent("The AI is writing");
+  expect(await screen.findByRole("status")).toHaveTextContent("usually takes under a minute");
   expect(await screen.findByText("The slewing gearbox failed on 9 December.", {}, { timeout: 4000 })).toBeInTheDocument();
 });
 

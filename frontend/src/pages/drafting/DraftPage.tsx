@@ -14,6 +14,7 @@ import { DraftText } from "./DraftText";
 import { FactList } from "./FactList";
 import { PublishPanel } from "./PublishPanel";
 import { StrongerPanel } from "./StrongerPanel";
+import { WritingThread } from "./WritingThread";
 
 export const KIND_LABEL = {
   notice: "Notice", claim: "Claim", rfi: "RFI", response: "Response", suspension: "Notice of suspension", termination: "Notice of termination",
@@ -111,6 +112,15 @@ export function DraftPage() {
   const all = Object.values(draft.facts);
   const facts = [...all.filter((fact) => used(fact.key)), ...all.filter((fact) => !used(fact.key) && (fact.rejected || restored.has(fact.key)))];
 
+  if (locked && !draft.version) {
+    return (
+      <div className="draft-page">
+        <Breadcrumbs trail={[...homeCrumbs(draft), { label: KIND_LABEL[draft.kind] }]} />
+        <WritingThread draft={draft} />
+      </div>
+    );
+  }
+
   return (
     <div className="draft-page">
       <Breadcrumbs trail={[...homeCrumbs(draft), { label: draft.title || KIND_LABEL[draft.kind] }]} />
@@ -132,7 +142,7 @@ export function DraftPage() {
         )}
       </header>
 
-      {draft.status === "writing" && <p role="status" className="notice notice-ok">The AI is writing. This usually takes under a minute, and changes are paused until it's done.</p>}
+      {locked && <WritingThread draft={draft} />}
       {draft.status === "failed" && <p role="alert" className="notice">{draft.error || "The draft couldn't be written."}</p>}
       {!latest && <p className="notice">You're looking at an earlier version. Changes apply to the latest one.</p>}
 

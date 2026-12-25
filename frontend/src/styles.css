@@ -683,3 +683,15 @@ a.bin-title:hover { color: var(--line); }
 .payments-table tbody th a { font-weight: 700; }
 .payments-table .is-late { font-weight: 700; }
 @media (max-width: 560px) { .thread-steps { font-size: 0.875rem; } .thread-steps strong { overflow-wrap: anywhere; hyphens: auto; } }
+
+/* While the AI writes: the thread forms the words, pulled through from left to right. */
+.writing { display: grid; justify-items: center; overflow: hidden; padding: 1rem 0 2rem; }
+.writing-first { align-content: center; min-height: min(38rem, 72vh); }
+.writing-words { max-width: 34em; color: var(--ink-soft); text-align: center; text-wrap: balance; }
+.writing-words h1, .writing-words h2 { color: var(--ink); }
+.writing-words .lede { margin-top: 0.6rem; }
+.thread-words { width: 100%; }
+.thread-words svg { display: block; width: max(100%, 46rem); margin: 1.5rem 0 1rem min(0px, calc((100% - 46rem) / 2)); fill: none; stroke: var(--thread); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; animation: thread-words 4200ms cubic-bezier(0.45, 0, 0.35, 1) infinite; }
+.writing:not(.writing-first) .thread-words svg { max-height: 11rem; }
+@keyframes thread-words { 0% { clip-path: inset(0 100% 0 0); } 42%, 78% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 100%); } }
+@media (prefers-reduced-motion: reduce) { .thread-words svg { animation: none; } }
