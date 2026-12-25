@@ -276,6 +276,22 @@ def morning_brief(project, today, user):
     }
 
 
+PAYMENT_DUE = {"statement": "Monthly statement", "ipc": "IPC", "payment": "Payment"}
+
+
+def _payment_dates(project, first, last):
+    """The date each open payment is waiting for, when it falls in the month."""
+    from tracking import payments
+    from tracking.models import Payment
+
+    waiting = {"statement_due": "statement", "waiting_ipc": "ipc", "tax_invoice": "payment", "waiting_payment": "payment"}
+    for payment in Payment.objects.filter(project=project, closed_on__isnull=True):
+        key = waiting[payments.stage(payment)]
+        due = payments.due_dates(payment)[key]
+        if due and first <= due <= last:
+            yield payment, key, due
+
+
 def calendar_month(project, year, month, user):
     """Group a month's activity by date. Due dates come first, as they matter most."""
     first = date(year, month, 1)
@@ -291,6 +307,11 @@ def calendar_month(project, year, month, user):
     for deadline in deadlines:
         day(deadline.due_date)["entries"].append(
             {"id": str(deadline.pk), "kind": "due", "label": f"Due: {deadline.action}", "event_id": str(deadline.event_id)}
+        )
+    for payment, key, due in _payment_dates(project, first, last):
+        day(due)["entries"].append(
+            {"id": f"{payment.pk}-{key}", "kind": "due", "label": f"Due: {PAYMENT_DUE[key]}, {payment.month:%B}", "event_id": None,
+             "payment_id": str(payment.pk)}
         )
     for event in Event.objects.filter(project=project, binned_at__isnull=True, occurred_on__range=(first, last)):
         day(event.occurred_on)["entries"].append(
