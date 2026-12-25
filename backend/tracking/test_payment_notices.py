@@ -53,3 +53,13 @@ def test_a_notice_on_a_payment_starts_no_claim(payment, user, monkeypatch):
 def test_work_suspended_is_recorded_on_the_payment(payment, user):
     url = f"/api/projects/{payment.project_id}/payments/{payment.pk}/milestones/"
     assert api_client(user).post(url, {"kind": "work_suspended", "on_date": "2026-12-28"}, format="json").status_code == 201
+
+
+def test_only_the_person_who_started_one_sees_it_next(payment, user, colleague, monkeypatch):
+    monkeypatch.setattr("drafting.services._start_writing", lambda draft: None)
+    ProjectMembership.objects.create(project=payment.project, user=colleague, role="member")
+    base = f"/api/projects/{payment.project_id}/payments/{payment.pk}/"
+    api_client(user).post(base + "drafts/", {"kind": "suspension", "reason": "late_payment"}, format="json")
+    kinds = lambda person: [e.get("document") for e in api_client(person).get(base).json()["next"]]  # noqa: E731
+    assert "suspension" in kinds(user) and "suspension" not in kinds(colleague)
+    assert api_client(colleague).get(base + "published/").json() == []
