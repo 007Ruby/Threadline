@@ -9,11 +9,6 @@ from tracking import suggestions
 from tracking.models import SentRecord
 
 T = AISuggestion.Type
-WARNING_DAYS = 14
-
-
-def _source(sent):
-    return [{"item_id": str(sent.item_id), "quote": ""}] if sent and sent.item_id else []
 
 
 def check_unsent(event):
@@ -64,28 +59,11 @@ def run_checks(project):
 
 
 def check_payments(project, today):
+    """Make the current months, and ask about emails that look like a payment step. Due dates are in What's next."""
     from records.models import Item
     from tracking import payments
-    from tracking.models import Payment, PaymentLine
-
+    
     payments.ensure_months(project, today)
-    for payment in Payment.objects.filter(project=project, closed_on__isnull=True).order_by("month"):
-        current, due = payments.stage(payment), payments.due_dates(payment)
-        statement_src = payments.statement(payment)
-        source = _source(statement_src)
-        if current == "statement_due" and due["statement"] and due["statement"] <= today + timedelta(days=WARNING_DAYS):
-            suggestions.propose(None, T.STATEMENT_DUE, sources=[], payment=payment, reason=f"The statement for {payment.month:%B %Y} is due on {due['statement']:%d %B %Y}.")
-        if current == "waiting_ipc" and due["ipc"] and due["ipc"] < today:
-            suggestions.propose(None, T.IPC_LATE, sources=source, payment=payment, reason=f"The IPC was due on {due['ipc']:%d %B %Y}.")
-        if current == "tax_invoice":
-            suggestions.propose(None, T.INVOICE_NEEDED, sources=source, payment=payment, ai_values={"sent_on": today.isoformat()},
-                                reason="The IPC is certified, but no tax invoice is recorded. Payment may wait for it.")
-        if payments.overdue_amount(payment, today) > 0:
-            suggestions.propose(None, T.PAYMENT_LATE, sources=_source(payments.invoice(payment)) or source, payment=payment,
-                                reason=f"{payments.overdue_amount(payment, today)} was due on {due['payment']:%d %B %Y} and hasn't all arrived.")
-        if payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision="open").exists():
-            suggestions.propose(None, T.REFUSED_WORK, sources=source, payment=payment,
-                                reason="The Engineer refused some work. Accept it, ask again later, or open an event.")
     # Payment emails in each person's own mailbox. Their cards are seen only by the email's owner.
     recent = Item.objects.filter(project=project, type=Item.Type.EMAIL, occurred_at__date__gte=today - timedelta(days=60), binned_at__isnull=True,
                                  sent_record__isnull=True).select_related("email")

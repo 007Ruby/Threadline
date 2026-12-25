@@ -76,7 +76,7 @@ def test_a_late_payment_suggests_a_follow_up(setup, user, monkeypatch):
     monkeypatch.setattr(timezone, "localdate", lambda: date(2026, 12, 20))
     assert payments.status(payment) == "Overdue" and payments.overdue_amount(payment) == Decimal("300000.00")
     run_checks(setup)
-    assert AISuggestion.objects.filter(type="payment_late", payment=payment).count() == 1
+    assert not AISuggestion.objects.filter(payment=payment).exists()  # What's next says it's late; no card repeats it.
     assert not AISuggestion.objects.filter(type__icontains="suspen").exists()
 
 

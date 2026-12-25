@@ -611,10 +611,17 @@ export interface SuggestionCard {
   dismiss_reasons: { id: string; label: string }[];
 }
 
-export type TodayItem =
-  | ({ kind: "suggestion"; pinned: boolean } & SuggestionCard)
-  | { kind: "deadline"; id: string; title: string; due_date: string; event: EventRef; overdue: boolean; contract: boolean; pinned: boolean }
-  | { kind: "ask_manager"; id: string; rule: string; title: string; asked_by: string; due_date: null; pinned: boolean };
+/** The top thing on one event or payment, and how many more are waiting there. */
+export interface TodayItem {
+  id: string;
+  title: string;
+  text: string;
+  due_date: string | null;
+  overdue: boolean;
+  more: number;
+  event?: EventRef;
+  payment?: { id: string; title: string; month: string };
+}
 
 export type SmallUpdate =
   | ({ kind: "suggestion" } & SuggestionCard)
@@ -624,6 +631,8 @@ export interface Today {
   items: TodayItem[];
   shown: number;
   small: SmallUpdate[];
+  // Contract dates colleagues asked a manager to check.
+  asked: { rule: string; label: string; asked_by: string }[];
 }
 
 export interface PaymentRow {

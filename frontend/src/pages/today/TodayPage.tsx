@@ -4,30 +4,21 @@ import { projectPath, useProjectMutation, useToday } from "../../api/queries";
 import type { SmallUpdate, TodayItem } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
-import { formatDate, timeLeft } from "../../data/dates";
+import { dueWords } from "../../data/dates";
 import { sendJson } from "../../lib/api";
-import { SuggestionCard } from "./SuggestionCard";
+import { NextBox, NextItem } from "../next/NextBox";
 
-function Item({ item }: { item: TodayItem }) {
-  if (item.kind === "suggestion") return <SuggestionCard card={item} />;
-  if (item.kind === "ask_manager") {
-    return (
-      <article className="suggestion-card" aria-label={item.title}>
-        <strong>{item.title}</strong>
-        <p className="small">{item.asked_by} asked a manager to check this. <Link to="/settings?tab=contract-dates">Open Contract dates</Link></p>
-      </article>
-    );
-  }
-  const left = timeLeft(item.due_date);
+/** One event or payment: its most urgent thing, and the way to it. */
+function row(item: TodayItem) {
+  const place = item.event ? { name: item.event.title, to: `/events/${item.event.id}` } : { name: `${item.payment!.month} payment`, to: `/payments?payment=${item.payment!.id}` };
   return (
-    <article className="suggestion-card" aria-label={item.title}>
-      <header className="row">
-        <strong>{item.title}</strong>
-        <Link className="small" to={`/events/${item.event.id}`}>{item.event.title}</Link>
-        {item.contract && <span className="tag">Contract deadline</span>}
-      </header>
-      <p className={`small next-due-${left.urgency}`}>{item.overdue ? `Overdue since ${formatDate(item.due_date)}` : `Due ${formatDate(item.due_date)}, ${left.text}`}</p>
-    </article>
+    <NextItem
+      key={`${place.to}-${item.id}`}
+      title={item.due_date ? `${item.title} ${dueWords(item.due_date)}` : item.title}
+      late={item.overdue}
+      text={<>{item.event && <><strong>{place.name}.</strong> </>}{item.text}{item.more > 0 && ` There ${item.more === 1 ? "is 1 more thing" : `are ${item.more} more things`} to look at there.`}</>}
+      actions={<Link className="btn" to={place.to} aria-label={`Open ${place.name}`}>{item.event ? "Open the event" : "Open the payment"}</Link>}
+    />
   );
 }
 
@@ -47,37 +38,43 @@ function SmallUpdates({ updates }: { updates: SmallUpdate[] }) {
   const [open, setOpen] = useState(false);
   if (!updates.length) return null;
   return (
-    <section className="suggestion-card" aria-label="Small updates">
-      <header className="row">
-        <strong>{updates.length} small {updates.length === 1 ? "update" : "updates"}</strong>
-        <button type="button" className="btn btn-primary" disabled={acceptAll.isPending} onClick={() => acceptAll.mutate(undefined)}>Accept all</button>
-        <button type="button" className="linklike small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "See them"}</button>
-      </header>
-      {open && <ul className="small">{updates.map((update) => <li key={update.id}>{label(update)}</li>)}</ul>}
+    <section className="today-extra" aria-label="Small updates">
+      <h2>{updates.length} small {updates.length === 1 ? "update" : "updates"}</h2>
+      <p className="quiet">Low-risk changes Threadline is fairly sure of.</p>
+      <div className="next-actions">
+        <button type="button" className="btn" disabled={acceptAll.isPending} onClick={() => acceptAll.mutate(undefined)}>Accept all</button>
+        <button type="button" className="btn btn-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide them" : "See them"}</button>
+      </div>
+      {open && <ul>{updates.map((update) => <li key={update.id}>{label(update)}</li>)}</ul>}
       {acceptAll.isError && <Failed error={acceptAll.error} />}
     </section>
   );
 }
 
-/** Today: up to five things, most urgent first. Overdue items and contract deadlines always show. */
+/** Today: a link to each event and payment that needs someone, most urgent first. Everything late always shows. */
 export function TodayPage() {
   const project = useProject();
   const today = useToday(project.id);
-  const [more, setMore] = useState(false);
   if (today.isPending) return <Loading />;
   if (today.isError) return <Failed error={today.error} />;
-  const { items, shown, small } = today.data;
-  const visible = more ? items : items.filter((item, index) => index < shown || item.pinned);
-  const hidden = items.length - visible.length;
+  const { items, shown, small, asked } = today.data;
+  const late = items.filter((item) => item.overdue).length;
+  const count = items.length === 1 ? "1 thing needs you" : `${items.length} things need you`;
   return (
-    <div className="today">
-      <div className="page-head"><h1>Today</h1></div>
-      {items.length === 0 && small.length === 0 && <p className="quiet">Nothing needs you right now.</p>}
-      <div className="stack">
-        {visible.map((item) => <Item key={`${item.kind}-${item.id}`} item={item} />)}
-        <SmallUpdates updates={small} />
-      </div>
-      {hidden > 0 && <button type="button" className="btn" onClick={() => setMore(true)}>Show {hidden} more</button>}
+    <div className="page record-page">
+      <header className="record-header">
+        <h1>Today</h1>
+        {items.length > 0 && <p className="lede">{count}{late > 0 && `, and ${late === 1 ? "1 is" : `${late} are`} late`}.</p>}
+      </header>
+      <NextBox empty="Nothing needs you right now." shown={Math.max(shown, late)}>{items.map(row)}</NextBox>
+      <SmallUpdates updates={small} />
+      {asked.length > 0 && (
+        <section className="today-extra" aria-label="Contract dates to check">
+          <h2>Colleagues asked you to check</h2>
+          <ul>{asked.map((date) => <li key={date.rule}>{date.label}, asked by {date.asked_by}</li>)}</ul>
+          <div><Link className="btn" to="/settings?tab=contract-dates">Open Contract dates</Link></div>
+        </section>
+      )}
     </div>
   );
 }

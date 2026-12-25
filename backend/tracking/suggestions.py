@@ -41,14 +41,9 @@ KINDS = {
     T.SETTLED_CHECK: Kind("Is this settled?", "Settle it", edits=("outcome",)),
     T.REOPEN_EVENT: Kind("Reopen this event?", "Reopen"),
     T.EFFECTS_ENDED: Kind("Have the effects ended?", "Record the end date", edits=("ended_on",)),
-    T.STATEMENT_DUE: Kind("Monthly statement due", "Open the payment", ai=False, deadline=True),
     T.STATEMENT_SENT: Kind("Is this your monthly statement?", "Mark the statement sent", edits=("sent_on",), ai=False),
     T.IPC_RECEIVED: Kind("Record the IPC", "Record it", edits=("certified_on", "amount"), ai=False),
-    T.IPC_LATE: Kind("The IPC is late", "Write follow-up", ai=False, deadline=True),
-    T.INVOICE_NEEDED: Kind("No tax invoice sent yet", "Mark the tax invoice sent", edits=("sent_on",), ai=False),
     T.PAYMENT_RECEIVED: Kind("Record a payment received", "Record it", edits=("received_on", "amount"), ai=False),
-    T.PAYMENT_LATE: Kind("Payment is late", "Write follow-up", ai=False, deadline=True),
-    T.REFUSED_WORK: Kind("Decide on refused work", "Open the payment", ai=False),
 }
 CARD_TYPES = list(KINDS)
 # "Is this your notice?": what a sent email looks like, asked in its own words.
@@ -91,12 +86,6 @@ def visible_sources(suggestion, user):
 
 def due_date(suggestion):
     """The contract deadline a card is about, for ordering and for "never hidden"."""
-    if suggestion.payment_id is not None:
-        from tracking.payments import due_dates
-
-        due = due_dates(suggestion.payment)
-        key = {T.STATEMENT_DUE: "statement", T.IPC_LATE: "ipc", T.PAYMENT_LATE: "payment"}.get(suggestion.type)
-        return due.get(key) if key else None
     if suggestion.issue_id is None:
         return None
     if suggestion.type != T.NOTICE_NEEDED:
@@ -306,12 +295,6 @@ def _ipc(actor, suggestion, chosen, first, today):
     payments.record_ipc(actor, suggestion.payment, _day(chosen.get("certified_on"), first.occurred_at.date()), chosen["amount"], item=first)
 
 
-def _invoice(actor, suggestion, chosen, first, today):
-    from tracking import payments
-
-    payments.record_invoice(actor, suggestion.payment, _day(chosen.get("sent_on"), today))
-
-
 def _receipt(actor, suggestion, chosen, first, today):
     from tracking import payments
 
@@ -320,19 +303,7 @@ def _receipt(actor, suggestion, chosen, first, today):
     payments.record_receipt(actor, suggestion.payment, _day(chosen.get("received_on"), first.occurred_at.date()), chosen["amount"], item=first)
 
 
-def _follow_up(actor, suggestion, chosen, first, today):
-    """A follow-up is a response to the email being chased: open it, where Draft response is."""
-    return {"item_id": str(first.pk) if first else None, "payment_id": str(suggestion.payment_id)}
-
-
-def _open_payment(actor, suggestion, chosen, first, today):
-    return {"payment_id": str(suggestion.payment_id)}
-
-
-PAYMENT_ACTIONS = {
-    T.STATEMENT_DUE: _open_payment, T.STATEMENT_SENT: _statement_sent, T.IPC_RECEIVED: _ipc, T.IPC_LATE: _follow_up,
-    T.INVOICE_NEEDED: _invoice, T.PAYMENT_RECEIVED: _receipt, T.PAYMENT_LATE: _follow_up, T.REFUSED_WORK: _open_payment,
-}
+PAYMENT_ACTIONS = {T.STATEMENT_SENT: _statement_sent, T.IPC_RECEIVED: _ipc, T.PAYMENT_RECEIVED: _receipt}
 
 
 def _apply_change(actor, suggestion, change):
