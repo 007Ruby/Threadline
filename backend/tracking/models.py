@@ -84,6 +84,8 @@ class Payment(ProjectOwnedModel):
     asked_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     certified_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     certified_on = models.DateField(null=True, blank=True)
+    # Set when a person says no tax invoice is needed for this payment.
+    invoice_not_needed = models.BooleanField(default=False)
     # Where its emails, notices and drafts live. Made with the payment, and never listed as an event.
     file = models.OneToOneField("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="payment")
     # An event opened from this payment to dispute refused work.

@@ -40,7 +40,7 @@ def test_termination_is_only_for_late_payment(payment, user):
 def test_the_payment_shows_its_countdown_and_its_trail(payment, user):
     send(user, payment, "suspension")
     data = api_client(user).get(f"/api/projects/{payment.project_id}/payments/{payment.pk}/").json()
-    assert data["warnings"][0]["countdown_ends"] == "2026-12-23"
+    assert next(e for e in data["next"] if e["kind"] == "fixed")["title"].startswith("Notice of suspension")
     assert [row["title"] for row in data["timeline"] if row["kind"] == "sent"] == ["suspension"]
 
 

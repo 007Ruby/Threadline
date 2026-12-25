@@ -5,7 +5,8 @@ from rest_framework.response import Response
 
 from projects.access import ProjectAPIView
 from records.visibility import visible_items
-from tracking import payments
+from records.api import EventActionView, EventDeadlineView
+from tracking import payments, whats_next
 from tracking.checks import run_checks
 from tracking.models import Payment, PaymentLine
 
@@ -19,19 +20,40 @@ class PaymentsView(ProjectAPIView):
             "payments": data, "currency": self.project.currency,
             "overdue_total": sum((row["overdue"] for row in data), payments.ZERO),
             "refused_total": sum((row["refused"] for row in data), payments.ZERO),
+            "next": whats_next.for_payments(self.project, request.user),
             "statement_date_confirmed": payments.contract_dates.for_due_date(self.project, "monthly_statement") is not None,
         })
+
+    def post(self, request, project_id):
+        """Add a month by hand. The current ones appear by themselves."""
+        month = serializers.DateField().run_validation(request.data.get("month"))
+        return Response(payments.data(payments.start_month(request.user, self.project, month)), status=201)
+
+
+class PaymentFileMixin:
+    """Notes and due dates work on a payment as they do on an event."""
+
+    def get_event(self, payment_id, include_binned=False):
+        return get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project).file
+
+
+class PaymentNoteView(PaymentFileMixin, EventActionView):
+    pass
+
+
+class PaymentDueDateView(PaymentFileMixin, EventDeadlineView):
+    pass
 
 
 class PaymentView(ProjectAPIView):
     def get(self, request, project_id, payment_id):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
         return Response({**payments.data(payment, full=True), "timeline": payments.timeline(payment, request.user),
-                         "warnings": payments.warnings(payment)})
+                         "next": whats_next.for_payment(payment, request.user)["items"]})
 
 
 class PaymentActionView(ProjectAPIView):
-    """POST payments/<id>/<action>/: statement, statement-received, ipc, invoice, received, close, refused."""
+    """POST payments/<id>/<action>/: statement, statement-received, ipc, invoice, invoice-needed, received, close, refused."""
 
     def post(self, request, project_id, payment_id, action):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
@@ -50,6 +72,8 @@ class PaymentActionView(ProjectAPIView):
             payments.record_ipc(request.user, payment, day("certified_on"), request.data.get("certified_amount"), lines)
         elif action == "invoice":
             payments.record_invoice(request.user, payment, day("sent_on"), item)
+        elif action == "invoice-needed":
+            payments.need_invoice(request.user, payment, serializers.BooleanField().run_validation(request.data.get("needed")))
         elif action == "received":
             payments.record_receipt(request.user, payment, day("received_on"), request.data.get("amount"))
         elif action == "close":
