@@ -8,6 +8,7 @@ from django.test import override_settings
 from accounts.models import User
 from conftest import api_client
 from core import practice_data as practice
+from core.practice_tracking import EXTRA_EVENTS
 from projects.models import Project
 from records.models import Item
 
@@ -91,12 +92,13 @@ def test_waiting_mode_shows_no_duplicate_until_ruby_shares(people):
 def test_filed_mode_matches_the_guide(people):
     project, ruby, noor, _ = people("filed")
     titles = {e["title"] for e in noor.get(f"/api/projects/{project.pk}/events/").json()}
-    assert len(titles) == 8 and titles == {e["title"] for e in ruby.get(f"/api/projects/{project.pk}/events/").json()}
+    assert len(titles) == 8 + len(EXTRA_EVENTS) and titles == {e["title"] for e in ruby.get(f"/api/projects/{project.pk}/events/").json()}
     ruby_gw, ruby_count = timeline(ruby, project, "Unforeseen groundwater at Building D")
     noor_gw, noor_count = timeline(noor, project, "Unforeseen groundwater at Building D")
     assert (ruby_count, noor_count) == (8, 10)
     assert "Pumping logs, Building D, 18 Nov to 8 Dec" in noor_gw and "Pumping logs, Building D, 18 Nov to 8 Dec" not in ruby_gw
-    assert timeline(ruby, project, "IPC 7 certified short")[1] == 6
+    # Plus the three payment emails the practice cards use (core/practice_tracking.py).
+    assert timeline(ruby, project, "IPC 7 certified short")[1] == 6 + 3
     mine = inbox(noor, project)
     set_aside = {title for title, item in mine.items() if item["tab"] == "not_relevant"}
     assert set_aside == {

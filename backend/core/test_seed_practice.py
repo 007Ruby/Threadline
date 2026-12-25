@@ -8,6 +8,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from core import practice_data as practice
+from core.practice_tracking import EXTRA_EVENTS
 from projects.models import MailboxConnection, Project
 from records.fake_imap import FakeImap
 from records.mail_sync import sync_mailbox
@@ -35,7 +36,7 @@ def test_adds_the_project_to_the_account_with_its_email(user, seeded):
     mailbox = seeded.mailboxes.get(user=seeded.owner)
     assert mailbox.address == GMAIL and mailbox.status == MailboxConnection.Status.ACTIVE
     assert timezone.now() - mailbox.connected_at < timedelta(minutes=1)
-    assert Event.objects.filter(project=seeded).count() == len(practice.EVENTS)
+    assert Event.objects.filter(project=seeded).count() == len(practice.EVENTS) + len(EXTRA_EVENTS)
 
 
 def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
@@ -50,7 +51,8 @@ def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
 
 
 def test_due_dates_have_real_sources(seeded):
-    deadlines = Deadline.objects.filter(event__project=seeded)
+    # The practice guide's own due dates; issues add others from the contract dates.
+    deadlines = Deadline.objects.filter(event__project=seeded, issue__isnull=True)
     assert deadlines.count() == len(practice.DEADLINES)
     assert all(d.source_chunk_id and d.source_quote for d in deadlines)
     claim = deadlines.get(action="Submit fully detailed claim")
