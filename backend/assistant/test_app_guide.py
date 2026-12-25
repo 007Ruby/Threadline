@@ -29,7 +29,7 @@ def test_instructions_include_the_guide_and_say_when_to_use_it():
 
 
 def test_guide_explains_due_date_sources_and_reports():
-    for phrase in ["Why?", "Check for due dates", "This source is wrong", "Escalate"]:
+    for phrase in ["Why?", "Contract dates", "This source is wrong", "Escalate"]:
         assert phrase in APP_GUIDE
 
 
