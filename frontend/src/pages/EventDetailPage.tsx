@@ -10,6 +10,7 @@ import { LoadingButton } from "../app/LoadingButton";
 import { HoldButton } from "../app/HoldButton";
 import { References } from "../app/References";
 import { EventDrafts, WriteButtons } from "./event/EventDrafts";
+import { AddMilestoneForm, MarkAsDocument, MarkSentForm, MilestoneActions, PublishedRowActions, SentDetails } from "./event/TrailActions";
 import { EventPublished } from "./event/EventPublished";
 import { PrivateTag, RecordPrivacy } from "./event/RecordPrivacy";
 import { useToast } from "../app/Toast";
@@ -23,6 +24,9 @@ const HIGHLIGHT_MS = 2000;
 // A word for what each record is, so the timeline reads at a glance.
 function kindLabel(entry: TimelineEntry) {
   if (entry.kind === "deadline") return "Due date";
+  if (entry.kind === "milestone") return "Milestone";
+  if (entry.kind === "sent") return "Sent";
+  if (entry.kind === "published") return "Published, not marked as sent";
   if (entry.kind === "email") return entry.direction === "sent" ? "Sent" : "Received";
   return { action: "Action", manual: "Note", document: "Draft" }[entry.kind] ?? "Record";
 }
@@ -322,7 +326,8 @@ export function EventDetailPage() {
       return next;
     });
 
-  const records = event.timeline.filter((entry) => entry.kind !== "deadline");
+  // Records are what people filed or added; the trail also holds due dates, milestones and sent documents.
+  const records = event.timeline.filter((entry) => !["deadline", "milestone", "sent", "published"].includes(entry.kind));
   const binned = Boolean(event.binned_at);
   const openDue = event.timeline.filter((entry) => entry.kind === "deadline" && entry.status === "open");
   const nextDue = openDue.map((entry) => entry.date).sort()[0];
@@ -340,7 +345,9 @@ export function EventDetailPage() {
             {/* The spaces keep words apart when a screen reader reads the row as one line. */}
             <span className="timeline-title">
               <span className={`kind kind-${isDue ? "due" : entry.direction ?? entry.kind}`}>{kindLabel(entry)}</span>{" "}
+              {entry.sent_as && entry.kind !== "sent" && <><span className="tag">{entry.sent_as.document_label}</span>{" "}</>}
               <span>{isDue ? `Due: ${entry.title}` : entry.title}</span>
+              {entry.party && <>{" "}<span className="quiet small">{entry.direction === "sent" || entry.kind === "sent" ? "to" : "from"} {entry.party}</span></>}
               {entry.private && <>{" "}<PrivateTag entry={entry} /></>}
               {late && <>{" "}<span className={`next-due-${late.urgency} small`}>{late.text}</span></>}
               {isDue && entry.status !== "open" && <>{" "}<span className="small quiet">{entry.status === "done" ? "Done" : "Not applicable"}</span></>}
@@ -366,7 +373,11 @@ export function EventDetailPage() {
             {/* Your own email opens in the Inbox, where it can be answered with Draft response. */}
             {entry.kind === "email" && entry.mine && <p className="small"><Link to={`/?item=${entry.id}`}>Open in Inbox</Link></p>}
             {isDue && !binned && <DeadlineActions entry={entry} />}
-            <RecordPrivacy entry={entry} readOnly={binned} />
+            {entry.sent_as && <SentDetails entry={entry} />}
+            {entry.kind === "milestone" && !binned && <MilestoneActions entry={entry} />}
+            {entry.kind === "published" && !binned && <PublishedRowActions entry={entry} eventId={event.id} />}
+            {entry.kind === "email" && entry.direction === "sent" && !binned && <MarkAsDocument entry={entry} eventId={event.id} />}
+            {!["milestone", "sent", "published", "deadline"].includes(entry.kind) && <RecordPrivacy entry={entry} readOnly={binned} />}
           </div>
         )}
       </li>
@@ -440,6 +451,14 @@ export function EventDetailPage() {
           <details>
             <summary className="btn">Record an action</summary>
             <AddActionForm eventId={event.id} />
+          </details>
+          <details>
+            <summary className="btn">Add a milestone</summary>
+            <AddMilestoneForm eventId={event.id} />
+          </details>
+          <details>
+            <summary className="btn">Mark something as sent</summary>
+            <MarkSentForm eventId={event.id} />
           </details>
           <details>
             <summary className="btn">Add a due date</summary>

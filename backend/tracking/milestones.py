@@ -1,0 +1,60 @@
+"""Milestones: adding, correcting and undoing them, and moving the due dates counted from them."""
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from audit.services import record_audit
+from records.models import Deadline
+from tracking.models import EVENT_MILESTONES, Milestone
+
+# A milestone that starts a period, and the starting point it sets (see tracking/rules.py STARTS).
+STARTS_FROM = {"became_aware": "aware", "effects_ended": "effects_ended"}
+
+
+def current(event, kind):
+    """The milestone of this kind in force on the event: the latest one not undone."""
+    return event.milestones.filter(kind=kind, undone_at__isnull=True).order_by("-on_date", "-created_at").first()
+
+
+def recalculate(actor, event, kind):
+    """Move open due dates counted from this kind of milestone. Done dates and dates set by hand stay."""
+    start = STARTS_FROM.get(kind)
+    found = current(event, kind)
+    if start is None or found is None:
+        return
+    due = Deadline.objects.filter(event=event, starts_from=start, status=Deadline.Status.OPEN, due_date_override__isnull=True)
+    for deadline in due.exclude(start_date=found.on_date):
+        before = deadline.due_date
+        deadline.start_date = found.on_date
+        deadline.save()
+        record_audit(actor, "deadline.moved_by_milestone", deadline, company=event.project.company, milestone=kind,
+                     due_date={"from": str(before), "to": str(deadline.due_date)})
+
+
+@transaction.atomic
+def add(actor, event, kind, on_date):
+    if kind not in EVENT_MILESTONES:
+        raise ValidationError({"kind": "Choose a milestone from the list."})
+    milestone = Milestone.objects.create(project=event.project, event=event, kind=kind, on_date=on_date, added_by=actor)
+    record_audit(actor, "milestone.added", milestone, company=event.project.company, kind=kind, on_date=str(on_date))
+    recalculate(actor, event, kind)
+    return milestone
+
+
+@transaction.atomic
+def correct(actor, milestone, on_date):
+    before = milestone.on_date
+    milestone.on_date = on_date
+    milestone.save(update_fields=["on_date", "updated_at"])
+    record_audit(actor, "milestone.corrected", milestone, on_date={"from": str(before), "to": str(on_date)})
+    recalculate(actor, milestone.event, milestone.kind)
+    return milestone
+
+
+@transaction.atomic
+def undo(actor, milestone):
+    milestone.undone_at = timezone.now()
+    milestone.save(update_fields=["undone_at", "updated_at"])
+    record_audit(actor, "milestone.undone", milestone, kind=milestone.kind)
+    recalculate(actor, milestone.event, milestone.kind)  # An earlier one of the same kind applies again.
+    return milestone

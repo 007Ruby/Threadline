@@ -209,6 +209,9 @@ class Deadline(CompanyOwnedModel):
     # The contract date rule the period follows, such as "notice". A confirmed change to that rule moves this date,
     # unless it's done or someone changed its period or date by hand. Empty when the period was entered for this date.
     contract_rule = models.CharField(max_length=30, blank=True)
+    # What the period counts from, such as "aware" or "effects_ended". A milestone of that kind on the event sets the
+    # start date, so correcting the milestone moves this date with no AI involved.
+    starts_from = models.CharField(max_length=20, blank=True)
 
     def save(self, *args, **kwargs):
         self.calculated_due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)

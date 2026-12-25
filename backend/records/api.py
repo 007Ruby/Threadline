@@ -26,6 +26,7 @@ from records.serializers import (
     ItemWriteSerializer,
     DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
+from tracking.trail import extend as extend_trail
 
 
 class EventListView(ProjectAPIView):
@@ -67,7 +68,7 @@ class EventDetailView(ProjectAPIView):
         event = self.get_event(event_id, include_binned=True)
         return Response({
             **EventSerializer(event).data,
-            "timeline": selectors.build_timeline(event, request.user),
+            "timeline": extend_trail(event, request.user, selectors.build_timeline(event, request.user)),
             "suggested_due_dates": selectors.due_date_suggestions(event, request.user),
             "references": selectors.event_references(event, request.user),
         })
