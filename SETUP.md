@@ -184,7 +184,7 @@ It checks every 60 seconds (`--every 30` to change it, `--once` to check once). 
 
 ### Practise with your own Gmail
 
-The practice project starts part-way through a job, with four events, their emails and due dates, on your own account and connected to your Gmail. It also adds a colleague, Noor Khalil (username `noor`, password `Practice-Noor-2026`, development only), with her own mailbox and a private record, so you can sign in as each person and see what the other can't. For trying drafting, it leaves one email unfiled (the mobile crane hire), keeps one of yours private (the TC-1 service record), and sets your company's email domain to `buildco.example` if none is set, so the site team's emails count as internal. A site note on the crane event, typed into Threadline with a photo attached, shows the approval popup when a claim using it is downloaded. The practice seed guide describes every record and what each person sees. Sign up in the app first, set up `sync_mail` as above, then:
+The practice project starts part-way through a job, with events, monthly payments, their emails and due dates, on your own account and connected to your Gmail. It also adds a colleague, Noor Khalil (username `noor`, password `Practice-Noor-2026`, development only), with her own mailbox and a private record, so you can sign in as each person and see what the other can't. For trying drafting, it leaves one email unfiled (the mobile crane hire), keeps one of yours private (the TC-1 service record), and sets your company's email domain to `buildco.example` if none is set, so the site team's emails count as internal. A site note on the crane event, typed into Threadline with a photo attached, shows the approval popup when a claim using it is downloaded. The practice seed guide describes every record and what each person sees. Sign up in the app first, set up `sync_mail` as above, then:
 
 ```bash
 cd backend
@@ -222,6 +222,7 @@ Every email attachment is kept as it arrived in `backend/private_media/`, which 
 When an email arrives, Threadline suggests where it belongs:
 
 - A reply to an email that's already filed goes with that email's event, without asking the AI.
+- Statements, IPCs and remittances are suggested for that month's payment, which holds its own emails.
 - Otherwise the AI suggests an existing event or a new one. The email waits in **Action required** with the suggestion selected. Select **Save** to confirm it, or choose another event.
 - A suggested new event opens a filled-in form. Change anything you like and save. You're taken back to the email with the new event chosen, ready to save.
 - Emails the AI judges not relevant go straight to **Not relevant**, with the reason. **Move back to Action required** returns one and suggests an event for it.
@@ -230,9 +231,9 @@ If the AI can't be reached, Threadline suggests the closest event by wording, an
 
 ## Due date sources and AI reports
 
-When a record is filed under an event, the AI may suggest due dates on that event's page. Each suggestion names the record that starts the clock and quotes the contract words that set the period. Threadline only shows a suggestion when the quote is really in the clause and states the number of days, and it calculates the date itself. Confirm or dismiss each one. Every red due date has a **Why?** button that explains where it came from, with links that open the clause on the **Contract** page and the record on its event, highlighted for two seconds.
+Due dates come from the contract's own time limits. Threadline reads them from the contract and lists them in **Settings → Contract dates**, each with the clause behind it, ready to accept. This needs `OPENAI_API_KEY`. **Read the contract again** on that page reads it afresh, for a contract added before this existed or read badly. Threadline then counts each due date itself, from the record that starts the clock, and shows it in **What's next** on the event or payment. Its **Why?** button shows the clause, the record and the count, each with a link.
 
-To report the AI getting something wrong, use **This source is wrong** in a Why? popup, the comments when an AI due date doesn't apply or a suggestion is dismissed, or **Not helpful** under a chat answer. Each report is kept for the person who made it, under **Settings → Your AI reports**. Ticking **Escalate** also shares it with the Threadline team.
+To report the AI getting something wrong, use **This source is wrong** in a Why? popup, or **Not helpful** under a chat answer. Each report is kept for the person who made it, under **Settings → Your AI reports**. Ticking **Escalate** also shares it with the Threadline team.
 
 ### The Review page, for the Threadline team
 
