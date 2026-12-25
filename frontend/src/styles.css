@@ -595,3 +595,13 @@ a.bin-title:hover { color: var(--line); }
 .suggestion-card .changes { list-style: none; padding: 0; margin: 0; }
 .payments { display: grid; gap: 12px; }
 .payment-panel { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; background: var(--sheet); }
+
+/* The thread: down the side of a trail, and through the steps of a payment. */
+.thread-stroke { fill: none; stroke: var(--thread); stroke-width: 3; stroke-linecap: round; }
+.thread-waiting { fill: none; stroke: var(--sky); stroke-width: 2.5; stroke-linecap: round; }
+.thread-line { position: absolute; left: 0; top: 0; width: 28px; height: 100%; }
+.thread-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.thread-steps li { display: grid; align-content: start; padding-right: 0; line-height: 1.35; }
+.thread-steps svg { display: block; width: 100%; height: 28px; margin-bottom: 8px; }
+.thread-steps strong { padding-right: 8px; font-weight: 500; color: var(--ink-soft); }
+.thread-steps .is-done strong { font-weight: 700; color: var(--ink); }
