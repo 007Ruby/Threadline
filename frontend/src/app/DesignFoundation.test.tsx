@@ -53,12 +53,12 @@ test("the menu shows what's waiting behind Inbox and Events", async () => {
     "GET /api/auth/me/": { id: "1", display_name: "Ruby", role: "admin", company_name: "Gulf" },
     "GET /api/projects/": [{ id: "p1", name: "Marina", my_role: "manager", can_manage: true }],
     "GET /api/projects/p1/brief/": { new_today: 1, decisions_needed: 4, due_soon: 0 },
-    "GET /api/projects/p1/events/": [{ id: "e1", title: "A", suggested_due_date_count: 2 }, { id: "e2", title: "B", suggested_due_date_count: 1 }],
+    "GET /api/projects/p1/events/": [{ id: "e1", title: "A", suggestion_count: 2 }, { id: "e2", title: "B", suggestion_count: 1 }],
   });
   renderApp(<App />);
   const nav = await screen.findByRole("navigation", { name: "Main" });
   expect(await within(nav).findByTitle("emails to sort")).toHaveTextContent("4");
-  expect(within(nav).getByTitle("suggested due dates to review")).toHaveTextContent("3");
+  expect(within(nav).getByTitle("suggestions to review")).toHaveTextContent("3");
 });
 
 test("nothing waiting shows no counts", async () => {

@@ -26,6 +26,8 @@ import type {
   Project,
   StaffReport,
   StaffReportDetail,
+  SuggestionCard,
+  Today,
 } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
@@ -86,6 +88,10 @@ export const useCompanyDomains = () =>
   useQuery({ queryKey: ["company-domains"], queryFn: () => api<CompanyDomains>("/api/auth/company/domains/") });
 
 export const useEventIssues = (projectId: string, eventId: string) => useProjectQuery<EventIssues>(projectId, `events/${eventId}/issues/`);
+
+export const useToday = (projectId: string) => useProjectQuery<Today>(projectId, "today/");
+export const useEventSuggestions = (projectId: string, eventId: string) =>
+  useProjectQuery<SuggestionCard[]>(projectId, `events/${eventId}/suggestions/`);
 
 export const useEventDrafts = (projectId: string, eventId: string) =>
   useProjectQuery<DraftSummary[]>(projectId, `events/${eventId}/drafts/`);

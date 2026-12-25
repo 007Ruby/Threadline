@@ -21,7 +21,7 @@ const SORTS: { id: Sort; label: string }[] = [
 const COMING_UP_DAYS = 14;
 
 function waiting(event: EventSummary) {
-  return event.suggested_due_date_count ?? 0;
+  return event.suggestion_count ?? 0;
 }
 
 function NextDue({ event }: { event: EventSummary }) {
@@ -87,12 +87,12 @@ export function EventsPage() {
       <div className="event-grid">
         {cards.map((event) => (
           <div key={event.id} className="event-card-wrap">
-            <Link to={`/events/${event.id}${waiting(event) ? "#suggested-due-dates" : ""}`} className={event.status === "closed" ? "event-card event-card-closed" : "event-card"}>
+            <Link to={`/events/${event.id}${waiting(event) ? "#suggestions" : ""}`} className={event.status === "closed" ? "event-card event-card-closed" : "event-card"}>
               <h2>{event.title}</h2>
               {waiting(event) > 0 && (
                 <p>
                   <span className="tag tag-attention">
-                    {waiting(event)} suggested due {waiting(event) === 1 ? "date" : "dates"} to review
+                    {waiting(event)} {waiting(event) === 1 ? "suggestion" : "suggestions"} to review
                   </span>
                 </p>
               )}
