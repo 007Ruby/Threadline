@@ -665,6 +665,7 @@ export interface PaymentDetail extends PaymentRow {
   event_title: string | null;
   deductions: { id: string; kind: string; label: string; amount: number }[];
   refused_lines: { id: string; amount: number; decision: string; decision_label: string }[];
+  receipts?: { id: string; amount: number; on: string }[];
   // Its emails, notes, sent documents and money received, in the same shape as an event's trail.
   timeline: TimelineEntry[];
   next: PaymentStep[];

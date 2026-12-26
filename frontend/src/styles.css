@@ -616,6 +616,8 @@ a.bin-title:hover { color: var(--line); }
 .money-table td { text-align: right; white-space: nowrap; }
 .money-table thead th { color: var(--ink-soft); font-size: 0.9375rem; font-weight: 600; }
 .money-table .is-total > * { font-weight: 700; }
+.money-table .money-change { width: 1%; padding-left: 1.25rem; }
+.money-table .money-form > td { padding: 0 0 1.4rem; text-align: left; white-space: normal; }
 .payments-table { min-width: 41rem; }
 .payments-table thead th:nth-child(n+2):nth-child(-n+4) { text-align: right; }
 .payments-table th:last-child, .payments-table td:last-child { padding-left: 1.75rem; text-align: left; }
