@@ -1,7 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { usePayment } from "../../api/queries";
 import type { PaymentDetail } from "../../api/types";
-import { HelpTip } from "../../app/HelpTip";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
@@ -52,12 +51,7 @@ function Write({ payment }: { payment: PaymentDetail }) {
     <section aria-label="Write your own">
       <div className="write-row">
         <span className="quiet">Or write your own</span>
-        {payment.follow_up_item_id ? <Link className="btn" to={`/?item=${payment.follow_up_item_id}`}>Follow-up</Link> : (
-          <span className="with-help">
-            <button type="button" className="btn" disabled>Follow-up</button>
-            <HelpTip label="Why can't I write a follow-up?">A follow-up replies to your statement or invoice email. File that email here from the Inbox first.</HelpTip>
-          </span>
-        )}
+        {payment.follow_up_item_id && <Link className="btn" to={`/?item=${payment.follow_up_item_id}`}>Follow-up</Link>}
         <span className="with-help"><LoadingButton type="button" className="btn" pending={start.isPending} onClick={() => write("notice")}>Notice</LoadingButton><Term name="notice" /></span>
         {start.isError && <Failed error={start.error} />}
       </div>

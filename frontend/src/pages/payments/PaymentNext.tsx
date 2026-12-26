@@ -10,6 +10,7 @@ import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
 import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
+import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
 import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { InvoiceForm, IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
@@ -42,11 +43,11 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
   const issue = useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) =>
     sendJson(projectPath(project.id, `issues/${step.issue_id}/${action}/`), "POST", body ?? {}),
   );
-  const [panel, setPanel] = useState<"" | "main" | "why" | "received">("");
+  const [panel, setPanel] = useState<"" | ChasePanel | "main" | "why" | "received">("");
   const toggle = (next: typeof panel) => setPanel(panel === next ? "" : next);
   const close = () => setPanel("");
   const late = Boolean(step.due_date && daysUntil(step.due_date) < 0);
-  const followUp = late && step.follow_up_item_id && <Link className="btn btn-primary" to={`/?item=${step.follow_up_item_id}`}>Write a follow-up</Link>;
+  const chasing = Boolean(step.chase) && (late || step.reminded);
   // Awaited rather than passed as onSuccess: a decided step leaves the page, and its onSuccess would go with it.
   const refused = (decision: string, message?: string) =>
     act.mutateAsync({ action: "refused", body: { line_id: step.line_id, decision } }).then((result) => {
@@ -74,8 +75,9 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       help={term && <Term name={term} />}
       actions={
         <>
-          {followUp}
-          {main && <button type="button" className={followUp ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{main}</button>}
+          {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+          {main && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{main}</button>}
+          {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
           {step.kind === "paid" && <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "close" })}>Yes, it's paid</button>}
           {step.kind === "unexplained" && (
             <>
@@ -105,6 +107,8 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
         </>
       }
     >
+      <OwnDates step={step} />
+      <ChasePanels step={step} panel={panel} onDone={close} />
       {panel === "why" && step.why && <WhyDue why={{ ...step.why, record: step.why.record && { ...step.why.record, link: `/payments?payment=${payment.id}&item=${step.why.record.item_id}` } }} />}
       {panel === "received" && (
         <DateForm label="The Engineer received the statement on" initial={payment.dates.statement_received ?? payment.dates.statement!} save="Save" pending={act.isPending}

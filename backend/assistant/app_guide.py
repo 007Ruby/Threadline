@@ -54,6 +54,12 @@ What's next
   from a fixed list, and it only comes back when a new email adds evidence. Nothing changes until a person accepts.
 - "Is this your notice?" appears when an email you sent looks like the notice but nobody has marked it as sent.
 
+Following up
+- Anything you've sent that needs a reply (an RFI, a claim, a statement or a tax invoice) can be chased at any time in
+  What's next, deadline or not. It says how long ago it went out. "Write a follow-up" replies to your own email, or
+  gives you a short message to copy when there isn't one. "Remind me" brings it to Today from the day you pick, for
+  everyone on the project. "Late" is only ever used when a real due date has passed.
+
 Payments
 - A payment is one month's work. The list opens with what's overdue and what's been "Refused by the Engineer", then
   What's next, then every month with the amounts asked for, certified and received, and where it's up to. Each new
@@ -235,6 +241,8 @@ Settings
   contract again" reads it afresh; dates already accepted stay as they are unless a manager agrees to a change. "No fixed period" and "Not found" are kept
   apart, and a gap is never filled with a standard-form period. Before a manager changes a confirmed date, it lists
   the open due dates that will move; done dates and dates changed by hand stay.
+- Where the contract gives no number of days, a manager can add their own target. It's shown as theirs, never the
+  contract's, and is never late. If the contract does give a number Threadline missed, choose "A fixed period".
 - Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
 - Company email domains: your company's own domains, suggested from your team's addresses (public providers such
   as gmail.com are never suggested or accepted). Threadline uses them to tell which emails stayed inside the

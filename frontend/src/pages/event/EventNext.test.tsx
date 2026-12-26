@@ -120,7 +120,7 @@ test("becoming aware is confirmed in one click, or changed", async () => {
 });
 
 test("a late reply leads with a follow-up, and still takes their answer", async () => {
-  const reply = step({ kind: "outcome", subject: "The Engineer's reply", due_date: "2026-12-20", follow_up_item_id: "s1" });
+  const reply = step({ kind: "outcome", subject: "The Engineer's reply", due_date: "2026-12-20", follow_up_item_id: "s1", chase: { sent_id: "s1", title: "Claim", sent_on: "2026-11-03", remind_on: null, target: null } });
   delete reply.decline;
   const { api } = show([reply], { [`POST ${P}/issues/i1/dispute/`]: {} });
   expect(await screen.findByRole("heading", { name: "The Engineer's reply 6 days late" })).toHaveClass("due-text");

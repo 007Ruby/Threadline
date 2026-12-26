@@ -74,9 +74,10 @@ function Row({ date, canEdit }: { date: ContractDate; canEdit: boolean }) {
       <div className="contract-date-text">
         <div className="next-title"><h3>{date.label}</h3>{term && <Term name={term} />}</div>
         {(status === "confirmed" || status === "change_suggested") && <p className="contract-date-period">{periodWords(date)}</p>}
+        {date.target && <p>Your own target: {date.target.days} {date.target.basis === "working" ? "working days" : "days"} from {date.counted_from_label}, set by {date.target.by}.</p>}
         {status === "to_check" && suggested && <p className="contract-date-period">{periodWords(suggested)}</p>}
         {status === "empty" && <p className="quiet">Not found yet. {canEdit ? "Enter it by hand." : "A manager can enter it."}</p>}
-        {status === "change_suggested" && suggested && <p><strong>The contract now says {periodWords(suggested)}.</strong></p>}
+        {status === "change_suggested" && suggested && <p><strong>The contract says {periodWords(suggested)}.</strong></p>}
         <Reference
           clause={status === "to_check" || status === "change_suggested" ? suggested?.clause ?? date.clause : date.clause}
           reason={status === "to_check" || status === "change_suggested" ? suggested?.reason : ""}
