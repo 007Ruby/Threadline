@@ -17,6 +17,7 @@ from records.models import AISuggestion, Event, Item
 from tracking import issues, milestones, payments, suggestions
 from tracking.checks import run_checks
 from tracking.models import ContractDate, ContractReading, Issue, Payment, PaymentLine, SentRecord
+from tracking.rules import BY_KEY
 
 ACCESS = "Failure to do so entitles the Contractor to an extension of time and Cost plus profit"  # Sub-Clause 2.1.
 LATE_ANSWER = "If the Works are likely to be delayed by the Employer's failure to issue a necessary drawing or instruction"  # 1.9.
@@ -84,7 +85,7 @@ def contract_dates(user, project):
                               "chunk_id": str(chunk.pk) if chunk else None, "label": date.source_label}
         date.save()
     # The dates are filled in here, so the contract isn't also waiting to be read. Settings can still read it again.
-    ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": timezone.now()})
+    ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": timezone.now(), "rules": list(BY_KEY)})
 
 
 def _item(project, title):

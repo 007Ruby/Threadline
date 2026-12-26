@@ -24,7 +24,7 @@ from tracking.rules import BY_KEY, RULES, STARTS
 
 logger = logging.getLogger(__name__)
 
-MAX_PASSAGES = 40
+MAX_PASSAGES = 60
 STALLED_AFTER = timedelta(minutes=3)  # Reading takes under a minute, so this long means the work was lost.
 
 INSTRUCTIONS = """You read a construction contract for a contractor's contracts team, to find its time limits.
@@ -164,19 +164,20 @@ def _finish(project, state, found=0):
 @transaction.atomic
 def start_reading(project):
     """Read the contract in the background. One reading at a time; a lost one is started again."""
-    reading, created = ContractReading.objects.select_for_update().get_or_create(project=project, defaults={"started_at": timezone.now()})
+    reading, created = ContractReading.objects.select_for_update().get_or_create(project=project, defaults={"started_at": timezone.now(), "rules": list(BY_KEY)})
     if not created:
         if reading.state == ContractReading.State.READING and timezone.now() - reading.started_at < STALLED_AFTER:
             return reading
-        reading.state, reading.started_at, reading.found = ContractReading.State.READING, timezone.now(), 0
+        reading.state, reading.started_at, reading.found, reading.rules = ContractReading.State.READING, timezone.now(), 0, list(BY_KEY)
         reading.save()
     run_after_commit(prefill_contract_dates, project.pk)
     return reading
 
 
 def read_once(project):
-    """The first time anyone needs the dates, read the contract by itself. Covers contracts added before this existed."""
-    if ContractReading.objects.filter(project=project).exists() or not current_chunks(project).exists():
+    """The first time anyone needs the dates, or a new kind of date, read the contract by itself."""
+    reading = ContractReading.objects.filter(project=project).first()
+    if (reading and set(BY_KEY) <= set(reading.rules)) or not current_chunks(project).exists():
         return
     start_reading(project)
 

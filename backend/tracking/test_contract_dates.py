@@ -9,6 +9,7 @@ from records import services
 from records.models import Deadline
 from tracking import contract_dates
 from tracking.models import ContractDate
+from tracking.rules import RULES
 
 URL = "/api/projects/{}/contract-dates/"
 NOTICE = {"state": "period", "period_days": 28, "day_basis": "calendar", "counted_from": "aware",
@@ -34,7 +35,7 @@ def due(project, user, start=date(2026, 11, 3), **fields):
 
 def test_every_rule_has_a_row(manager_api, project):
     data = manager_api.get(URL.format(project.pk)).json()
-    assert len(data["dates"]) == 12 and data["can_edit"] is True
+    assert len(data["dates"]) == len(RULES) and data["can_edit"] is True
     assert {row["status"] for row in data["dates"]} == {"empty"}
     assert data["dates"][0]["counted_from_label"] == "becoming aware"
 

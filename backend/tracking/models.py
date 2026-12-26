@@ -98,6 +98,8 @@ class ContractReading(ProjectOwnedModel):
     state = models.CharField(max_length=12, choices=State.choices, default=State.READING)
     started_at = models.DateTimeField()
     found = models.PositiveIntegerField(default=0)
+    # The rules it looked for. When Threadline learns a new one, the contract is read again by itself.
+    rules = models.JSONField(default=list, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["project"], name="one_contract_reading_per_project")]
