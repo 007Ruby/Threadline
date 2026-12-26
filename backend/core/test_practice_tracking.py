@@ -89,3 +89,10 @@ def test_an_unanswered_question_is_ready_to_chase_but_not_late(seeded):
 
     row = next(row for row in today_for(seeded, seeded.owner)["items"] if row.get("event", {}).get("title", "").startswith("Hoarding"))
     assert row["title"] == "Follow up on your RFI?" and not row["overdue"]
+
+
+def test_small_updates_say_what_theyre_about(seeded):
+    from tracking.today import today_for
+
+    [update] = [u for u in today_for(seeded, seeded.owner)["small"] if u["kind"] == "suggestion"]
+    assert update["title"] == "Has “RFI-31 hoarding line” been answered?" and update["sources"][0]["quote"]
