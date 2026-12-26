@@ -485,6 +485,14 @@ def matching(item, create=False):
     return (payment, step) if payment else None
 
 
+def likeliest(item):
+    """For an email that is about payment but fits no month for certain: the latest open payment before it, if any."""
+    email = getattr(item, "email", None)
+    if email is None or _step(item, email.direction) is None:
+        return None
+    return Payment.objects.filter(project=item.project, closed_on__isnull=True, month__lte=item.occurred_at.date()).order_by("-month").first()
+
+
 def waiting_for(project, step):
     """The payments an IPC or a payment received could be for, earliest first."""
     found = Payment.objects.filter(project=project, closed_on__isnull=True).order_by("month")

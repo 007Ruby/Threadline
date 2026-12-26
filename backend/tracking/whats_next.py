@@ -9,11 +9,13 @@ from datetime import timedelta
 from django.utils import timezone
 
 from drafting.models import Draft
+from projects.access import can_manage
 from records.models import AISuggestion, Deadline, ItemEventLink
 from records.selectors import deadline_source
 from records.visibility import link_shared
 from tracking import issues, payments, suggestions
 from tracking.checks import check_event
+from tracking.moving import blocker, likely_payment, looks_like_payment
 from tracking.models import ContractDate, Issue, Payment, PaymentLine
 from tracking.rules import STARTS
 
@@ -189,6 +191,12 @@ def for_event(event, user):
     rule = next((r for r in (issues.rule_needed(i) for i in open_issues) if r), None)
     if rule:
         entries.append(item(f"rule-{rule}", "contract_date", "", rule=rule))
+    if can_manage(user, event.project) and looks_like_payment(event) and not blocker(event):
+        likely = likely_payment(event)
+        entries.append(item("payment", "is_payment", "Is this a payment, not an event?",
+                            "Each month's payment has its own page, with its amounts and due dates. Its emails would move there with it.",
+                            choices=[{"id": str(p.pk), "month": f"{p.month:%B %Y}"} for p in Payment.objects.filter(project=event.project).order_by("-month")],
+                            payment_id=str(likely.pk) if likely else None))
     if found and not open_issues and event.status == "open" and not cards:
         entries.append(item("close", "close", "Close this event?", "Everything here is settled."))
     return {
