@@ -75,10 +75,10 @@ def check_payments(project, today):
         source, day = [{"item_id": str(item.pk), "quote": ""}], item.occurred_at.date().isoformat()
         if step == "statement" and payments.statement(payment) is None:
             suggestions.propose(None, T.STATEMENT_SENT, sources=source, payment=payment, ai_values={"sent_on": day},
-                                reason=f"This looks like the statement for {payment.month:%B %Y}.")
+                                reason=payments.why_matched(payment, item, step))
         elif step == "ipc" and payment.certified_on is None:
             suggestions.propose(None, T.IPC_RECEIVED, sources=source, payment=payment, ai_values={"certified_on": day},
-                                reason=f"This looks like the IPC for {payment.month:%B %Y}.")
+                                reason=payments.why_matched(payment, item, step))
         elif step == "receipt" and payment.certified_on and payment.closed_on is None:
             suggestions.propose(None, T.PAYMENT_RECEIVED, sources=source, payment=payment, ai_values={"received_on": day},
-                                reason=f"This looks like a payment for {payment.month:%B %Y}.")
+                                reason=payments.why_matched(payment, item, step))

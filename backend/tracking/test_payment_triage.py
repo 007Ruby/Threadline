@@ -61,3 +61,24 @@ def test_minutes_that_only_mention_an_ipc_are_not_a_certificate():
 
     assert _step(SimpleNamespace(title="Minutes of Progress Meeting No. 18", references=["IPC 7", "EI-044"]), "received") is None
     assert _step(SimpleNamespace(title="Interim Payment Certificate No. 7", references=[]), "received") == "ipc"
+
+
+def test_an_ipc_goes_to_the_month_with_its_number_not_just_the_earliest(october, user, mailbox):
+    """IPC 8 is November's, even while October is still waiting for IPC 7."""
+    payments.record_statement(user, october, date(2026, 11, 14))
+    october.sent_records.update(title="Interim Statement No. 7")
+    november = Payment.objects.create(project=october.project, month=date(2026, 11, 1))
+    payments.record_statement(user, november, date(2026, 12, 7))
+    november.sent_records.update(title="Interim Statement No. 8")
+    item = email(mailbox, "Interim Payment Certificate No. 8")
+    assert payments.matching(item) == (november, "ipc")
+    assert payments.why_matched(november, item, "ipc") == "Its subject says No. 8, the same as the statement for November."
+    assert payments.matching(email(mailbox, "Interim Payment Certificate No. 9", key="b")) is None  # Neither month's.
+
+
+def test_without_a_number_it_says_why_that_month(october, user, mailbox):
+    payments.record_statement(user, october, date(2026, 11, 14))
+    item = email(mailbox, "Interim Payment Certificate")
+    assert payments.matching(item) == (october, "ipc")
+    assert payments.why_matched(october, item, "ipc") == "October is the earliest payment still waiting for its IPC."
+    assert payments.number(october) is None
