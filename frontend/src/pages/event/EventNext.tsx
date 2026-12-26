@@ -113,7 +113,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
     </>
   );
   return (
-    <NextItem title={nextTitle(step)} text={step.text} late={late} help={term && <Term name={term} />} actions={actions}>
+    <NextItem title={nextTitle(step)} text={step.text} late={late} holder={step.holder} help={term && <Term name={term} />} actions={actions}>
       {panel === "why" && step.why && <WhyDue why={step.why} deadlineId={step.deadline_id} />}
       {panel === "date" && step.deadline_id && <ChangeDate deadlineId={step.deadline_id} date={step.due_date!} counted={step.date_changed ? step.why?.due ?? null : null} onDone={() => setPanel("")} />}
       {panel === "aware" && <DateForm label="Became aware on" initial={step.aware_on ?? today} save="Save" pending={act.isPending} onSave={(day) => issue("aware", { on_date: day })} />}

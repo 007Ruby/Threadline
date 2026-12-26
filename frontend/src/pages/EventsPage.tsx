@@ -104,6 +104,7 @@ export function EventsPage() {
     <div className="page record-page">
       <header className="record-header">
         <h1>Events</h1>
+        <p className="purpose">Anything that goes wrong or changes on the job, and what you do about it. Monthly money is in Payments.</p>
         <p className="lede">{open.length} open, {comingUp} with a due date in the next {COMING_UP_DAYS} days.</p>
       </header>
       <div className="events-toolbar">

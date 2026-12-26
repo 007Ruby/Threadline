@@ -66,6 +66,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       title={nextTitle(step)}
       text={step.text}
       late={late}
+      holder={step.holder}
       help={term && <Term name={term} />}
       actions={
         <>

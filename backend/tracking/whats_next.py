@@ -63,12 +63,12 @@ def document(event, user, kind):
     return {"state": "draft", "draft_id": str(draft.pk)}
 
 
-def item(id, kind, title, text="", *, due=None, deadline=None, user=None, waiting=False, why=None, **extra):
-    """One thing. subject reads with its due date ("Notice due in 5 days"); title is used when there's no date."""
+def item(id, kind, title, text="", *, due=None, deadline=None, user=None, waiting=False, why=None, holder=None, **extra):
+    """One thing. holder is who has to act, "engineer" or "employer", when it isn't you. subject reads with its due date ("Notice due in 5 days"); title is used when there's no date."""
     return {
         "id": id, "kind": kind, "title": title, "text": text, "due_date": deadline.due_date if deadline else due,
         "deadline_id": str(deadline.pk) if deadline else None, "date_changed": bool(deadline and deadline.due_date_override),
-        "why": why_due(deadline, user) if deadline else why, "waiting": waiting, **extra,
+        "why": why_due(deadline, user) if deadline else why, "waiting": waiting, "holder": holder, **extra,
     }
 
 
@@ -108,7 +108,7 @@ def _notice_steps(issue, user):
         claim = issue.final_claim or issue.detailed_claim
         text = "The Engineer rejected the claim and you dispute it." if issue.rejection_disputed else f"Your claim went out on {day(claim.sent_on)}."
         yield item(f"{issue.pk}-reply", "outcome", "Waiting for the Engineer's reply", text, subject="The Engineer's reply",
-                   deadline=due, waiting=not late, follow_up_item_id=str(claim.item_id) if claim.item_id else None,
+                   deadline=due, waiting=not late, holder="engineer", follow_up_item_id=str(claim.item_id) if claim.item_id else None,
                    disputed=issue.rejection_disputed, **base)
     if not issue.aware_confirmed and issue.aware_on:
         yield item(f"{issue.pk}-aware", "aware", f"Did you become aware on {day(issue.aware_on)}?",
@@ -125,7 +125,7 @@ def _question_steps(issue, user):
     due = _open(issue, "rfi_reply")
     late = due is not None and due.due_date < timezone.localdate()
     yield item(f"{issue.pk}-answer", "answer", "Waiting for an answer", f"“{issue.rfi.title}” went out on {day(issue.rfi.sent_on)}.",
-               subject="The answer to your RFI", deadline=due, waiting=not late,
+               subject="The answer to your RFI", deadline=due, waiting=not late, holder="engineer",
                follow_up_item_id=str(issue.rfi.item_id) if issue.rfi.item_id else None, **base)
 
 
@@ -229,7 +229,7 @@ def _payment_steps(payment):
         asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
         text = f"{asked}The Engineer hasn't certified it yet."
         yield item(f"{payment.pk}-ipc", "ipc", "Waiting for the Engineer's IPC", text, subject="The Engineer's IPC", short=f"{month} IPC",
-                   due=due["ipc"], waiting=not late(due["ipc"]), why=_why_payment(payment, "ipc"), **chase, **base)
+                   due=due["ipc"], waiting=not late(due["ipc"]), holder="engineer", why=_why_payment(payment, "ipc"), **chase, **base)
     else:
         if stage == "tax_invoice":
             by = f" The money is due by {day(due['payment'])}." if due["payment"] and not late(due["payment"]) else ""
@@ -246,7 +246,7 @@ def _payment_steps(payment):
                     else f"The Employer has until {day(due['payment'])} to pay. If it doesn't arrive, a follow-up will be suggested here." if due["payment"]
                     else "The Employer hasn't paid yet.")
                 yield item(f"{payment.pk}-money", "money", f"Waiting for {_money(payment, left)}", text, subject=_money(payment, left), short=f"{month} payment",
-                           due=due["payment"], waiting=not late(due["payment"]), why=_why_payment(payment, "payment"), **chase, **base)
+                           due=due["payment"], waiting=not late(due["payment"]), holder="employer", why=_why_payment(payment, "payment"), **chase, **base)
     short_by = payments.unexplained(payment)
     if short_by:
         yield item(f"{payment.pk}-short", "unexplained", f"Why wasn't {_money(payment, short_by)} certified?",
@@ -272,7 +272,7 @@ def _warning_steps(payment, user):
         elif stage == "countdown":
             ends = issues.countdown_end(issue)
             until = f"Its notice period ends on {day(ends)}." if ends else "Its notice period starts once you record when they received it."
-            yield item(f"{issue.pk}-countdown", "fixed", f"{name} sent", until, due=None, waiting=True, ends_on=ends, **base)
+            yield item(f"{issue.pk}-countdown", "fixed", f"{name} sent", until, due=None, waiting=True, holder="employer", ends_on=ends, **base)
         else:
             text = issues.NOT_FIXED[issue.kind] if stage == "ended" else "The notice period has ended."
             yield item(f"{issue.pk}-check", "fixed", f"{name}: has it been put right?", text, ended=True, not_fixed=stage == "ended", **base)
