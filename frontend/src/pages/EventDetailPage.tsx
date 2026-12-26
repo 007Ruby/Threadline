@@ -11,6 +11,7 @@ import { Documents, WriteButtons } from "./event/EventDrafts";
 import { EventNext } from "./event/EventNext";
 import { AddDueDateForm, AddMilestoneForm, AddNoteForm, DOCUMENT_KINDS, MarkSentForm } from "./event/TrailActions";
 import { AddPanel } from "./trail/AddPanel";
+import { homeLink } from "./sources/links";
 import { Trail } from "./trail/Trail";
 
 /** One event: what it needs next, a way to write something yourself, and what's happened so far. */
@@ -30,10 +31,8 @@ export function EventDetailPage() {
 
   if (query.isPending) return <Loading />;
   if (query.isError) return <p>This event couldn't be opened. <Link to="/events">Go back to Events</Link></p>;
-  if (query.data.payment_id) {
-    // A link to a payment's record, such as from the inbox or a chat source.
-    return <Navigate to={`/payments?payment=${query.data.payment_id}${target ? `&item=${target}` : ""}`} replace />;
-  }
+  // A link to a payment's or a variation's record, such as from the inbox or a chat source.
+  if (query.data.payment_id || query.data.variation_id) return <Navigate to={homeLink(query.data, target)} replace />;
   const event = query.data;
   const binned = Boolean(event.binned_at);
   const open = event.status === "open";
@@ -74,7 +73,7 @@ export function EventDetailPage() {
       {error && <Failed error={error} />}
       <header className="record-header">
         <h1>{event.title}</h1>
-        {event.came_from && <p>Came from the <Link to={event.came_from.link}>{event.came_from.title}</Link></p>}
+        {event.came_from && <p>Came from the {event.came_from.kind === "variation" && "variation "}<Link to={event.came_from.link}>{event.came_from.title}</Link></p>}
         {event.description && <p className="lede">{event.description}</p>}
         {!open && !binned && <p className="quiet">This event is closed.</p>}
         <References references={event.references} />

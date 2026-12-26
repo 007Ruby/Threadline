@@ -8,6 +8,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { api, sendJson } from "../../lib/api";
+import { homeLink } from "../sources/links";
 import { CommentsPanel } from "./CommentsPanel";
 import { useApproval } from "./ApprovalDialog";
 import { DraftText } from "./DraftText";
@@ -31,10 +32,9 @@ export const SERIOUS = "This can have serious consequences. Get legal advice bef
 
 /** Where a document belongs: its event, payment or variation. */
 export function homeOf(home: EventRef) {
-  if (home.variation_id) return { list: { label: "Variations", to: "/variations" }, page: { label: home.title, to: `/variations/${home.variation_id}` } };
-  return home.payment_id
-    ? { list: { label: "Payments", to: "/payments" }, page: { label: home.title, to: `/payments?payment=${home.payment_id}` } }
-    : { list: { label: "Events", to: "/events" }, page: { label: home.title, to: `/events/${home.id}` } };
+  const page = { label: home.title, to: homeLink(home) };
+  if (home.payment_id) return { list: { label: "Payments", to: "/payments" }, page };
+  return { list: home.variation_id ? { label: "Variations", to: "/variations" } : { label: "Events", to: "/events" }, page };
 }
 
 function homeCrumbs(draft: Draft) {

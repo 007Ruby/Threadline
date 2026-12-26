@@ -235,10 +235,11 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   binned_at?: string | null;
   // Every reference in the event's records.
   references?: string[];
-  // Set when the ID is a payment's file: the app opens that payment instead.
+  // Set when the ID is a payment's or a variation's file: the app opens that instead.
   payment_id?: string;
+  variation_id?: string;
   // What this event claims for, when it was opened from somewhere else.
-  came_from?: { kind: "payment"; title: string; link: string } | null;
+  came_from?: { kind: "payment" | "variation"; title: string; link: string } | null;
 }
 
 export interface BinnedEvent {
@@ -247,6 +248,8 @@ export interface BinnedEvent {
   binned_at: string;
   binned_by: string;
   item_count: number;
+  // Set when it's a variation.
+  variation_id?: string;
 }
 
 export interface BinnedItem {
@@ -284,8 +287,8 @@ export interface EventRef {
   id: string;
   title: string;
   // Set when it's a payment or a variation rather than an event.
-  payment_id?: string;
-  variation_id?: string;
+  payment_id?: string | undefined;
+  variation_id?: string | undefined;
 }
 
 export interface EmailInfo {
@@ -353,8 +356,8 @@ export interface Brief {
 }
 
 export interface CalendarDay {
-  // A payment's due date has payment_id; everything else belongs to an event.
-  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string; why?: DueWhy | null }[];
+  // A payment's or a variation's due date has its ID; everything else belongs to an event.
+  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string; variation_id?: string; why?: DueWhy | null }[];
   items: { id: string; title: string; event_id: string | null }[];
 }
 
@@ -703,7 +706,7 @@ export interface VariationDetail extends VariationRow {
 
 export interface Variations { variations: VariationRow[]; next: (VariationStep & { more: number })[] }
 
-/** The top thing on one event or payment, and how many more are waiting there. */
+/** The top thing on one event, payment or variation, and how many more are waiting there. */
 export interface TodayItem {
   id: string;
   title: string;
@@ -719,6 +722,7 @@ export interface TodayItem {
   card_type?: string | null;
   event?: EventRef;
   payment?: { id: string; title: string; month: string };
+  variation?: { id: string; title: string };
   holder?: "engineer" | "employer" | null;
 }
 

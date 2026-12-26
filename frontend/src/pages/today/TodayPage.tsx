@@ -10,10 +10,17 @@ import { Term } from "../glossary/Term";
 import { termForRow } from "../glossary/terms";
 import { NextBox, NextItem } from "../next/NextBox";
 
-/** One event or payment: its most urgent thing, and the way to it. */
+/** Where a row leads. A payment's month and a variation's name are already in the row's own title. */
+function placeOf({ event, payment, variation }: TodayItem) {
+  if (event) return { name: event.title, kind: "event", to: `/events/${event.id}` };
+  if (variation) return { name: variation.title, kind: "variation", to: `/variations/${variation.id}` };
+  return { name: `${payment!.month} payment`, kind: "payment", to: `/payments?payment=${payment!.id}` };
+}
+
+/** One event, payment or variation: its most urgent thing, and the way to it. */
 function row(item: TodayItem) {
   const term = termForRow(item);
-  const place = item.event ? { name: item.event.title, to: `/events/${item.event.id}` } : { name: `${item.payment!.month} payment`, to: `/payments?payment=${item.payment!.id}` };
+  const place = placeOf(item);
   return (
     <NextItem
       key={`${place.to}-${item.id}`}
@@ -22,7 +29,7 @@ function row(item: TodayItem) {
       holder={item.holder}
       help={term && <Term name={term} />}
       text={<>{item.event && <><strong>{place.name}.</strong> </>}{item.text}{item.more > 0 && ` There ${item.more === 1 ? "is 1 more thing" : `are ${item.more} more things`} to look at there.`}</>}
-      actions={<Link className="btn" to={place.to} aria-label={`Open ${place.name}`}>{item.event ? "Open the event" : "Open the payment"}</Link>}
+      actions={<Link className="btn" to={place.to} aria-label={`Open ${place.name}`}>Open the {place.kind}</Link>}
     />
   );
 }
@@ -82,7 +89,7 @@ function SmallUpdates({ updates }: { updates: SmallUpdate[] }) {
   );
 }
 
-/** Today: a link to each event and payment that needs someone, most urgent first. Everything late always shows. */
+/** Today: a link to each event, payment and variation that needs someone, most urgent first. Everything late always shows. */
 export function TodayPage() {
   const project = useProject();
   const today = useToday(project.id);
