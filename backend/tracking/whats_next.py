@@ -237,9 +237,9 @@ def _payment_steps(payment):
                        short=f"{month} needs a tax invoice", why=_why_payment(payment, "payment"), **base)
         if stage != "paid" and payment.certified_amount is not None:
             got = payments.received(payment)
-            left = payment.certified_amount - got
+            left = payments.owed(payment) - got
             if left <= 0:
-                yield item(f"{payment.pk}-close", "paid", f"Is {month} fully paid?", f"All {_money(payment, payment.certified_amount)} has arrived.", **base)
+                yield item(f"{payment.pk}-close", "paid", f"Is {month} fully paid?", f"All {_money(payment, payments.owed(payment))} has arrived.", **base)
             elif stage == "waiting_payment" or late(due["payment"]) or got:
                 text = f"{_money(payment, got)} has arrived. {_money(payment, left)} is still to come." if got else (
                     f"The Employer had until {day(due['payment'])} to pay." if late(due["payment"])

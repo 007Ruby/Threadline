@@ -200,6 +200,8 @@ def seed(user, project, events, noor):
     SentRecord.objects.create(project=project, payment=late, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 5", sent_on=late.month + timedelta(days=37), marked_by=user)
     payments.record_ipc(user, late, late.month + timedelta(days=60), "3400000", [{"kind": "retention", "amount": "200000"}])
     SentRecord.objects.create(project=project, payment=late, kind=SentRecord.Kind.INVOICE, title="Tax invoice No. 5", sent_on=late.month + timedelta(days=61), marked_by=user)
+    late.invoice_number, late.invoice_amount = "TI-005", Decimal("3570000")  # With 5% VAT.
+    late.save()
     # The month before it: the statement went out, and the IPC is late.
     waiting_ipc = Payment.objects.create(project=project, month=six, asked_amount=Decimal("2900000"))
     SentRecord.objects.create(project=project, payment=waiting_ipc, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 6", sent_on=six + timedelta(days=37), marked_by=user)
