@@ -85,7 +85,7 @@ Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.
   Filed holds items filed under an event or payment. Not relevant holds items set aside as noise. You holds emails the user sent.
 - "Choose a project" appears first while an email is waiting for you to say which project it belongs to; the AI
-  never guesses. People in more than one project have a Project dropdown on their own emails: moving one warns
+  never guesses. Noise and phishing skip it and go to Not relevant, and you can mark one Not relevant there too. People in more than one project have a Project dropdown on their own emails: moving one warns
   which events it leaves, clears its old suggestions, and offers Undo. Emails cited by published work can't move.
 - Not relevant is one list across all your projects, and nobody else sees it; moving one out asks for the project.
 - The list sits beside the open item, like a mail app. Selecting an item shows its sender, recipients, attachments
