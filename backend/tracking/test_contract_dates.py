@@ -7,6 +7,7 @@ from conftest import api_client
 from projects.models import ProjectMembership
 from records import services
 from records.models import Deadline
+from tracking import contract_dates
 from tracking.models import ContractDate
 
 URL = "/api/projects/{}/contract-dates/"
@@ -146,3 +147,30 @@ def test_typing_what_the_contract_says_counts_as_accepting_it(manager_api, proje
     values = {"state": "period", "period_days": 28, "day_basis": "calendar", "counted_from": "aware"}
     row = manager_api.patch(URL.format(project.pk) + "notice/", values, format="json").json()
     assert not row["entered_by_hand"] and row["clause"]["quote"] == "within 28 days"
+
+
+SILENT = {"state": "no_fixed_period", "period_days": None, "day_basis": "calendar", "counted_from": "rfi_sent",
+          "chunk_id": None, "label": "3.3", "quote": "within a reasonable time", "reason": "No number of days."}
+
+
+def test_a_number_where_the_contract_is_silent_is_a_target_not_a_deadline(manager_api, project, user):
+    date_row = ContractDate.objects.create(project=project, rule="rfi_reply", suggested=dict(SILENT))
+    row = manager_api.patch(URL.format(project.pk) + "rfi_reply/", {"state": "no_fixed_period", "period_days": 14}, format="json").json()
+    assert row["target"] == {"days": 14, "basis": "calendar", "by": user.display_name or user.username}
+    assert row["clause"]["quote"] == "within a reasonable time" and row["status"] == "confirmed"
+    date_row.refresh_from_db()
+    assert date_row.usable_period is None and contract_dates.for_due_date(project, "rfi_reply") is None
+    assert contract_dates.target_for(project, "rfi_reply", date(2026, 12, 3))["on"] == date(2026, 12, 17)
+
+
+def test_a_target_outlives_a_new_reading(manager_api, project):
+    row = ContractDate.objects.create(project=project, rule="rfi_reply", suggested=dict(SILENT))
+    manager_api.patch(URL.format(project.pk) + "rfi_reply/", {"state": "not_found", "period_days": 14}, format="json")
+    manager_api.post(URL.format(project.pk) + "rfi_reply/agree/")
+    row.refresh_from_db()
+    assert row.state == "no_fixed_period" and row.target == (14, "calendar") and row.suggested == {}
+
+
+def test_no_target_before_suspending_or_terminating(manager_api, project):
+    row = manager_api.patch(URL.format(project.pk) + "termination_notice/", {"state": "not_found", "period_days": 5}, format="json").json()
+    assert row["target"] is None and row["can_target"] is False
