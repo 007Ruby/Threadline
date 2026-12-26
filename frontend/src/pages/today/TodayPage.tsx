@@ -16,6 +16,7 @@ function row(item: TodayItem) {
       key={`${place.to}-${item.id}`}
       title={item.due_date ? `${item.title} ${dueWords(item.due_date)}` : item.title}
       late={item.overdue}
+      holder={item.holder}
       text={<>{item.event && <><strong>{place.name}.</strong> </>}{item.text}{item.more > 0 && ` There ${item.more === 1 ? "is 1 more thing" : `are ${item.more} more things`} to look at there.`}</>}
       actions={<Link className="btn" to={place.to} aria-label={`Open ${place.name}`}>{item.event ? "Open the event" : "Open the payment"}</Link>}
     />

@@ -103,6 +103,8 @@ export interface NextStep {
   why: DueWhy | null;
   // Someone else's turn, so it comes last.
   waiting: boolean;
+  // Who has to act, when it isn't you. The Engineer certifies and answers; the Employer pays.
+  holder?: "engineer" | "employer" | null;
   issue_id?: string;
   card?: SuggestionCard;
   document?: string;
@@ -624,6 +626,7 @@ export interface TodayItem {
   more: number;
   event?: EventRef;
   payment?: { id: string; title: string; month: string };
+  holder?: "engineer" | "employer" | null;
 }
 
 export type SmallUpdate =

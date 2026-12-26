@@ -57,6 +57,7 @@ function PaymentList() {
     <div className="page record-page">
       <header className="record-header">
         <h1>Payments</h1>
+        <p className="purpose">One for each month's work: what you asked for, what the Engineer certified and what the Employer paid.</p>
         <p className="lede">
           {overdue > 0 && <><strong>{money(overdue)}</strong> is overdue</>}
           {overdue > 0 && refused > 0 && ", and the Engineer has refused "}
@@ -71,6 +72,7 @@ function PaymentList() {
             key={step.payment.id}
             title={shortTitle(step)}
             text={step.text}
+            holder={step.holder}
             late={Boolean(step.due_date && daysUntil(step.due_date) < 0)}
             actions={<Link className="btn" to={`/payments?payment=${step.payment.id}`}>Open {step.payment.month}</Link>}
           />

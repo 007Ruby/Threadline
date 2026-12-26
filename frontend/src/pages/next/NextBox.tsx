@@ -28,9 +28,10 @@ export function NextBox({ children, empty, shown: limit = SHOWN }: { children: R
 }
 
 /** One thing to do: what, a sentence about it, then the buttons. Anything they open goes below. */
-export function NextItem({ title, text, late, help, actions, children }: { title: string; help?: ReactNode; text?: ReactNode; late?: boolean; actions?: ReactNode; children?: ReactNode }) {
+export function NextItem({ title, text, late, holder, help, actions, children }: { title: string; holder?: "engineer" | "employer" | null | undefined; help?: ReactNode; text?: ReactNode; late?: boolean; actions?: ReactNode; children?: ReactNode }) {
   return (
     <article className="next-item" aria-label={title}>
+      {holder && <p className="turn">{holder === "engineer" ? "With the Engineer" : "With the Employer"}</p>}
       <div className="next-title"><h3 className={late ? "due-text" : undefined}>{title}</h3>{help}</div>
       {text && <p>{text}</p>}
       {actions && <div className="next-actions">{actions}</div>}

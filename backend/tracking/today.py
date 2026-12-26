@@ -25,7 +25,7 @@ def _row(entry, ref, more):
     """One link: what to do, and where. short already names a payment's month."""
     due = entry["due_date"]
     return {"id": entry["id"], "title": entry.get("short") or (entry.get("subject") if due else None) or entry["title"], "text": entry["text"],
-            "due_date": due, "overdue": bool(due and due < timezone.localdate()), "more": more, **ref}
+            "holder": entry["holder"], "due_date": due, "overdue": bool(due and due < timezone.localdate()), "more": more, **ref}
 
 
 def _events(project, user):

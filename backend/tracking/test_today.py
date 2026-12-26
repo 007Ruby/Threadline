@@ -57,3 +57,28 @@ def test_managers_see_what_colleagues_asked_them_to_check(project, user, colleag
     ProjectMembership.objects.create(project=project, user=colleague, role="member")
     api_client(colleague).post(f"/api/projects/{project.pk}/contract-dates/notice/ask/")
     assert get(user, project)["asked"][0]["rule"] == "notice" and get(colleague, project)["asked"] == []
+
+
+def test_it_says_when_something_late_is_with_the_engineer_or_the_employer(project, user):
+    """You chase the person whose turn it is: the Engineer certifies, the Employer pays."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from tracking import payments, whats_next
+    from tracking.models import ContractDate, Payment
+
+    today = timezone.localdate()
+    for rule, days in (("ipc", 28), ("payment", 56)):
+        ContractDate.objects.create(project=project, rule=rule, state="period", period_days=days, counted_from="statement_received", confirmed_by=user)
+    payment = Payment.objects.create(project=project, month=payments.month_start(today))
+    [statement] = whats_next.for_payment(payment, user)["items"]
+    payments.record_statement(user, payment, today - timedelta(days=70))
+    [ipc] = whats_next.for_payment(payment, user)["items"]
+    payments.record_ipc(user, payment, today - timedelta(days=20), "100")
+    payments.need_invoice(user, payment, False)
+    [money] = whats_next.for_payment(payment, user)["items"]
+    assert [statement["holder"], ipc["holder"], money["holder"]] == [None, "engineer", "employer"]
+    from tracking.today import today_for
+
+    assert today_for(project, user)["items"][0]["holder"] == "employer"
