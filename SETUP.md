@@ -162,7 +162,7 @@ Each person's inbox holds only emails from their own mailbox. An unfiled email i
 
 ### Your Gmail, read directly
 
-`sync_mail` reads a Gmail inbox and sent folder and imports new emails into the project that uses that address. Emails you receive land in **Action required**. Emails you send land in **You**, where they can be filed under events too. Nothing in Gmail is changed: folders are opened read-only and emails are not marked as read.
+`sync_mail` reads a Gmail inbox and sent folder and imports new emails into the project that uses that address. If you're in more than one project, each email goes to the project it's about, or waits in **Choose a project** when that isn't clear. Emails you receive land in **Action required**. Emails you send land in **You**, where they can be filed under events too. Nothing in Gmail is changed: folders are opened read-only and emails are not marked as read.
 
 1. In your Google Account, turn on **2-Step Verification**, then open **myaccount.google.com/apppasswords**, create an app password called Threadline and copy the 16 letters. Gmail refuses your normal password here.
 2. Add these lines to `backend/.env`. Put the address you'll send test emails from in `IMAP_ONLY_ADDRESSES`, so the rest of your Gmail stays out of Threadline (and away from the AI):
@@ -192,7 +192,7 @@ cd backend
 .venv/bin/python manage.py sync_mail
 ```
 
-To show the app without sending anything, deliver the 27 practice emails (18 to you, 9 to Noor) as if they'd been emailed. `--emails waiting` leaves them in the inbox with the AI's suggestions, ready to sort in front of someone. `--emails filed` also files each one where the guide says, so every event has its history. `--reset` replaces your existing practice project:
+To show the app without sending anything, deliver the 27 practice emails (18 to you, 9 to Noor) as if they'd been emailed. `--emails waiting` leaves them in the inbox with the AI's suggestions, ready to sort in front of someone. `--emails filed` also files each one where the guide says, so every event has its history. They always go to the practice project, even when you have others. `--reset` replaces your existing practice project:
 
 ```bash
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting

@@ -28,12 +28,13 @@ def _parent(mailbox, project, message_ids):
     return next((found[message_id] for message_id in message_ids if message_id in found), None)
 
 
-def receive_email(mailbox, raw, graph_message_id=None):
+def receive_email(mailbox, raw, graph_message_id=None, project=None):
     """Store one email. Returns (item, created). Receiving the same email again changes nothing.
 
     Every route hands over the email's original form (MIME): forwarding, IMAP, and later Outlook, whose Graph API
     gives each message's MIME. Outlook also passes its own message id. Duplicates are found by the email's
     Message-ID header, so the same email arriving by two routes is still kept once.
+    project is given only when it's already known, as for practice emails. Otherwise it's worked out.
     """
     parsed = parse_email(raw)
     graph_id = graph_message_id or parsed.message_id  # Without Outlook, the header doubles as the stored id.
@@ -44,7 +45,7 @@ def receive_email(mailbox, raw, graph_message_id=None):
     existing = EmailDetail.objects.filter(same, mailbox__user=mailbox.user).first()
     if existing:
         return existing.item, False
-    project, sure = place(mailbox, parsed.subject, parsed.body, parsed.replies_to)
+    project, sure = (project, True) if project else place(mailbox, parsed.subject, parsed.body, parsed.replies_to)
     sent = bool(mailbox.address) and parsed.sender_address == mailbox.address.lower()
     try:
         with transaction.atomic():

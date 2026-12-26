@@ -27,7 +27,7 @@ class Command(BaseCommand):
             raise CommandError(f"No .eml files found in {folder}.")
         target = self.find_project(project, demo)
         for path in files:
-            item, created = receive_email(self.mailbox(target), path.read_bytes())
+            item, created = receive_email(self.mailbox(target), path.read_bytes(), project=target)
             self.stdout.write(self.describe(path, item, created))
 
     def find_project(self, project_id, demo):
