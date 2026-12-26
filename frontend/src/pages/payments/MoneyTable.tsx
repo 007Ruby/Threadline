@@ -6,6 +6,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { dayLabel } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { Term } from "../glossary/Term";
 import { useMoney } from "./money";
 import { InvoiceForm, IpcForm, MoneyInForm } from "./PaymentForms";
 import { recorded, usePaymentAction } from "./PaymentNext";
@@ -87,19 +88,19 @@ export function MoneyTable({ payment }: { payment: PaymentDetail }) {
       <table className="money-table">
         <tbody>
           {row("asked", "Asked for", payment.asked === null ? "Not recorded" : money(payment.asked), payment.dates.statement && <StatementChange payment={payment} onDone={close} />, "what you asked for")}
-          {payment.deductions.map((line) => row(line.id, line.label, `− ${money(line.amount)}`))}
+          {payment.deductions.map((line) => row(line.id, <>{line.label}{(line.kind === "retention" || line.kind === "advance_recovery") && <Term name={line.kind} />}</>, `− ${money(line.amount)}`))}
           {payment.refused_lines.map((line) => row(line.id, (
             <>
-              Refused by the Engineer
+              Refused by the Engineer<Term name="refused" />
               {line.decision !== "open" && line.decision !== "event" && <span className="quiet"> ({line.decision_label.toLowerCase()})</span>}
               {line.decision === "event" && payment.event_id && <span className="quiet">, disputed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></span>}
             </>
           ), `− ${money(line.amount)}`))}
-          {payment.certified !== null && row("certified", "Certified", money(payment.certified), <IpcChange payment={payment} onDone={close} />, "the IPC", true)}
+          {payment.certified !== null && row("certified", <>Certified<Term name="certified" /></>, money(payment.certified), <IpcChange payment={payment} onDone={close} />, "the IPC", true)}
           {payment.dates.invoice && payment.certified !== null && (
             <>
               {invoiced !== null && invoiced > payment.certified && row("vat", "VAT", money(invoiced - payment.certified))}
-              {row("invoice", `Tax invoice${payment.invoice?.number ? ` ${payment.invoice.number}` : ""}`, invoiced === null ? "Amount not recorded" : money(invoiced), <InvoiceChange payment={payment} onDone={close} />, "the tax invoice", true)}
+              {row("invoice", <>Tax invoice{payment.invoice?.number && ` ${payment.invoice.number}`}<Term name="tax_invoice" /></>, invoiced === null ? "Amount not recorded" : money(invoiced), <InvoiceChange payment={payment} onDone={close} />, "the tax invoice", true)}
             </>
           )}
           {(payment.receipts ?? []).map((receipt) => row(receipt.id, `Received ${dayLabel(receipt.on)}`, money(receipt.amount), <ReceiptChange payment={payment} receipt={receipt} onDone={close} />, `the money received ${dayLabel(receipt.on)}`))}

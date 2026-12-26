@@ -20,8 +20,9 @@ test("the ? says what the contract allows, or that it has no such clause", async
   stubApi({ [`GET ${P}/contract-dates/`]: { dates: [date("suspension_notice", {}), date("termination_notice", { state: "not_found", period_days: null })], can_edit: true } });
   renderInProject(<WarningNotices paymentId="o1" />);
   await userEvent.click(await screen.findByRole("button", { name: "When can I send a notice of suspension?" }));
-  expect(screen.getByRole("note")).toHaveTextContent("Your contract lets you suspend work when you haven't been paid on time, after notice: 21 days from sending the notice.");
-  await userEvent.click(screen.getByRole("button", { name: "When can I send a notice of suspension?" }));
+  expect(screen.getByRole("note")).toHaveTextContent("Your contract asks for 21 days' notice before you suspend work when you haven't been paid on time. The clause can set other conditions first");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "When can I send a notice of termination?" }));
   expect(screen.getByRole("note")).toHaveTextContent("No clause for this was found in your contract.");
 });

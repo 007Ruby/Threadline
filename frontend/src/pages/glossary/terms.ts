@@ -1,0 +1,46 @@
+/** What each term means, in words for someone who has never run a contract. rule is the contract date that goes with it. */
+export const TERMS = {
+  statement: { ask: "What's a monthly statement?", means: "Your application for payment: the work you did that month and how much you're asking for.", rule: "monthly_statement" },
+  ipc: { ask: "What's an IPC?", means: "An Interim Payment Certificate. The Engineer checks your statement and certifies how much the Employer must pay for that month. It can be less than you asked for.", rule: "ipc" },
+  certified: { ask: "What does certified mean?", means: "The amount the Engineer agrees the Employer must pay you. It's written on the IPC, usually before VAT." },
+  refused: { ask: "What does refused mean?", means: "Work you asked to be paid for that the Engineer left out of the IPC. You can ask again with better records, dispute it or accept it." },
+  retention: { ask: "What's retention?", means: "Part of each payment the Employer holds back, and releases later in the project. It's normal, so there's nothing to chase yet." },
+  advance_recovery: { ask: "What's advance payment recovery?", means: "The Employer paid you an advance at the start of the job, and takes some of it back from each payment until it's repaid." },
+  tax_invoice: { ask: "What's the tax invoice for?", means: "The VAT invoice you send once an amount is certified. The Employer may not pay without it, and its total is what they owe.", rule: "tax_invoice" },
+  payment: { ask: "When does the Employer have to pay?", means: "The Employer pays the certified amount. The Engineer certifies it but doesn't pay it, so chase the Employer if it's late.", rule: "payment" },
+  notice: { ask: "What's a notice?", means: "A short letter saying something has happened that may give you more time or money. It protects your right to claim, and doesn't commit you to claiming.", rule: "notice" },
+  claim: { ask: "What's a claim?", means: "Your full case for more time or money: what happened, the clause that entitles you, and the records that prove it.", rule: "detailed_claim" },
+  interim_claim: { ask: "What's an interim claim?", means: "An update to your claim, while the problem is still costing you time or money.", rule: "interim_claims" },
+  final_claim: { ask: "What's a final claim?", means: "The last version of your claim, with all the time and cost, once the problem has stopped affecting you.", rule: "final_claim" },
+  reply: { ask: "What is the Engineer's reply?", means: "The Engineer agrees with your claim, rejects it, or asks for more details.", rule: "engineer_reply" },
+  aware: { ask: "Why does this date matter?", means: "It's the day you knew about the problem, or should have known. The time for giving notice is counted from it." },
+  effects_ended: { ask: "What does this mean?", means: "The day the problem stopped delaying you or costing you money. That can be later than the day it was fixed." },
+  rfi: { ask: "What's an RFI?", means: "A Request for Information: a question to the Engineer about something unclear or missing, such as a drawing.", rule: "rfi_reply" },
+} satisfies Record<string, { ask: string; means: string; rule?: string }>;
+
+export type TermName = keyof typeof TERMS;
+
+/** The term behind each contract date, for the Contract dates page. */
+export const TERM_FOR_RULE: Partial<Record<string, TermName>> = {
+  notice: "notice", detailed_claim: "claim", interim_claims: "interim_claim", final_claim: "final_claim", engineer_reply: "reply",
+  rfi_reply: "rfi", monthly_statement: "statement", ipc: "ipc", tax_invoice: "tax_invoice", payment: "payment",
+};
+
+const FOR_DOCUMENT: Partial<Record<string, TermName>> = { notice: "notice", claim: "claim", interim_claim: "interim_claim", final_claim: "final_claim", rfi: "rfi" };
+const FOR_CARD: Partial<Record<string, TermName>> = {
+  notice_needed: "notice", late_answer_notice: "notice", rfi_needed: "rfi", rfi_answered: "rfi", effects_ended: "effects_ended",
+  statement_sent: "statement", ipc_received: "ipc", payment_received: "payment",
+};
+const FOR_STEP: Partial<Record<string, TermName>> = {
+  want_claim: "claim", outcome: "reply", answer: "rfi", aware: "aware", statement: "statement", ipc: "ipc", invoice: "tax_invoice", money: "payment",
+  refused: "refused", unexplained: "certified",
+};
+
+/** The term a step or suggestion most needs explained, if it has one. */
+export function termFor(step: { kind: string; document?: string | null | undefined; subject?: string | undefined; can_end_effects?: boolean | undefined }): TermName | undefined {
+  if (step.kind !== "write") return FOR_STEP[step.kind];
+  if (step.document === "claim") return step.can_end_effects ? "interim_claim" : step.subject === "Final claim" ? "final_claim" : "claim";
+  return FOR_DOCUMENT[step.document ?? ""];
+}
+
+export const termForCard = (card: { type: string; document?: string | null | undefined }): TermName | undefined => FOR_CARD[card.type] ?? FOR_DOCUMENT[card.document ?? ""];

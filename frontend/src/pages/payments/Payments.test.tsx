@@ -80,10 +80,10 @@ test("a payment shows how far it's got and where the money went", async () => {
   expect(screen.getByText("You asked for AED 4,850,000. The Engineer certified AED 3,920,000.")).toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "How far this payment has got" });
   expect(within(steps).getAllByRole("listitem").map((step) => step.textContent)).toEqual([
-    "Statement sent14 November Done.", "Certified10 December Done.", "Tax invoiceNot sent yet Not done.", "PaidDue 9 January 2027 Not done.",
+    "Statement sent ?14 November Done.", "Certified ?10 December Done.", "Tax invoice ?Not sent yet Not done.", "Paid ?Due 9 January 2027 Not done.",
   ]);
   const money = screen.getByRole("region", { name: "The money" });
-  expect(within(money).getByRole("row", { name: "Retention − AED 100,000" })).toBeInTheDocument();
+  expect(within(money).getByRole("row", { name: /^Retention .*− AED 100,000/ })).toBeInTheDocument();
   expect(within(money).getByRole("link", { name: "Refused work: October 2026 payment" })).toHaveAttribute("href", "/events/e9");
 });
 

@@ -1,14 +1,16 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { usePayment } from "../../api/queries";
 import type { PaymentDetail } from "../../api/types";
+import { HelpTip } from "../../app/HelpTip";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { ThreadSteps, type ThreadStep } from "../../app/Thread";
-import { dayLabel, monthName } from "../../data/dates";
+import { dayLabel, daysUntil, dueWords, monthName } from "../../data/dates";
 import { useStartDraft } from "../event/EventNext";
 import { Documents } from "../event/EventDrafts";
 import { AddDueDateForm, AddMilestoneForm, AddNoteForm, MarkSentForm, PAYMENT_DOCUMENTS, PAYMENT_MILESTONES } from "../event/TrailActions";
+import { Term } from "../glossary/Term";
 import { AddPanel } from "../trail/AddPanel";
 import { Trail } from "../trail/Trail";
 import { useMoney } from "./money";
@@ -19,10 +21,10 @@ import { WarningNotices } from "./WarningNotices";
 function steps({ dates, invoice_not_needed: noInvoice, due }: PaymentDetail): ThreadStep[] {
   const when = (day: string | null, waiting: string) => (day ? dayLabel(day) : waiting);
   return [
-    { key: "statement", label: "Statement sent", done: Boolean(dates.statement), note: when(dates.statement, due.statement ? `Due ${dayLabel(due.statement)}` : "Not yet") },
-    { key: "certified", label: "Certified", done: Boolean(dates.certified), note: when(dates.certified, due.ipc ? `Due ${dayLabel(due.ipc)}` : "Not yet") },
-    { key: "invoice", label: "Tax invoice", done: Boolean(dates.invoice) || noInvoice, note: noInvoice && !dates.invoice ? "Not needed" : when(dates.invoice, "Not sent yet") },
-    { key: "paid", label: "Paid", done: Boolean(dates.paid), note: when(dates.paid, due.payment ? `Due ${dayLabel(due.payment)}` : "Not yet") },
+    { key: "statement", label: "Statement sent", help: <Term name="statement" />, done: Boolean(dates.statement), note: when(dates.statement, due.statement ? `Due ${dayLabel(due.statement)}` : "Not yet") },
+    { key: "certified", label: "Certified", help: <Term name="ipc" />, done: Boolean(dates.certified), note: when(dates.certified, due.ipc ? `Due ${dayLabel(due.ipc)}` : "Not yet") },
+    { key: "invoice", label: "Tax invoice", help: <Term name="tax_invoice" />, done: Boolean(dates.invoice) || noInvoice, note: noInvoice && !dates.invoice ? "Not needed" : when(dates.invoice, "Not sent yet") },
+    { key: "paid", label: "Paid", help: <Term name="payment" />, done: Boolean(dates.paid), note: when(dates.paid, due.payment ? `Due ${dayLabel(due.payment)}` : "Not yet") },
   ];
 }
 
@@ -34,6 +36,16 @@ function sentence(payment: PaymentDetail, money: (value: number) => string) {
   return said.join(" ");
 }
 
+/** Where this payment stands today, for deciding whether a serious notice is even open to you. */
+function standing(payment: PaymentDetail) {
+  const month = monthName(payment.month);
+  const due = payment.certified === null ? payment.due.ipc : payment.due.payment;
+  const what = payment.certified === null ? "The IPC for " : "The money for ";
+  if (payment.closed_on) return `${month} is paid in full.`;
+  if (!due) return "";
+  return daysUntil(due) < 0 ? `${what}${month} is ${dueWords(due)}.` : `${what}${month} isn't late: it's due by ${dayLabel(due)}.`;
+}
+
 function Write({ payment }: { payment: PaymentDetail }) {
   const { start, write } = useStartDraft(`payments/${payment.id}`);
   return (
@@ -41,12 +53,16 @@ function Write({ payment }: { payment: PaymentDetail }) {
       <div className="write-row">
         <span className="quiet">Or write your own</span>
         {payment.follow_up_item_id ? <Link className="btn" to={`/?item=${payment.follow_up_item_id}`}>Follow-up</Link> : (
-          <button type="button" className="btn" disabled title="A follow-up replies to the statement or invoice email. File that email here first.">Follow-up</button>
+          <span className="with-help">
+            <button type="button" className="btn" disabled>Follow-up</button>
+            <HelpTip label="Why can't I write a follow-up?">A follow-up replies to your statement or invoice email. File that email here from the Inbox first.</HelpTip>
+          </span>
         )}
         <LoadingButton type="button" className="btn" pending={start.isPending} onClick={() => write("notice")}>Notice</LoadingButton>
+        <Term name="notice" />
         {start.isError && <Failed error={start.error} />}
       </div>
-      <WarningNotices paymentId={payment.id} />
+      <WarningNotices paymentId={payment.id} standing={standing(payment)} />
     </section>
   );
 }

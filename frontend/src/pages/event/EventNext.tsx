@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Term } from "../glossary/Term";
+import { termFor } from "../glossary/terms";
 import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useEventNext, useProjectMutation } from "../../api/queries";
 import type { Draft, NextStep } from "../../api/types";
@@ -77,6 +79,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   const main = (label: string) => (
     <button type="button" className={followUp ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{label}</button>
   );
+  const term = termFor(step);
   const actions = (
     <>
       {step.kind === "write" && progress === "new" && (
@@ -110,7 +113,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
     </>
   );
   return (
-    <NextItem title={nextTitle(step)} text={step.text} late={late} actions={actions}>
+    <NextItem title={nextTitle(step)} text={step.text} late={late} help={term && <Term name={term} />} actions={actions}>
       {panel === "why" && step.why && <WhyDue why={step.why} deadlineId={step.deadline_id} />}
       {panel === "date" && step.deadline_id && <ChangeDate deadlineId={step.deadline_id} date={step.due_date!} counted={step.date_changed ? step.why?.due ?? null : null} onDone={() => setPanel("")} />}
       {panel === "aware" && <DateForm label="Became aware on" initial={step.aware_on ?? today} save="Save" pending={act.isPending} onSave={(day) => issue("aware", { on_date: day })} />}
