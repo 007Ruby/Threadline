@@ -111,14 +111,14 @@ def _payment_list(project):
     return keyed, "\n".join(lines) or "No payments yet."
 
 
-def _email_text(item):
+def email_text(item, limit=MAX_EMAIL_CHARS):
     detail = getattr(item, "email", None)
     people = detail.from_to_cc if detail else {}
     attachments = ", ".join(people.get("attachments", [])) or "none"
     # The letter is often the attachment, so its text is read too.
     return (
         f"From: {people.get('from', '')}\nTo: {', '.join(people.get('to', []))}\nDate: {item.occurred_at.date()}\n"
-        f"Subject: {item.title}\nAttachments: {attachments}\n\n{item_text(item, MAX_EMAIL_CHARS)}"
+        f"Subject: {item.title}\nAttachments: {attachments}\n\n{item_text(item, limit)}"
     )
 
 
@@ -256,7 +256,7 @@ def _ask(item, provider, relevant_only):
     keyed, events = _event_list(item.project, item.owner)
     payment_keys, payments = _payment_list(item.project)
     keyed.update(payment_keys)
-    prompt = f"<events>\n{events}\n</events>\n\n<payments>\n{payments}\n</payments>\n\n<email>\n{_email_text(item)}\n</email>"
+    prompt = f"<events>\n{events}\n</events>\n\n<payments>\n{payments}\n</payments>\n\n<email>\n{email_text(item)}\n</email>"
     try:
         reply = provider.complete(INSTRUCTIONS + (RELEVANT_ONLY if relevant_only else ""), prompt)
     except AIServiceError:
