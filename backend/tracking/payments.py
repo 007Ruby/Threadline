@@ -142,7 +142,9 @@ def status(payment, today=None):
         return "Waiting for payment" if current == "waiting_payment" else "Certified, no tax invoice"
     if current == "waiting_ipc":
         return "IPC late" if due["ipc"] and due["ipc"] < today else "Waiting for the IPC"
-    return "Statement overdue" if due["statement"] and due["statement"] < today else "Statement due"
+    if due["statement"] is None:
+        return "Statement not sent"
+    return "Statement overdue" if due["statement"] < today else "Statement due"
 
 
 def overdue_amount(payment, today=None):
@@ -179,8 +181,12 @@ def refused_amount(payment):
 
 
 def ensure_months(project, today=None):
-    """Make this month's payment, and last month's, once the statement date is confirmed. Never twice."""
-    if contract_dates.for_due_date(project, "monthly_statement") is None:
+    """Make this month's payment, and last month's. Never twice.
+
+    It needs no deadline: only that the contract pays monthly, or that the project already has a payment.
+    """
+    monthly = ContractDate.objects.filter(project=project, rule="monthly_statement", confirmed_by__isnull=False).exclude(state__in=["", ContractDate.State.NOT_FOUND])
+    if not monthly.exists() and not Payment.objects.filter(project=project).exists():
         return []
     today = today or timezone.localdate()
     this = month_start(today)

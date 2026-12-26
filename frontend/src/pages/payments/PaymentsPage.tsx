@@ -52,7 +52,7 @@ function PaymentList() {
   const list = usePayments(project.id);
   if (list.isPending) return <Loading />;
   if (list.isError) return <Failed error={list.error} />;
-  const { payments, next, overdue_total: overdue, refused_total: refused, statement_date_confirmed: ready, currency } = list.data;
+  const { payments, next, overdue_total: overdue, refused_total: refused, currency } = list.data;
   return (
     <div className="page record-page">
       <header className="record-header">
@@ -80,9 +80,7 @@ function PaymentList() {
       </NextBox>
       <section className="happened" aria-label="Every payment">
         <AddMonth />
-        {!ready && (
-          <p className="draft-note">New months appear by themselves once you accept the monthly statement date in <Link to="/settings?tab=contract-dates">Contract dates</Link>.</p>
-        )}
+        {payments.length === 0 && <p className="draft-note">Add your first month. After that, each new month appears by itself.</p>}
         {payments.length > 0 && (
           <div className="table-scroll">
             <table className="money-table payments-table">
@@ -101,7 +99,7 @@ function PaymentList() {
             </table>
           </div>
         )}
-        <p className="small quiet">Amounts are in {currency}. A new month appears by itself when its statement is coming up.</p>
+        <p className="small quiet">Amounts are in {currency}. Each new month appears by itself.</p>
       </section>
     </div>
   );

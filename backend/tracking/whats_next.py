@@ -241,9 +241,13 @@ def _payment_steps(payment):
     chase = {"follow_up_item_id": str(follow_up.item_id) if follow_up and follow_up.item_id else None}
     if stage == "statement_due":
         again = _asked_again(payment)
-        text = f"Include the {_money(payment, again)} refused last month, which you chose to ask for again." if again else f"It covers the work done in {month}."
+        # With no deadline in the contract, it's simply ready once the month's work is done.
+        ends = payments.month_end(payment.month)
+        early = due["statement"] is None and today <= ends
+        text = (f"Include the {_money(payment, again)} refused last month, which you chose to ask for again." if again
+                else f"It covers the work done in {month}{f', so it can go once the month ends on {day(ends)}' if early else ''}.")
         yield item(f"{payment.pk}-statement", "statement", "Send the monthly statement", text, subject="Monthly statement", short=f"{month} statement",
-                   due=due["statement"], why=_why_payment(payment, "monthly_statement"), **base)
+                   due=due["statement"], waiting=early, why=_why_payment(payment, "monthly_statement"), **base)
         for issue in payments.agreed_to_ask_for(payment):
             yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
                        "The Engineer agreed this claim. It's only paid once you ask for it in a monthly statement.",

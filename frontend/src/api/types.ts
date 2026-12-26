@@ -705,5 +705,4 @@ export interface Payments {
   refused_total: number;
   // The most urgent thing on each payment that needs someone.
   next: (PaymentStep & { more: number })[];
-  statement_date_confirmed: boolean;
 }

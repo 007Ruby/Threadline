@@ -56,9 +56,9 @@ What's next
 
 Payments
 - A payment is one month's work. The list opens with what's overdue and what's been "Refused by the Engineer", then
-  What's next, then every month with the amounts asked for, certified and received, and where it's up to. New months
-  appear by themselves once the monthly statement date is confirmed in Settings, Contract dates; "Add" adds an
-  earlier one.
+  What's next, then every month with the amounts asked for, certified and received, and where it's up to. Each new
+  month appears by itself after the first, whether or not the contract gives a day for the statement; "Add" adds the
+  first one, or an earlier one.
 - Each payment has its own page: how far it's got (Statement sent, Certified, Tax invoice, Paid), What's next, the
   money, and what's happened. Its emails and notices belong to the payment itself, not to an event: file them under
   the payment in the Inbox.

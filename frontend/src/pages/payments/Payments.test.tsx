@@ -40,7 +40,7 @@ function open(payment: PaymentDetail, extra: Record<string, unknown> = {}) {
   return api;
 }
 const list = (rows: PaymentRow[], steps: unknown[] = [], extra: Record<string, unknown> = {}, totals = { overdue_total: 2400000, refused_total: 930000 }) => {
-  const api = stubApi({ [`GET ${P}/payments/`]: { payments: rows, currency: "AED", next: steps, statement_date_confirmed: true, ...totals }, ...extra });
+  const api = stubApi({ [`GET ${P}/payments/`]: { payments: rows, currency: "AED", next: steps, ...totals }, ...extra });
   renderInProject(<PaymentsPage />, "/payments");
   return api;
 };

@@ -48,7 +48,7 @@ def test_the_most_urgent_comes_first_across_events_and_payments(project, user, t
     payments.record_statement(user, late, today - timedelta(days=60))
     event = services.create_event(user, project, title="Groundwater")
     services.add_deadline(user, event, action="Send the records", start_date=today, period_days=2)
-    first, second = get(user, project)["items"]
+    first, second, *_ = get(user, project)["items"]  # Then this month's and last month's statements.
     assert first["overdue"] and first["title"].endswith(" IPC") and first["payment"]["id"] == str(late.pk)
     assert second["event"]["title"] == "Groundwater"
 
