@@ -11,7 +11,7 @@ from projects.forwarding import issue_forwarding_token, personal_mailbox
 from projects.models import MailboxConnection, Project, ProjectMembership
 from records import project_placement, services
 from records.intake import receive_email
-from records.models import AISuggestion, Item, ItemEventLink
+from records.models import AISuggestion, Event, Item, ItemEventLink
 
 
 class Scripted(FakeProvider):
@@ -250,3 +250,24 @@ def test_phishing_is_set_aside_without_the_ai(mailbox, first, second, monkeypatc
     project_placement.choose_with_ai(item.pk)
     item.refresh_from_db()
     assert item.not_relevant and item.suspicious_reason == "The sender isn't DocuSign."
+
+
+def test_the_ai_sees_each_projects_events_and_people(mailbox, first, second, user, colleague, monkeypatch):
+    services.create_event(user, second, title="Dewatering at Building D")
+    known, _ = receive_email(mailbox, email("k@x"))
+    services.link_item(user, known, services.create_event(user, first, title="Crane breakdown"))
+    # A colleague's private record gives nothing away.
+    theirs = MailboxConnection.objects.create(project=second, user=colleague, address="noor@gulf.test", connected_at=timezone.now())
+    ProjectMembership.objects.create(project=second, user=colleague, role="member")
+    raw = email("n@x").replace(b"Omar <o@engineer.example>", b"Maya <m@law.example>")
+    private, _ = receive_email(theirs, raw)
+    services.file_item(colleague, private, list(Event.objects.filter(project=second)), private=True)
+
+    item, _ = receive_email(mailbox, email("a@x", subject="Pump hire"))
+    ai = Scripted(None)
+    monkeypatch.setattr(project_placement, "get_provider", lambda: ai)
+    project_placement.choose_with_ai(item.pk)
+    marina, reem = [line for line in ai.prompt.splitlines() if line.startswith("[P")]
+    assert "Open events: Crane breakdown." in marina and "Omar <o@engineer.example>" in marina
+    assert "Dewatering at Building D" in reem and "Omar" not in reem and "Maya" not in ai.prompt
+    assert "From: Omar <o@engineer.example>" in ai.prompt.split("<email>")[1]
