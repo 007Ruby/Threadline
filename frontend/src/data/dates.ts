@@ -44,6 +44,14 @@ export function timeLeft(iso: string, today: Date = new Date()): { text: string;
   return { text, urgency: days <= 7 ? "due" : days <= 21 ? "soon" : "later" };
 }
 
+const SHORT = { month: "short", year: "numeric" } as const;
+
+/** "Aug 2026": a month in a list or graph, always with its year. */
+export const monthYear = (iso: string) => parseIso(iso).toLocaleDateString("en-GB", SHORT).replace("Sept", "Sep");
+
+/** "7 Sep 2026": an exact date in a list or graph. */
+export const exactDay = (iso: string) => parseIso(iso).toLocaleDateString("en-GB", { day: "numeric", ...SHORT }).replace("Sept", "Sep");
+
 export function monthLabel(iso: string): string {
   return parseIso(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }

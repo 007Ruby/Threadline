@@ -67,7 +67,9 @@ Following up
 
 Payments
 - A payment is one month's work. The list opens with what's overdue and what's been "Refused by the Engineer", then
-  What's next, then every month with the amounts asked for, certified and received, and where it's up to. Each new
+  What's next, then every month with the amounts asked for, certified and received,
+  and how early or late it was certified and paid, with the exact dates. "Payment health" above What's next opens the
+  averages and a graph of every month against its deadline; something still late counts up to today. Each new
   month appears by itself after the first, whether or not the contract gives a day for the statement; "Add" adds the
   first one, or an earlier one.
 - Each payment has its own page: how far it's got (Statement sent, Certified, Tax invoice, Paid), What's next, the

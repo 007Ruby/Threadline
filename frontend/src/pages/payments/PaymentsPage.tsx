@@ -4,24 +4,27 @@ import { projectPath, usePayments, useProjectMutation } from "../../api/queries"
 import type { PaymentRow } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
-import { dayLabel, daysUntil, dueWords, monthName } from "../../data/dates";
+import { daysUntil, dueWords, monthYear } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { termForRow } from "../glossary/terms";
 import { NextBox, NextItem } from "../next/NextBox";
+import { certificationCell, paymentCell, type Cell } from "./health";
 import { figure, useMoney } from "./money";
+import { PaymentHealth } from "./PaymentHealth";
 import { PaymentPage } from "./PaymentPage";
 
 /** "October payment 5 days late", or the plain words when nothing's due. */
 export const shortTitle = (step: { short: string; due_date: string | null }) => (step.due_date ? `${step.short} ${dueWords(step.due_date)}` : step.short);
 
-/** Where one month is up to, in a few words. */
-export function upTo(row: PaymentRow) {
-  const late = (day: string | null) => day !== null && daysUntil(day) < 0;
-  if (row.stage === "statement_due") return row.due.statement ? `Statement ${late(row.due.statement) ? dueWords(row.due.statement) : `due ${dayLabel(row.due.statement)}`}` : "Statement not sent";
-  if (row.stage === "waiting_ipc") return late(row.due.ipc) ? `IPC ${dueWords(row.due.ipc!)}` : "Waiting for the IPC";
-  if (row.overdue > 0) return `Payment ${dueWords(row.due.payment!)}`;
-  return row.status;
+/** How early or late a step was, with its exact date underneath. */
+function Health({ cell }: { cell: Cell }) {
+  return (
+    <td className="health-cell">
+      <span className={cell.tone === "late" ? "due-text" : cell.tone === "quiet" ? "quiet" : undefined}>{cell.text}</span>
+      {cell.note && <>{" "}<span className="small quiet">{cell.note}</span></>}
+    </td>
+  );
 }
 
 /** The current months appear by themselves; an earlier one can be added. */
@@ -68,6 +71,7 @@ function PaymentList() {
           {overdue <= 0 && refused <= 0 ? "Nothing is overdue, and nothing has been refused." : "."}
         </p>
       </header>
+      <PaymentHealth payments={payments} health={list.data.health} />
       <NextBox empty="Nothing needed right now. Payments that need you will show here.">
         {next.map((step) => {
           const term = termForRow({ ...step, card_type: step.card?.type });
@@ -90,15 +94,16 @@ function PaymentList() {
         {payments.length > 0 && (
           <div className="table-scroll">
             <table className="money-table payments-table">
-              <thead><tr><th scope="col">Month</th><th scope="col">Asked for</th><th scope="col">Certified</th><th scope="col">Received</th><th scope="col">Where it's up to</th></tr></thead>
+              <thead><tr><th scope="col">Month</th><th scope="col">Asked for</th><th scope="col">Certified</th><th scope="col">Received</th><th scope="col">Certification health</th><th scope="col">Payment health</th></tr></thead>
               <tbody>
                 {payments.map((row) => (
                   <tr key={row.id}>
-                    <th scope="row"><Link to={`/payments?payment=${row.id}`}>{monthName(row.month)}</Link>{row.number && <span className="small quiet"> IPC {row.number}</span>}</th>
+                    <th scope="row"><Link to={`/payments?payment=${row.id}`}>{monthYear(row.month)}</Link>{row.number && <span className="small quiet"> IPC {row.number}</span>}</th>
                     <td className={row.asked === null ? "quiet" : undefined}>{figure(row.asked)}</td>
                     <td className={row.certified === null ? "quiet" : undefined}>{figure(row.certified)}</td>
                     <td className={row.certified === null ? "quiet" : undefined}>{row.certified === null && !row.paid ? "Not yet" : figure(row.paid)}</td>
-                    <td className={/late$/.test(upTo(row)) ? "is-late" : undefined}>{upTo(row)}</td>
+                    <Health cell={certificationCell(row)} />
+                    <Health cell={paymentCell(row)} />
                   </tr>
                 ))}
               </tbody>

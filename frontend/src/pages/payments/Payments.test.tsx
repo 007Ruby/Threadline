@@ -20,7 +20,8 @@ afterEach(() => {
 const row = (overrides: Partial<PaymentRow> = {}): PaymentRow => ({
   id: "o1", month: "2026-10-01", month_label: "October 2026", asked: 4850000, certified: 3920000, paid: 0, status: "Certified, no tax invoice",
   stage: "tax_invoice", overdue: 0, refused: 930000, due: { statement: "2026-11-07", ipc: "2026-12-12", payment: "2027-01-09" }, no_tax_invoice: true,
-  event_id: null, file_id: "f1", follow_up_item_id: "m1", ...overrides,
+  event_id: null, file_id: "f1", follow_up_item_id: "m1",
+  health: { certification: { state: "early", days: -2, due: "2026-12-14", on: "2026-12-12" }, payment: { state: "waiting", days: -16, due: "2027-01-11", on: null } }, ...overrides,
 });
 const next = (overrides: Partial<PaymentStep> = {}): PaymentStep => ({
   id: "s1", kind: "invoice", title: "Send the tax invoice", text: "No invoice is on file yet.", short: "October needs a tax invoice", due_date: null, deadline_id: null,
@@ -47,17 +48,19 @@ const list = (rows: PaymentRow[], steps: unknown[] = [], extra: Record<string, u
 
 test("the list opens with one sentence, what needs you, then every month", async () => {
   list(
-    [row(), row({ id: "a1", month: "2026-08-01", stage: "waiting_payment", overdue: 2400000, due: { statement: null, ipc: null, payment: "2026-11-02" } }),
-      row({ id: "s1", month: "2025-09-01", stage: "waiting_ipc", certified: null, due: { statement: null, ipc: "2027-01-05", payment: null } })],
+    [row(), row({ id: "a1", month: "2026-08-01", stage: "waiting_payment", overdue: 2400000, due: { statement: null, ipc: null, payment: "2026-11-02" }, no_tax_invoice: false,
+      health: { certification: { state: "late", days: 5, due: "2026-10-05", on: "2026-10-10" }, payment: { state: "still_late", days: 54, due: "2026-11-02", on: null } } }),
+      row({ id: "s1", month: "2025-09-01", stage: "waiting_ipc", certified: null, due: { statement: null, ipc: "2027-01-05", payment: null },
+        health: { certification: { state: "waiting", days: 23, due: null, on: null }, payment: { state: "not_started", days: null, due: null, on: null } } })],
     [{ ...next({ id: "x", short: "August payment", due_date: "2026-11-02", payment: { id: "a1", title: "August payment", month: "August" } }), more: 0 }, { ...next(), more: 1 }],
   );
   expect(await screen.findByText(/is overdue, and the Engineer has refused/)).toHaveTextContent("AED 2,400,000 is overdue, and the Engineer has refused AED 930,000.");
   const box = screen.getByRole("region", { name: "What's next" });
   expect(within(box).getByRole("heading", { name: "August payment 54 days late" })).toBeInTheDocument();
   expect(within(box).getByRole("link", { name: "Open October" })).toHaveAttribute("href", "/payments?payment=o1");
-  expect(screen.getByRole("row", { name: "October 4,850,000 3,920,000 0 Certified, no tax invoice" })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: /^August .* Payment 54 days late$/ })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: "September 2025 4,850,000 Not yet Not yet Waiting for the IPC" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: "Oct 2026 4,850,000 3,920,000 0 2 days early Certified 12 Dec 2026 Due in 16 days By 11 Jan 2027, no tax invoice yet" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Aug 2026 .* 5 days late Certified 10 Oct 2026 54 days late Was due 2 Nov 2026$/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: "Sep 2025 4,850,000 Not yet Not yet Sent 23 days ago The contract gives no deadline Waiting for the IPC" })).toBeInTheDocument();
 });
 
 test("nothing overdue or refused is said plainly", async () => {
