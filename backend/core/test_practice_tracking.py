@@ -96,3 +96,10 @@ def test_small_updates_say_what_theyre_about(seeded):
 
     [update] = [u for u in today_for(seeded, seeded.owner)["small"] if u["kind"] == "suggestion"]
     assert update["title"] == "Has “RFI-31 hoarding line” been answered?" and update["sources"][0]["quote"]
+
+
+def test_payment_health_has_a_history(seeded):
+    from tracking import health
+
+    months = [health.of_payment(p) for p in Payment.objects.filter(project=seeded, closed_on__isnull=False).order_by("month")]
+    assert [(m["certification"]["days"], m["payment"]["days"]) for m in months] == [(0, -2), (5, 12), (-3, 18), (9, 24)]
