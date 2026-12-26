@@ -188,3 +188,11 @@ test("a shortfall is explained in one press, or line by line", async () => {
   expect(screen.getByLabelText("Amount certified")).toHaveValue(3920000); // What's recorded, ready to change.
   expect(screen.getByLabelText("Amount deducted")).toHaveValue(392000);
 });
+
+test("money agreed on a claim is marked as in the statement, with undo", async () => {
+  const api = open(detail({ next: [next({ kind: "agreed", title: "Include the AED 145,000 agreed for “Gate 4 detour”", issue_id: "i9", event_id: "e4" })] }), { [`POST ${P}/payments/o1/agreed/`]: {} });
+  expect(await screen.findByRole("link", { name: "Open the event" })).toHaveAttribute("href", "/events/e4");
+  await userEvent.click(screen.getByRole("button", { name: "It's in this statement" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(api.sent(`POST ${P}/payments/o1/agreed/`)).toEqual([{ issue_id: "i9", included: true }, { issue_id: "i9", included: false }]);
+});
