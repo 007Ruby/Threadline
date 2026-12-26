@@ -66,3 +66,14 @@ test("money received is corrected or taken off", async () => {
   await userEvent.click(screen.getByRole("button", { name: "This money didn't arrive. Take it off." }));
   expect(api.sent(`DELETE ${P}/receipts/r1/`)).toHaveLength(1);
 });
+
+test("VAT is on its own line, and what's still to come includes it", async () => {
+  const api = stubApi({ [`POST ${P}/invoice/`]: {} });
+  renderInProject(<MoneyTable payment={{ ...payment, owed: 4116000, dates: { ...payment.dates, invoice: "2026-12-12" }, invoice: { number: "TI-007", amount: 4116000, suggested: 4116000 } }} />);
+  expect(screen.getByRole("row", { name: /^VAT AED 196,000/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Tax invoice TI-007 AED 4,116,000/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Still to come AED 3,116,000/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Change the tax invoice" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/invoice/`)).toEqual([{ sent_on: "2026-12-12", number: "TI-007", amount: "4116000" }]);
+});
