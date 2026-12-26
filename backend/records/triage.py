@@ -201,7 +201,9 @@ def _from_payment(item):
     found = matching(item)
     if found is None or found[1] is None:
         return None
-    return _existing([found[0].file], f"Its subject says it's about payment, and it fits {found[0].month:%B %Y}.", confidence=0.8)
+    from tracking.payments import why_matched
+
+    return _existing([found[0].file], f"It's about payment. {why_matched(found[0], item, found[1])}", confidence=0.8)
 
 
 def _from_thread(item):

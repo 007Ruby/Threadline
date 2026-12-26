@@ -19,6 +19,7 @@ from tracking import contract_dates
 from records.models import ItemEventLink
 from records.visibility import link_shared
 from tracking.models import ContractDate, Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
+from tracking.reading import number_in
 from tracking.rules import STARTS
 
 DEDUCTIONS = [k for k in PaymentLine.Kind.values if k != PaymentLine.Kind.REFUSED]
@@ -333,12 +334,46 @@ def matching(item, create=False):
         month = month_start(month_start(item.occurred_at.date()) - timedelta(days=1))
         payment = Payment.objects.filter(project=item.project, month=month).first()
         return (payment, step) if payment else None
-    open_payments = Payment.objects.filter(project=item.project, closed_on__isnull=True).order_by("month")
-    if step == "ipc":
-        payment = open_payments.filter(certified_on__isnull=True, sent_records__kind="statement").first()
-    else:
-        payment = open_payments.filter(certified_on__isnull=False).first()
+    payment = _by_number(waiting_for(item.project, step), number_in(item.title))
     return (payment, step) if payment else None
+
+
+def waiting_for(project, step):
+    """The payments an IPC or a payment received could be for, earliest first."""
+    found = Payment.objects.filter(project=project, closed_on__isnull=True).order_by("month")
+    if step == "ipc":
+        return list(found.filter(certified_on__isnull=True, sent_records__kind="statement").distinct())
+    return list(found.filter(certified_on__isnull=False))
+
+
+def _by_number(candidates, wanted):
+    """The payment with that number, otherwise the earliest one whose own number doesn't say it's another."""
+    numbers = [(payment, number(payment)) for payment in candidates]
+    return next((p for p, n in numbers if wanted and n == wanted), None) or next((p for p, n in numbers if not (wanted and n)), None)
+
+
+def number(payment):
+    """What people call it: the 7 in "IPC 7", read from its statement or certificate. None when neither says."""
+    sent = statement(payment)
+    found = number_in(sent.title) if sent else None
+    if found is None and sent and sent.item_id:
+        found = number_in(sent.item.title)
+    if found is None:
+        titles = payment.file.item_links.filter(unlinked_at__isnull=True).filter(link_shared()).order_by("linked_at").values_list("item__title", flat=True)
+        found = next((n for n in map(number_in, titles) if n), None)
+    return found
+
+
+def why_matched(payment, item, step):
+    """One sentence saying why an email is offered for this month, in terms a person can check."""
+    month, wanted = f"{payment.month:%B}", number_in(item.title)
+    if step == "statement":
+        return f"You sent it on {item.occurred_at.day} {item.occurred_at:%B}, so it should cover the work done in {month}."
+    if wanted and number(payment) == wanted:
+        return f"Its subject says No. {wanted}, the same as the statement for {month}."
+    if step == "ipc":
+        return f"{month} is the earliest payment still waiting for its IPC."
+    return f"{month} is the earliest certified payment that hasn't been paid in full."
 
 
 # Words in the subject that mark a payment email.
@@ -369,7 +404,7 @@ def data(payment, full=False):
     deductions = payment.lines.exclude(kind=PaymentLine.Kind.REFUSED)
     result = {
         "id": str(payment.pk), "month": payment.month, "month_label": f"{payment.month:%B %Y}",
-        "asked": payment.asked_amount, "certified": payment.certified_amount, "paid": received(payment),
+        "number": number(payment), "asked": payment.asked_amount, "certified": payment.certified_amount, "paid": received(payment),
         "status": status(payment), "stage": current, "overdue": overdue_amount(payment), "refused": refused_amount(payment),
         "due": {key: _words(value) for key, value in due.items()},
         "no_tax_invoice": current == "tax_invoice",
