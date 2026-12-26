@@ -675,7 +675,7 @@ export interface TodayItem {
 
 export type SmallUpdate =
   | ({ kind: "suggestion" } & SuggestionCard)
-  | { kind: "filing"; id: string; item: { id: string; title: string }; event: EventRef };
+  | { kind: "filing"; id: string; reason?: string; item: { id: string; title: string; date?: string }; event: EventRef };
 
 export interface Today {
   items: TodayItem[];
@@ -684,6 +684,16 @@ export interface Today {
   // Contract dates colleagues asked a manager to check.
   asked: { rule: string; label: string; asked_by: string }[];
 }
+
+/** One step held against its deadline. days is late when positive and early when negative, or how long it took or has waited. */
+export interface HealthStep {
+  state: "not_started" | "waiting" | "still_late" | "early" | "on_time" | "late" | "took";
+  days: number | null;
+  due: string | null;
+  on: string | null;
+}
+/** Against the deadline, or "none" when the contract gives none and it's how long they take. */
+export interface HealthAverage { against: "deadline" | "none"; days: number; count: number; still_waiting: number }
 
 export interface PaymentRow {
   id: string;
@@ -706,6 +716,8 @@ export interface PaymentRow {
   // Where its emails are filed. Used like an event ID when filing.
   file_id?: string;
   follow_up_item_id: string | null;
+  // On the list only.
+  health?: { certification: HealthStep; payment: HealthStep };
 }
 
 export interface PaymentDetail extends PaymentRow {
@@ -731,6 +743,7 @@ export interface Payments {
   currency: string;
   overdue_total: number;
   refused_total: number;
+  health?: { certification: HealthAverage | null; payment: HealthAverage | null };
   // The most urgent thing on each payment that needs someone.
   next: (PaymentStep & { more: number })[];
 }

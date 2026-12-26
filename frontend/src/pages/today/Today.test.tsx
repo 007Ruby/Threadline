@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { TodayItem } from "../../api/types";
@@ -47,11 +47,31 @@ test("a quiet day says so, and a colleague's question still shows", async () => 
   expect(screen.getByRole("link", { name: "Open Contract dates" })).toHaveAttribute("href", "/settings?tab=contract-dates");
 });
 
-test("small updates are accepted together", async () => {
-  const api = show([], [{ kind: "filing", id: "f1", item: { id: "i9", title: "Minutes" }, event: { id: "e1", title: "Crane" } }], {
+test("an email to file names the email and the event, and files on yes", async () => {
+  const api = show([], [{ kind: "filing", id: "f1", reason: "It mentions EI-047.", item: { id: "i9", title: "Minutes", date: "2026-12-14" }, event: { id: "e1", title: "Crane" } }], {
     [`POST ${P}/items/i9/link/`]: {},
   });
   renderInProject(<TodayPage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Accept all" }));
+  const update = await screen.findByRole("article", { name: "File this email under “Crane”?" });
+  expect(within(update).getByRole("link", { name: "Minutes" })).toHaveAttribute("href", "/?item=i9");
+  expect(within(update).getByRole("link", { name: "Choose somewhere else" })).toHaveAttribute("href", "/?item=i9");
+  await userEvent.click(within(update).getByRole("button", { name: "Yes, file it" }));
   expect(api.sent(`POST ${P}/items/i9/link/`)).toEqual([{ event_id: "e1" }]);
+});
+
+test("an answered RFI is named, with its answer in view, and can be refused", async () => {
+  const rfi = {
+    kind: "suggestion", id: "s1", type: "rfi_answered", title: "Has “RFI-31 hoarding line” been answered?", reason: "This email answers RFI-31.", action: "Mark answered",
+    sources: [{ item_id: "i1", title: "RFI-31 answer", date: "2020-12-23", quote: "The hoarding line is confirmed", link: "/events/e1?item=i1" }],
+    edits: [{ key: "answered_on", label: "Answered on", kind: "date", value: "2020-12-23", ai_value: "2020-12-23" }],
+  };
+  const api = show([], [rfi], { [`POST ${P}/suggestions/s1/dismiss/`]: {} });
+  renderInProject(<TodayPage />);
+  expect(await screen.findByRole("heading", { name: "1 update to confirm" })).toBeInTheDocument();
+  const update = screen.getByRole("article", { name: rfi.title });
+  expect(within(update).getByRole("link", { name: "RFI-31 answer" })).toHaveAttribute("href", "/events/e1?item=i1");
+  expect(update).toHaveTextContent("23 December 2020: “The hoarding line is confirmed”");
+  expect(update).toHaveTextContent("Yes marks it as answered on 23 December 2020, so Threadline stops asking you to follow up.");
+  await userEvent.click(within(update).getByRole("button", { name: "No" }));
+  expect(api.sent(`POST ${P}/suggestions/s1/dismiss/`)).toEqual([{ reason: "other" }]);
 });

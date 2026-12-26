@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from projects.access import ProjectAPIView
 from records.visibility import visible_items
 from records.api import EventActionView, EventDeadlineView
-from tracking import payments, whats_next
+from tracking import health, payments, whats_next
 from tracking.checks import run_checks
 from tracking.models import Issue, Payment, PaymentLine, PaymentReceipt
 
@@ -15,11 +15,12 @@ class PaymentsView(ProjectAPIView):
     def get(self, request, project_id):
         run_checks(self.project)  # Makes this month's payment.
         rows = Payment.objects.filter(project=self.project).order_by("-month")
-        data = [payments.data(p) for p in rows]
+        data = [{**payments.data(p), "health": health.of_payment(p)} for p in rows]
         return Response({
             "payments": data, "currency": self.project.currency,
             "overdue_total": sum((row["overdue"] for row in data), payments.ZERO),
             "refused_total": sum((row["refused"] for row in data), payments.ZERO),
+            "health": health.averages([row["health"] for row in data]),
             "next": whats_next.for_payments(self.project, request.user),
         })
 

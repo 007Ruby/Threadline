@@ -521,6 +521,8 @@ a.bin-title:hover { color: var(--line); }
 /* Suggestion cards, and what Today shows under the box. */
 .changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .today-extra { display: grid; gap: 0.6rem; margin-top: 3.5rem; }
+.small-update { display: grid; gap: 0.35rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+.small-update .next-actions { margin-top: 0.6rem; }
 .today-extra ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 
 /* The thread: down the side of a trail, and through the steps of a payment. */
@@ -628,11 +630,16 @@ a.bin-title:hover { color: var(--line); }
 .money-change .linklike { font-weight: 400; }
 .line-quote { flex-basis: 100%; }
 .money-table .money-form > td { padding: 0 0 1.4rem; text-align: left; white-space: normal; }
-.payments-table { min-width: 41rem; }
+.payments-table { min-width: 52rem; }
+.payments-table tbody th { white-space: nowrap; }
+.payments-table tbody th .small { display: block; }
+.payments-table th:nth-child(n+2):nth-child(-n+4), .payments-table td:nth-child(n+2):nth-child(-n+4) { padding-left: 1.25rem; }
 .payments-table thead th:nth-child(n+2):nth-child(-n+4) { text-align: right; }
-.payments-table th:last-child, .payments-table td:last-child { padding-left: 1.75rem; text-align: left; }
+.payments-table th:nth-child(n+5), .payments-table td.health-cell { padding-left: 1.75rem; text-align: left; }
+.payments-table .health-cell { white-space: normal; }
+.health-cell > span { display: block; font-weight: 600; }
+.health-cell > .quiet { font-weight: 400; }
 .payments-table tbody th a { font-weight: 700; }
-.payments-table .is-late { font-weight: 700; }
 @media (max-width: 560px) { .thread-steps { font-size: 0.875rem; } .thread-steps strong { overflow-wrap: anywhere; hyphens: auto; } }
 
 /* While the AI writes: the thread forms the words, pulled through from left to right. */
@@ -669,3 +676,32 @@ a.bin-title:hover { color: var(--line); }
 .field input[type="file"] { width: 100%; }
 .field { max-width: 100%; min-width: 0; }
 @media (max-width: 560px) { .thread-words svg { stroke-width: 9; } }
+
+/* Payment health: each month against its deadline. Late goes up in red, early goes down in blue. */
+.health { margin-bottom: 1.5rem; border: 1px solid var(--rule); border-radius: 14px; }
+.health-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.5rem; padding: 0.9rem clamp(1.25rem, 4vw, 2.5rem); border: 0; border-radius: 14px; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.health-toggle:hover { background: var(--paper); }
+.health-toggle svg { flex: none; fill: none; stroke: var(--line); stroke-width: 2; stroke-linecap: round; transition: transform var(--fast) var(--ease-out); }
+.health-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.health-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 0.25rem clamp(1.25rem, 4vw, 2.5rem) 2rem; }
+.health-averages { display: grid; gap: 0.2rem; font-size: 1.125rem; font-weight: 600; }
+.health-chart { min-width: min-content; }
+.health-panel h3 { margin-bottom: 4px; }
+.health-panel h3 span { font-weight: 400; }
+.health-panel + .health-panel { margin-top: 1rem; }
+.health-bars, .health-months { position: relative; display: grid; gap: 6px; }
+.health-line { position: absolute; left: 0; right: 0; border-top: 1.5px solid var(--ink); }
+.health-month { position: relative; padding: 0; border: 0; border-radius: var(--radius-control); background: none; cursor: pointer; }
+.health-month[aria-pressed="true"] { background: var(--line-tint); }
+.health-bar { position: absolute; left: 50%; width: 24px; margin-left: -12px; border-radius: 4px 4px 0 0; }
+.health-label { position: absolute; left: 0; right: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.125rem; white-space: nowrap; }
+.is-late.health-bar, .is-late.key-mark { background: var(--due); }
+.is-early.health-bar, .is-early.key-mark, .is-took.health-bar { background: var(--line); }
+.is-early.health-bar { border-radius: 0 0 4px 4px; }
+.is-waiting.health-bar, .is-waiting.key-mark { border: 2px dashed var(--due); background: var(--due-tint); }
+.health-months { margin-top: 0.6rem; color: var(--ink-soft); font-size: 0.875rem; text-align: center; }
+.health-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 0; padding: 0; color: var(--ink-soft); font-size: 0.875rem; list-style: none; }
+.health-key li { display: inline-flex; align-items: center; gap: 8px; }
+.key-line { width: 22px; border-top: 1.5px solid var(--ink); }
+.key-mark { width: 14px; height: 14px; border-radius: 3px; }
+.health-now { padding: 0.9rem 1.2rem; border-radius: var(--radius); background: var(--paper); }

@@ -31,7 +31,8 @@ Today
 - Opens first. One link for each event and payment that needs someone, showing its most urgent thing, most urgent
   first. The first five show, and everything late always does; the rest are behind "Show more". Events and payments
   that need nothing, or are only waiting for someone else, aren't listed.
-- Small, low-risk updates are grouped below with one "Accept all".
+- Low-risk things Threadline noticed are below, under "updates to confirm". Each asks a yes or no question, shows the
+  email it's about, and says what yes changes.
 
 What's next
 - The pale blue box at the top of every event and payment. It holds the few things needed now, most urgent first, up to
@@ -67,7 +68,9 @@ Following up
 
 Payments
 - A payment is one month's work. The list opens with what's overdue and what's been "Refused by the Engineer", then
-  What's next, then every month with the amounts asked for, certified and received, and where it's up to. Each new
+  What's next, then every month with the amounts asked for, certified and received,
+  and how early or late it was certified and paid, with the exact dates. "Payment health" above What's next opens the
+  averages and a graph of every month against its deadline; something still late counts up to today. Each new
   month appears by itself after the first, whether or not the contract gives a day for the statement; "Add" adds the
   first one, or an earlier one.
 - Each payment has its own page: how far it's got (Statement sent, Certified, Tax invoice, Paid), What's next, the
