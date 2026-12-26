@@ -21,6 +21,8 @@ class Draft(ProjectOwnedModel):
         RESPONSE = "response", "Response"
         SUSPENSION = "suspension", "Notice of suspension"
         TERMINATION = "termination", "Notice of termination"
+        PRICE = "price", "Price and time"
+        CONFIRMATION = "confirmation", "Confirmation of an instruction"
 
     class Status(models.TextChoices):
         WRITING = "writing", "Writing"

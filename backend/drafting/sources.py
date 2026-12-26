@@ -79,6 +79,10 @@ def add_comments(sources, draft):
         sources.comments[f"U{len(sources.comments) + 1}"] = comment
 
 
+# What to look for in the contract, where the document's own name wouldn't find it.
+SEARCH_WORDS = {"price": "Variation procedure proposal evaluation rates programme", "confirmation": "Instructions of the Engineer oral instructions confirmed in writing Variation"}
+
+
 def _recorded(event):
     """What code knows about where the draft belongs. The draft still cites the records themselves."""
     if event.is_payment:
@@ -115,7 +119,7 @@ def event_sources(draft, provider):
     # Records the author chose come first, so the record limit never drops one.
     required = {str(pk) for pk in draft.required_items}
     add_records(sources, sorted(items, key=lambda item: str(item.pk) not in required), draft.project)
-    add_clauses(sources, draft.project, provider, f"{draft.get_kind_display()} {event.title} {event.description}")
+    add_clauses(sources, draft.project, provider, f"{SEARCH_WORDS.get(draft.kind, draft.get_kind_display())} {event.title} {event.description}")
     add_comments(sources, draft)
     sources.preface = _recorded(event)
     from tracking.linked_claims import source_of  # Imported here: tracking builds on records.

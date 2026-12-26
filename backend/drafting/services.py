@@ -65,6 +65,15 @@ def _claim_stage(event):
     return {"interim": "interim", "final_claim": "final"}.get(current, "detailed")
 
 
+def _followed(event):
+    """The documents whose replies and dates are followed here. A price is followed by the variation's own steps."""
+    if event.is_payment:
+        return (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION)
+    if event.is_variation:
+        return (Draft.Kind.RFI,)
+    return (Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI)
+
+
 def start_draft(author, kind, event=None, item=None, required_items=(), reason=""):
     """Create a draft and have the AI write it straight away. The page shows progress until it's ready."""
     draft = Draft.objects.create(
@@ -73,8 +82,8 @@ def start_draft(author, kind, event=None, item=None, required_items=(), reason="
         notice_reason=reason if kind in (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION) else "",
     )
     record_audit(author, "draft.started", draft, kind=kind, required=[str(pk) for pk in required_items])
-    follows = event is not None and (not event.is_payment or kind in (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION))
-    if follows and kind != Draft.Kind.RESPONSE:
+    follows = event is not None and kind in _followed(event)
+    if follows:
         # Writing the document starts its issue, so the steps and due dates show on the event.
         from tracking.issues import start as start_issue
 
