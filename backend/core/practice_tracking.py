@@ -52,6 +52,11 @@ CONTRACT_DATES = [
 ]
 
 
+PAID_MONTHS = [
+    (4, "3450000", "3250000", 9, 24), (3, "3300000", "3050000", -3, 18), (2, "3100000", "2900000", 5, 12), (1, "2950000", "2800000", 0, -2),
+]
+
+
 def _chunk(project, quote):
     return next((chunk for chunk in current_chunks(project) if quote_in(chunk.text, quote)), None) if quote else None
 
@@ -152,7 +157,7 @@ def seed(user, project, events, noor):
     rfi = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.QUESTION, started_by=user)
     rfi.rfi = SentRecord.objects.create(project=project, event=practice, kind=SentRecord.Kind.RFI, title="RFI-31 hoarding line", sent_on=today - timedelta(days=29), marked_by=user)
     rfi.save()
-    suggestions.propose(practice, T.RFI_ANSWERED, sources=_source(late_answer), issue=rfi, ai_values={"answered_on": late_answer.occurred_at.date().isoformat()},
+    suggestions.propose(practice, T.RFI_ANSWERED, sources=_source(late_answer, 10), issue=rfi, ai_values={"answered_on": late_answer.occurred_at.date().isoformat()},
                         reason="This email answers RFI-31.")
     suggestions.propose(practice, T.LATE_ANSWER_NOTICE, sources=_source(late_answer), clause=_clause(project, NOTICE_28),
                         payload={"cause": "engineer", "entitlement": _clause(project, LATE_ANSWER)},
@@ -231,7 +236,22 @@ def seed(user, project, events, noor):
     SentRecord.objects.create(project=project, payment=late, kind=SentRecord.Kind.INVOICE, title="Tax invoice No. 5", sent_on=late.month + timedelta(days=61), marked_by=user)
     late.invoice_number, late.invoice_amount = "TI-005", Decimal("3570000")  # With 5% VAT.
     late.save()
-    # The month before it: the statement went out, and the IPC is late.
+    # The four months before that, all paid, so payment health has a history to show. Each: statement number, asked,
+    # certified, then days early (-) or late against the 28 days for the IPC and the 56 for the money.
+    month = late.month
+    for number, asked, certified, ipc_days, paid_days in PAID_MONTHS:
+        month = before(month)
+        done = Payment.objects.create(project=project, month=month, asked_amount=Decimal(asked))
+        sent = month + timedelta(days=37)
+        SentRecord.objects.create(project=project, payment=done, kind=SentRecord.Kind.STATEMENT, title=f"Interim Statement No. {number}", sent_on=sent, marked_by=user)
+        certified_on, paid_on = sent + timedelta(days=28 + ipc_days), sent + timedelta(days=56 + paid_days)
+        payments.record_ipc(user, done, certified_on, certified, [{"kind": "retention", "amount": str(Decimal(asked) - Decimal(certified))}])
+        SentRecord.objects.create(project=project, payment=done, kind=SentRecord.Kind.INVOICE, title=f"Tax invoice No. {number}", sent_on=certified_on + timedelta(days=1), marked_by=user)
+        done.invoice_number, done.invoice_amount = f"TI-00{number}", (Decimal(certified) * Decimal("1.05")).quantize(Decimal("0.01"))
+        payments.record_receipt(user, done, paid_on, done.invoice_amount)
+        done.closed_by, done.closed_on = user, paid_on
+        done.save()
+    # The month before the one waiting for its tax invoice: the statement went out, and the IPC is late.
     waiting_ipc = Payment.objects.create(project=project, month=six, asked_amount=Decimal("2900000"))
     SentRecord.objects.create(project=project, payment=waiting_ipc, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 6", sent_on=six + timedelta(days=37), marked_by=user)
     run_checks(project)  # Adds the cards worked out by code, and this month's and last month's payments.
