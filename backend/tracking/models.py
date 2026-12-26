@@ -278,6 +278,10 @@ class Issue(ProjectOwnedModel):
     final_claim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # The Engineer rejected the claim and the contractor disputes it: the issue stays open.
     rejection_disputed = models.BooleanField(default=False)
+    # What the Engineer agreed, in full or in part. Money agreed still has to be asked for in a monthly statement.
+    agreed_days = models.PositiveIntegerField(null=True, blank=True)
+    agreed_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    asked_for_in = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # A question: the RFI sent, and the answer once the person confirms it.
     rfi = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     answer_item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

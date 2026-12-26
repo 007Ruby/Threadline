@@ -9,6 +9,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -161,6 +162,17 @@ def unexplained(payment):
     return max(payment.asked_amount - payment.certified_amount - left_out, ZERO)
 
 
+def agreed_to_ask_for(payment):
+    """Claims agreed for money that no statement has asked for yet. They go in the next statement due, and only there."""
+    from tracking.models import Issue
+
+    waiting = Payment.objects.filter(project=payment.project, closed_on__isnull=True).exclude(sent_records__kind=SentRecord.Kind.STATEMENT)
+    if waiting.order_by("month").first() != payment:
+        return []
+    return list(Issue.objects.filter(project=payment.project, agreed_amount__gt=0, asked_for_in__isnull=True, event__binned_at__isnull=True)
+                .filter(Q(outcome=Issue.Outcome.CLAIM_AGREED) | Q(rejection_disputed=True, outcome="")).select_related("event").order_by("created_at"))
+
+
 def refused_amount(payment):
     """Refused work stays counted until a person accepts it, asks again later, or opens an event for it."""
     lines = payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN)
@@ -261,6 +273,14 @@ def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=No
     record_audit(actor, "payment.certified", payment, amount=str(payment.certified_amount), lines=len(lines))
     _reopen_if_short(actor, payment)
     return payment
+
+
+@transaction.atomic
+def ask_for_agreed(actor, payment, issue, included):
+    """Say the agreed money is in this month's statement, or take that back."""
+    issue.asked_for_in = payment if included else None
+    issue.save(update_fields=["asked_for_in", "updated_at"])
+    record_audit(actor, "payment.agreed_claim", payment, issue=str(issue.pk), amount=str(issue.agreed_amount), included=included)
 
 
 @transaction.atomic

@@ -8,7 +8,7 @@ from records.visibility import visible_items
 from records.api import EventActionView, EventDeadlineView
 from tracking import payments, whats_next
 from tracking.checks import run_checks
-from tracking.models import Payment, PaymentLine, PaymentReceipt
+from tracking.models import Issue, Payment, PaymentLine, PaymentReceipt
 
 
 class PaymentsView(ProjectAPIView):
@@ -54,7 +54,7 @@ class PaymentView(ProjectAPIView):
 
 class PaymentActionView(ProjectAPIView):
     """POST payments/<id>/<action>/: statement, statement-received, statement-change, ipc, ipc-remove,
-    explain, invoice, invoice-needed, received, close, reopen, refused.
+    explain, agreed, invoice, invoice-needed, received, close, reopen, refused.
     """
 
     def post(self, request, project_id, payment_id, action):
@@ -79,6 +79,9 @@ class PaymentActionView(ProjectAPIView):
             if not isinstance(lines, list):
                 raise serializers.ValidationError({"lines": "Send a list."})
             payments.record_ipc(request.user, payment, day("certified_on"), request.data.get("certified_amount"), lines)
+        elif action == "agreed":
+            issue = get_object_or_404(Issue, pk=request.data.get("issue_id"), project=self.project)
+            payments.ask_for_agreed(request.user, payment, issue, serializers.BooleanField().run_validation(request.data.get("included")))
         elif action == "explain":
             payments.explain_shortfall(request.user, payment, request.data.get("kind"))
         elif action == "invoice":

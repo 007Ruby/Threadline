@@ -179,3 +179,26 @@ test("Undo is still offered once the step has left the page", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/issues/i1/reopen/`)).toHaveLength(1);
 });
+
+test("what they agreed is kept, in full or with the rest disputed", async () => {
+  const reply = step({ kind: "outcome", subject: "The Engineer's reply", due_date: "2027-01-20" });
+  delete reply.decline;
+  const { api } = show([reply], { [`POST ${P}/issues/i1/settle/`]: {}, [`POST ${P}/issues/i1/dispute/`]: {} });
+  await userEvent.click(await screen.findByRole("button", { name: "They've replied" }));
+  await userEvent.click(screen.getByRole("button", { name: "They agreed all or part of it" }));
+  await userEvent.type(screen.getByLabelText("Extra days"), "6");
+  await userEvent.type(screen.getByLabelText("Amount"), "100000");
+  await userEvent.click(screen.getByRole("button", { name: "Take this, and dispute the rest" }));
+  expect(api.sent(`POST ${P}/issues/i1/dispute/`)).toEqual([{ on_date: "2026-12-26", agreed_days: "6", agreed_amount: "100000" }]);
+});
+
+test("a settled claim says what was won and which statement asked for it, and can be changed", async () => {
+  const won = { issue_id: "i9", label: "Claim agreed", on: "2026-12-22", kind: "notice", agreed: { days: 6, amount: 145000, words: "6 days and AED 145,000", asked_for_in: { id: "o1", month: "December" } } };
+  const { api } = show([], { [`POST ${P}/issues/i9/agreed/`]: {} }, [won]);
+  expect(await screen.findByText(/Claim agreed, 22 December: 6 days and AED 145,000/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Asked for in December's statement" })).toHaveAttribute("href", "/payments?payment=o1");
+  await userEvent.click(screen.getByRole("button", { name: "Change" }));
+  await userEvent.clear(screen.getByLabelText("Extra days"));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/issues/i9/agreed/`)).toEqual([{ agreed_days: null, agreed_amount: "145000" }]);
+});

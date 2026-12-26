@@ -216,10 +216,37 @@ def reopen(actor, issue):
 
 
 @transaction.atomic
+def record_agreed(actor, issue, days, amount):
+    """What the Engineer agreed: more time, money or both. Can be corrected later."""
+    from tracking.payments import _amount
+
+    if days not in (None, "") and (not str(days).isdigit() or int(days) > 3650):
+        raise ValidationError({"agreed_days": "Enter a whole number of days."})
+    issue.agreed_days = int(days) if days not in (None, "") else None
+    issue.agreed_amount = _amount(amount, "agreed_amount") if amount not in (None, "") else None
+    issue.save(update_fields=["agreed_days", "agreed_amount", "updated_at"])
+    record_audit(actor, "issue.agreed", issue, days=issue.agreed_days, amount=str(issue.agreed_amount))
+    return issue
+
+
+def agreed_words(issue, currency):
+    """"12 days and AED 45,000", or empty when nothing was recorded."""
+    parts = []
+    if issue.agreed_days:
+        parts.append("1 day" if issue.agreed_days == 1 else f"{issue.agreed_days} days")
+    if issue.agreed_amount:
+        parts.append(f"{currency} {issue.agreed_amount:,.2f}".removesuffix(".00"))
+    return " and ".join(parts)
+
+
+@transaction.atomic
 def dispute_rejection(actor, issue, on_date):
-    """The Engineer rejected the claim and the contractor disputes it: recorded, and the issue stays open."""
+    """The Engineer rejected some or all of the claim and the contractor disputes it: the issue stays open."""
     issue.rejection_disputed = True
     issue.save(update_fields=["rejection_disputed", "updated_at"])
+    # They've replied, so nothing more is due from them on it.
+    issue.deadlines.filter(contract_rule="engineer_reply", status=Deadline.Status.OPEN).update(
+        status=Deadline.Status.DONE, status_reason=f"They replied on {on_date:%d %B %Y}.")
     milestones.add(actor, issue.event, "claim_rejected", on_date)
     record_audit(actor, "issue.rejection_disputed", issue)
     return issue

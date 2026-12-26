@@ -24,7 +24,7 @@ T = AISuggestion.Type
 # Events added for practice cards, beyond the practice emails' own events.
 EXTRA_EVENTS = [
     "Hoarding damage on Al Reem Street (practice cards)", "Site access road closure (practice, closed)", "Level 3 slab pour delay (practice)",
-    "South laydown area not handed over (practice)",
+    "South laydown area not handed over (practice)", "Gate 4 detour, claim agreed (practice)",
 ]
 
 # (rule, state, days, counted from, quote in the contract or "", confirmed). Unconfirmed rows show "Check this".
@@ -184,6 +184,20 @@ def seed(user, project, events, noor):
     final.detailed_claim = SentRecord.objects.create(project=project, event=slab, kind=SentRecord.Kind.CLAIM, title="Detailed claim: Level 3 pour", sent_on=today - timedelta(days=30), marked_by=user)
     final.save()
     milestones.add(user, slab, "effects_ended", today - timedelta(days=5))
+
+    # A claim the Engineer agreed. Its money goes in the next statement due.
+    detour = services.create_event(user, project, title=EXTRA_EVENTS[4], description="The Employer moved the site entrance, so deliveries took a longer route.")
+    moved = services.create_manual_item(user, project, "Site entrance moved to Gate 4", "SAMA moved the site entrance to Gate 4 this morning.", today - timedelta(days=95))
+    decision = services.create_manual_item(user, project, "Engineer's determination, Gate 4 detour", "The Engineer agrees AED 145,000 and 6 days for the Gate 4 detour.", today - timedelta(days=4))
+    for item in (moved, decision):
+        services.file_item(user, item, [detour])
+    won = Issue.objects.create(project=project, event=detour, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
+                               aware_on=today - timedelta(days=95), aware_confirmed=True)
+    won.notice = SentRecord.objects.create(project=project, event=detour, kind=SentRecord.Kind.NOTICE, title="Notice: Gate 4 detour", sent_on=today - timedelta(days=90), marked_by=user)
+    won.detailed_claim = SentRecord.objects.create(project=project, event=detour, kind=SentRecord.Kind.CLAIM, title="Detailed claim: Gate 4 detour", sent_on=today - timedelta(days=58), marked_by=user)
+    won.save()
+    issues.record_agreed(user, won, 6, "145000")
+    issues.settle(user, won, Issue.Outcome.CLAIM_AGREED, today - timedelta(days=4))
 
     # A question whose answer is late.
     waiting = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.QUESTION, started_by=user)

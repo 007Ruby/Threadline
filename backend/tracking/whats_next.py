@@ -105,14 +105,19 @@ def _notice_steps(issue, user):
         yield item(f"{issue.pk}-final", "write", "Send the final claim", f"The effects ended on {day(issues.effects_ended(issue))}.",
                    subject="Final claim", deadline=_open(issue, "final_claim"), document="claim", progress=document(event, user, "claim"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
+    elif stage == "reply" and issue.rejection_disputed:
+        agreed = issues.agreed_words(issue, event.project.currency)
+        part = f"They agreed {agreed}, and you dispute the rest. " if agreed else ""
+        yield item(f"{issue.pk}-dispute", "outcome", "You dispute the Engineer's decision",
+                   f"{part}Your contract's dispute clause says what comes next and by when. Read it, then add its date here under Add.", disputed=True, **base)
     elif stage == "reply":
         due = _open(issue, "engineer_reply")
         late = due is not None and due.due_date < timezone.localdate()
         claim = issue.final_claim or issue.detailed_claim
-        text = "The Engineer rejected the claim and you dispute it." if issue.rejection_disputed else f"Your claim went out on {day(claim.sent_on)}."
+        text = f"Your claim went out on {day(claim.sent_on)}."
         yield item(f"{issue.pk}-reply", "outcome", "Waiting for the Engineer's reply", text, subject="The Engineer's reply",
                    deadline=due, waiting=not late, holder="engineer", follow_up_item_id=str(claim.item_id) if claim.item_id else None,
-                   disputed=issue.rejection_disputed, **base)
+                   disputed=False, **base)
     if not issue.aware_confirmed and issue.aware_on:
         yield item(f"{issue.pk}-aware", "aware", f"Did you become aware on {day(issue.aware_on)}?",
                    "That's the date of the first record here. Your due dates count from it.", aware_on=issue.aware_on, **base)
@@ -153,6 +158,14 @@ def order(entry):
     return (2 if due else 1), due or today
 
 
+def _agreed(issue):
+    """What a claim ended with, and which month's statement asked for the money."""
+    if issue.outcome != Issue.Outcome.CLAIM_AGREED:
+        return {}
+    return {"agreed": {"days": issue.agreed_days, "amount": issue.agreed_amount, "words": issues.agreed_words(issue, issue.project.currency),
+                       "asked_for_in": payment_ref(issue.asked_for_in) if issue.asked_for_in else None}}
+
+
 def for_event(event, user):
     """The event's list, most urgent first, with what's settled so it can be reopened."""
     if event.binned_at is not None:
@@ -180,7 +193,7 @@ def for_event(event, user):
         entries.append(item("close", "close", "Close this event?", "Everything here is settled."))
     return {
         "items": sorted(entries, key=order),
-        "settled": [{"issue_id": str(i.pk), "label": i.get_outcome_display(), "on": i.settled_on, "kind": i.kind} for i in found if i.settled],
+        "settled": [{"issue_id": str(i.pk), "label": i.get_outcome_display(), "on": i.settled_on, "kind": i.kind, **_agreed(i)} for i in found if i.settled],
     }
 
 
@@ -228,6 +241,10 @@ def _payment_steps(payment):
         text = f"Include the {_money(payment, again)} refused last month, which you chose to ask for again." if again else f"It covers the work done in {month}."
         yield item(f"{payment.pk}-statement", "statement", "Send the monthly statement", text, subject="Monthly statement", short=f"{month} statement",
                    due=due["statement"], why=_why_payment(payment, "monthly_statement"), **base)
+        for issue in payments.agreed_to_ask_for(payment):
+            yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
+                       "The Engineer agreed this claim. It's only paid once you ask for it in a monthly statement.",
+                       short=f"{month} statement: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
     elif stage == "waiting_ipc":
         asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
         text = f"{asked}The Engineer hasn't certified it yet."
