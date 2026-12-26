@@ -202,3 +202,12 @@ test("a settled claim says what was won and which statement asked for it, and ca
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(api.sent(`POST ${P}/issues/i9/agreed/`)).toEqual([{ agreed_days: null, agreed_amount: "145000" }]);
 });
+
+test("an event that reads like a payment can move to its month, or stay", async () => {
+  const ask = step({ id: "payment", kind: "is_payment", title: "Is this a payment, not an event?", due_date: null, deadline_id: null, why: null, payment_id: "o1", choices: [{ id: "n1", month: "November 2026" }, { id: "o1", month: "October 2026" }] });
+  const { api } = show([ask], { [`POST ${P}/events/e1/move-to-payment/`]: { payment_id: "o1" } });
+  expect(await screen.findByLabelText("Which month?")).toHaveValue("o1");
+  await userEvent.click(screen.getByRole("button", { name: "No, it's an event" }));
+  await userEvent.click(screen.getByRole("button", { name: "Move it to Payments" }));
+  expect(api.sent(`POST ${P}/events/e1/move-to-payment/`)).toEqual([{ stays_event: true }, { payment_id: "o1" }]);
+});
