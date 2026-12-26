@@ -153,8 +153,11 @@ def _with_placement(items):
 
 
 def item_tab(item):
-    """Every item lands in exactly one tab. Emails you sent have their own tab, filed or not."""
-    if item.project_unsure:
+    """Every item lands in exactly one tab. Emails you sent have their own tab, filed or not.
+
+    Once you've filed an email or set it aside, it no longer waits for a project.
+    """
+    if item.project_unsure and not item.not_relevant and not item.active_event_id:
         return "choose_project"
     email = getattr(item, "email", None)
     if email is not None and email.direction == EmailDetail.Direction.SENT:

@@ -274,7 +274,9 @@ class ItemRelevantView(ItemActionView):
     def post(self, request, project_id, item_id):
         item = services.mark_relevant(request.user, self.get_own_item(item_id))
         # Back in Action required, it gets a fresh event suggestion. Not relevant is off the table.
-        suggest_placement(item, relevant_only=True)
+        # One that never had a project goes back to Choose a project, and is matched to events after that.
+        if not item.project_unsure:
+            suggest_placement(item, relevant_only=True)
         return self.respond(item)
 
 

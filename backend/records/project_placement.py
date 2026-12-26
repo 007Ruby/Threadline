@@ -99,9 +99,15 @@ def ai_choice(item, provider):
     return keyed.get(data.get("project")) if isinstance(data, dict) else None
 
 
+def _waiting():
+    """Emails still waiting for a project: not filed, not set aside and not in the Bin."""
+    filed = ItemEventLink.objects.filter(unlinked_at__isnull=True).values("item_id")
+    return Item.objects.filter(project_unsure=True, not_relevant=False, binned_at__isnull=True).exclude(pk__in=filed)
+
+
 def choose_with_ai(item_id):
     """Background step for an email no rule could place: let the AI choose, or leave it for its owner."""
-    item = Item.objects.filter(pk=item_id, project_unsure=True).select_related("owner").first()
+    item = _waiting().filter(pk=item_id).select_related("owner").first()
     if item is None:
         return
     try:
@@ -109,8 +115,11 @@ def choose_with_ai(item_id):
     except AINotConfigured:
         return
     project = ai_choice(item, provider)
-    if project is not None:
-        move(None, item, project)
+    with transaction.atomic():
+        # Looked up again, as the owner may have filed it or set it aside while the AI was reading. Theirs stands.
+        item = _waiting().select_for_update().filter(pk=item_id).first()
+        if item is not None and project is not None:
+            move(None, item, project)
 
 
 def blockers(item):
