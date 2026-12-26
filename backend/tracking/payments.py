@@ -113,9 +113,11 @@ def invoice_words(payment):
     return f"tax invoice {payment.invoice_number}".strip() + total
 
 
+RULE_FOR_DUE = {"statement": "monthly_statement", "ipc": "ipc", "payment": "payment"}
+
+
 def due_dates(payment):
-    found = {"statement": "monthly_statement", "ipc": "ipc", "payment": "payment"}
-    return {key: (explain(payment, rule) or {}).get("due") for key, rule in found.items()}
+    return {key: (explain(payment, rule) or {}).get("due") for key, rule in RULE_FOR_DUE.items()}
 
 
 RULE_FOR_STAGE = {"statement_due": "monthly_statement", "waiting_ipc": "ipc", "tax_invoice": "payment", "waiting_payment": "payment"}

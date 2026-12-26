@@ -3,7 +3,7 @@ import { projectPath, useContractDates, useProjectMutation } from "../../api/que
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
-import { clauseLink } from "../sources/SourceDetails";
+import { clauseLink } from "../sources/links";
 
 /**
  * The small box that asks once, where a contract date is first needed: "Your contract says notices are due within

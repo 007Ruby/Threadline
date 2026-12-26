@@ -16,15 +16,23 @@ const date = (rule: string, overrides: Partial<ContractDate>): ContractDate => (
   confirmed_at: null, entered_by_hand: false, asked_by: null, asked_at: null, suggested: null, ...overrides,
 });
 
-test("the ? says what the contract allows, or that it has no such clause", async () => {
-  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [date("suspension_notice", {}), date("termination_notice", { state: "not_found", period_days: null })], can_edit: true } });
+test("picking one shows what this contract allows, or that it has no such clause, always with a link", async () => {
+  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [date("suspension_notice", {}), date("termination_notice", { state: "not_found", period_days: null, clause: null })], can_edit: true } });
   renderInProject(<WarningNotices paymentId="o1" />);
-  await userEvent.click(await screen.findByRole("button", { name: "When can I send a notice of suspension?" }));
-  expect(screen.getByRole("note")).toHaveTextContent("Your contract asks for 21 days' notice before you suspend work when you haven't been paid on time. The clause can set other conditions first");
-  await userEvent.keyboard("{Escape}");
-  expect(screen.queryByRole("note")).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "When can I send a notice of termination?" }));
-  expect(screen.getByRole("note")).toHaveTextContent("No clause for this was found in your contract.");
+  await userEvent.click(screen.getByRole("button", { name: "Notice of suspension" }));
+  expect(await screen.findByText(/Your contract asks for 21 days' notice before you suspend work when you haven't been paid on time/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open 16.1" })).toHaveAttribute("href", "/contract?chunk=c1&quote=21%20days");
+  await userEvent.click(screen.getByRole("button", { name: "Notice of termination" }));
+  expect(screen.getByText(/No clause for this was found in your contract/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open Contract dates" })).toBeInTheDocument();
+});
+
+test("the ? only says what the notice is", async () => {
+  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [date("suspension_notice", {})], can_edit: true } });
+  renderInProject(<WarningNotices paymentId="o1" />);
+  await userEvent.hover(screen.getByRole("button", { name: "What's a notice of suspension?" }));
+  expect(screen.getByRole("note")).toHaveTextContent("A warning that you'll stop or slow the work");
+  expect(screen.getByRole("note")).not.toHaveTextContent("21");
 });
 
 test("you pick the reason, and the draft starts with it", async () => {

@@ -7,7 +7,7 @@ import { Failed } from "../../app/Status";
 import { dayLabel } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { ReportForm } from "../reports/ReportForm";
-import { clauseLink } from "../sources/SourceDetails";
+import { clauseLink } from "../sources/links";
 
 // Enough to act on without becoming a list to work through.
 const SHOWN = 3;
@@ -42,38 +42,51 @@ export function NextItem({ title, text, late, holder, help, actions, children }:
 
 const cleanQuote = (quote: string) => (quote.length > 220 ? `${quote.slice(0, 220).trimEnd()}…` : quote);
 
-/** Why? The contract's words, the record that started the clock, and the count, each linked to where it came from. */
+/** Where the number of days comes from: the clause itself, or whoever chose it. There's always something to open. */
+function Period({ why }: { why: DueWhy }) {
+  const { clause } = why;
+  const words = clause && (
+    <>
+      {clause.quote ? `“${cleanQuote(clause.quote)}” ` : ""}
+      {clause.chunk_id ? <Link to={clauseLink(clause.chunk_id, clause.quote)}>Open {clause.label || "the clause"}</Link> : <>{clause.label && `${clause.label}. `}<Link to="/contract">Open the contract</Link></>}
+    </>
+  );
+  const dates = <Link to="/settings?tab=contract-dates">Open Contract dates</Link>;
+  if (why.target_by) return <>{why.target_by} set this target. The contract gives no number of days{words ? <>: {words}</> : <>. {dates}</>}</>;
+  if (why.entered_by && why.origin === "contract") return <>{why.entered_by} entered it by hand. {words ? <>Compare it with the clause: {words}</> : <>It isn't linked to a clause. {dates}</>}</>;
+  if (words) return why.entered_by ? <>{why.entered_by} added this date, using: {words}</> : words;
+  return <>{why.entered_by ? `${why.entered_by} added this date by hand. ` : ""}It isn't linked to a clause. {why.origin === "contract" ? dates : <Link to="/contract">Open the contract</Link>}</>;
+}
+
+/**
+ * Why? The one explanation of a date, used everywhere a date has one: where the period comes from, what started the
+ * clock, and the count. Each part links to where it can be checked. What a word means is the question mark's job.
+ */
 export function WhyDue({ why, deadlineId }: { why: DueWhy; deadlineId?: string | null }) {
   const [reporting, setReporting] = useState(false);
+  const { record, place } = why;
   return (
     <div className="why-panel" role="group" aria-label="Why this date">
       <dl>
         <div>
-          <dt>Your contract</dt>
-          <dd>
-            {why.clause ? (
-              <>
-                {why.clause.quote ? `“${cleanQuote(why.clause.quote)}” ` : ""}
-                {why.clause.chunk_id ? <Link to={clauseLink(why.clause.chunk_id, why.clause.quote)}>Open {why.clause.label || "the clause"}</Link> : why.clause.label}
-              </>
-            ) : "No clause was recorded for this date."}
-          </dd>
+          <dt>{why.clause && !why.target_by && !(why.entered_by && why.origin === "contract") ? "Your contract" : "Where the period comes from"}</dt>
+          <dd><Period why={why} /></dd>
         </div>
-        {why.record && (
-          <div>
-            <dt>The record that started it</dt>
-            <dd>“{why.record.title}”, {dayLabel(why.record.date)}. <Link to={why.record.link ?? `?item=${why.record.item_id}`}>Open it</Link></dd>
-          </div>
-        )}
+        <div>
+          <dt>What started it</dt>
+          <dd>{record ? <>“{record.title}”, {dayLabel(record.date)}. <Link to={record.link}>Open it</Link></> : <>{why.started}{why.start && `, ${dayLabel(why.start)}`}. <Link to={place.link}>Open {place.title}</Link></>}</dd>
+        </div>
         <div>
           <dt>How the date is counted</dt>
           <dd>
             {why.start && why.days !== null
               ? `${dayLabel(why.start)}${why.start_label ? ` (${why.start_label})` : ""} plus ${why.days} ${why.basis} days is ${why.due ? dayLabel(why.due) : "not known yet"}.`
               : "It was entered by hand."}
+            {why.changed && ` Then changed by hand to ${dayLabel(why.changed.to)}${why.changed.reason ? `: ${why.changed.reason}` : ""}.`}
           </dd>
         </div>
       </dl>
+      {why.accepted_by && <p className="small quiet">Suggested by the AI and accepted by {why.accepted_by}.{why.reason && ` ${why.reason}`}</p>}
       {/* Only the AI's own reading can be wrong in a way worth reporting. */}
       {why.origin === "ai" && deadlineId && !reporting && (
         <div><button type="button" className="linklike small" onClick={() => setReporting(true)}>This source is wrong</button></div>

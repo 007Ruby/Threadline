@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { ExplainOnce } from "../pages/glossary/TermsOnPage";
 import { useBrief, useEvents, useProjects } from "../api/queries";
 import type { Project } from "../api/types";
 import { useSession, useSignOut } from "../auth/session";
@@ -70,7 +71,7 @@ export function AppShell() {
   else if (project) {
     content = (
       <ProjectProvider key={project.id} project={project}>
-        <Outlet />
+        <ExplainOnce><Outlet /></ExplainOnce>
       </ProjectProvider>
     );
   }

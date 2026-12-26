@@ -9,7 +9,7 @@ import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { termForCard } from "../glossary/terms";
 import { IpcForm, MoneyInForm, StatementSentForm, type Checked } from "../payments/PaymentForms";
-import { clauseLink } from "../sources/SourceDetails";
+import { clauseLink } from "../sources/links";
 
 const REMIND = [
   { id: "tomorrow", label: "Tomorrow" },
@@ -45,15 +45,15 @@ function Clause({ name, clause }: { name: string; clause: NonNullable<Card["clau
   );
 }
 
-/** Why? The exact clause, and any other emails behind the card, each a link. The first email is already in view. */
+/** Why? The exact clause and every record behind the card, each a link. */
 function Why({ card }: { card: Card }) {
   return (
     <div className="why-panel" role="group" aria-label="Why Threadline suggests this">
       {card.cause && <p><strong>Who caused it:</strong> {card.cause}</p>}
       {card.entitlement && <Clause name="What may entitle you" clause={card.entitlement} />}
-      {card.clause && <Clause name={card.entitlement ? "The time for giving notice" : "Contract"} clause={card.clause} />}
-      {card.sources.slice(1).map((source) => <CardSource key={source.item_id} source={source} />)}
-      {card.due_date && <p className="small">Due {formatDate(card.due_date)}, worked out from the confirmed contract date.</p>}
+      {card.clause && <Clause name={card.entitlement ? "The time for giving notice" : "Your contract"} clause={card.clause} />}
+      {card.sources.map((source) => <CardSource key={source.item_id} source={source} />)}
+      {card.due_date && <p>Due {formatDate(card.due_date)}, counted from an accepted contract date. <Link to="/settings?tab=contract-dates">Open Contract dates</Link></p>}
     </div>
   );
 }
@@ -186,7 +186,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
           ) : (
             <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={() => void accept()}>{card.action}</button>
           )}
-          {(card.sources.length > 1 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
+          {(card.sources.length > 0 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
           {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
           <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form ? "No" : "Not needed"}</button>
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}

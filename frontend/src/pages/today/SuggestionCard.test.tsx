@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { within, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
@@ -95,7 +95,8 @@ test("the email it's about is in view, linked to where it's filed, with its word
   renderInProject(<SuggestionCard card={card({ clause: null })} />);
   expect(await screen.findByRole("link", { name: "TC-1 gearbox failed" })).toHaveAttribute("href", "/events/e1?item=i1");
   expect(screen.getByText("slewing gearbox failed")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Why?" })).not.toBeInTheDocument(); // Nothing more to say.
+  await userEvent.click(screen.getByRole("button", { name: "Why?" })); // Always there, and always with a link.
+  expect(within(screen.getByRole("group", { name: "Why Threadline suggests this" })).getByRole("link", { name: "TC-1 gearbox failed" })).toBeInTheDocument();
 });
 
 test("other emails behind a card are under Why?", async () => {

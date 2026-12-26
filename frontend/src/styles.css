@@ -287,12 +287,7 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
 .quote-flash { padding: 1px 0; background: var(--sky); color: inherit; }
 @media (max-width: 760px) { .contract-page { grid-template-columns: minmax(0, 1fr); } .contract-contents { position: static; } }
 
-/* Due date sources: the Why? popup and suggested due dates. */
-.why { position: relative; display: inline-block; }
-.why-button { padding: 0 6px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; font-size: 12px; cursor: pointer; }
-.why-popup { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: grid; gap: 8px; width: min(420px, 85vw); padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; box-shadow: 0 6px 18px rgba(11, 31, 63, 0.15); font-size: 14px; font-weight: normal; text-align: left; }
-.source-details { display: grid; gap: 6px; }
-.source-details p { margin: 0; }
+/* Suggested due dates. */
 .suggested-due { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--attention); border-radius: 8px; background: var(--attention-tint); }
 
 /* Reporting AI mistakes. */
@@ -549,8 +544,12 @@ a.bin-title:hover { color: var(--line); }
 /* A question mark that explains the words beside it. The text inside starts afresh, whatever it sits in. */
 .help { position: relative; display: inline-flex; margin-left: 0.4rem; vertical-align: middle; }
 .help-pop { position: absolute; z-index: 20; top: 100%; left: -0.75rem; width: max-content; max-width: min(21rem, calc(100vw - 2rem)); margin-top: 6px; padding: 0.9rem 1.1rem; border-radius: var(--radius); background: var(--sheet); box-shadow: 0 0 0 1px var(--edge), 0 10px 30px rgb(11 31 63 / 0.16); color: var(--ink); font-size: 0.9375rem; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-align: left; white-space: normal; }
-.help-pop::before { content: ""; position: absolute; inset: -8px 0 auto; height: 8px; }
-.next-title { display: flex; align-items: center; }
+/* On a touch screen the words open in the page, below the term, so they never cover a button. */
+@media (hover: none) {
+  .help { display: contents; }
+  .help-pop { position: static; display: block; flex-basis: 100%; width: auto; margin: 8px 0 4px; box-shadow: 0 0 0 1px var(--edge); }
+}
+.next-title { display: flex; flex-wrap: wrap; align-items: center; }
 .tip-button { position: relative; width: 1.35rem; height: 1.35rem; padding: 0; border: 1.5px solid var(--edge); border-radius: 50%; background: none; color: var(--line); font-size: 0.8125rem; font-weight: 700; line-height: 1; cursor: help; }
 /* Small to look at, large enough to tap. */
 .tip-button::after { content: ""; position: absolute; inset: -11px; }

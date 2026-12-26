@@ -6,6 +6,8 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { dayLabel, daysUntil, dueWords, monthName } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { Term } from "../glossary/Term";
+import { termForRow } from "../glossary/terms";
 import { NextBox, NextItem } from "../next/NextBox";
 import { figure, useMoney } from "./money";
 import { PaymentPage } from "./PaymentPage";
@@ -57,7 +59,7 @@ function PaymentList() {
     <div className="page record-page">
       <header className="record-header">
         <h1>Payments</h1>
-        <p className="purpose">One for each month's work: what you asked for, what the Engineer certified and what the Employer paid.</p>
+        <p className="purpose">One for each month's work: what you asked for, what the Engineer certified<Term name="certified" /> and what the Employer paid.</p>
         <p className="lede">
           {overdue > 0 && <><strong>{money(overdue)}</strong> is overdue</>}
           {overdue > 0 && refused > 0 && ", and the Engineer has refused "}
@@ -67,16 +69,20 @@ function PaymentList() {
         </p>
       </header>
       <NextBox empty="Nothing needed right now. Payments that need you will show here.">
-        {next.map((step) => (
+        {next.map((step) => {
+          const term = termForRow({ ...step, card_type: step.card?.type });
+          return (
           <NextItem
             key={step.payment.id}
             title={shortTitle(step)}
             text={step.text}
             holder={step.holder}
+            help={term && <Term name={term} />}
             late={Boolean(step.due_date && daysUntil(step.due_date) < 0)}
             actions={<Link className="btn" to={`/payments?payment=${step.payment.id}`}>Open {step.payment.month}</Link>}
           />
-        ))}
+          );
+        })}
       </NextBox>
       <section className="happened" aria-label="Every payment">
         <AddMonth />

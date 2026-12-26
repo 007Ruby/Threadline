@@ -25,7 +25,10 @@ def _row(entry, ref, more):
     """One link: what to do, and where. short already names a payment's month."""
     due = entry["due_date"]
     return {"id": entry["id"], "title": entry.get("short") or (entry.get("subject") if due else None) or entry["title"], "text": entry["text"],
-            "holder": entry["holder"], "due_date": due, "overdue": bool(due and due < timezone.localdate()), "more": more, **ref}
+            "holder": entry["holder"], "due_date": due, "overdue": bool(due and due < timezone.localdate()), "more": more,
+            # What it's about, so its unfamiliar word can be explained.
+            "kind": entry["kind"], "document": entry.get("document"), "subject": entry.get("subject"), "can_end_effects": entry.get("can_end_effects", False),
+            "card_type": entry["card"]["type"] if entry["kind"] == "card" else None, **ref}
 
 
 def _events(project, user):

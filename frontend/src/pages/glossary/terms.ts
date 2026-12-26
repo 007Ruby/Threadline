@@ -1,22 +1,24 @@
-/** What each term means, in words for someone who has never run a contract. rule is the contract date that goes with it. */
+/** What each term means, in words for someone who has never run a contract. Never about this contract: that's Why?'s job. */
 export const TERMS = {
-  statement: { ask: "What's a monthly statement?", means: "Your application for payment: the work you did that month and how much you're asking for.", rule: "monthly_statement" },
-  ipc: { ask: "What's an IPC?", means: "An Interim Payment Certificate. The Engineer checks your statement and certifies how much the Employer must pay for that month. It can be less than you asked for.", rule: "ipc" },
+  statement: { ask: "What's a monthly statement?", means: "Your application for payment: the work you did that month and how much you're asking for." },
+  ipc: { ask: "What's an IPC?", means: "An Interim Payment Certificate. The Engineer checks your statement and certifies how much the Employer must pay for that month. It can be less than you asked for." },
   certified: { ask: "What does certified mean?", means: "The amount the Engineer agrees the Employer must pay you. It's written on the IPC, usually before VAT." },
   refused: { ask: "What does refused mean?", means: "Work you asked to be paid for that the Engineer left out of the IPC. You can ask again with better records, dispute it or accept it." },
   retention: { ask: "What's retention?", means: "Part of each payment the Employer holds back, and releases later in the project. It's normal, so there's nothing to chase yet." },
   advance_recovery: { ask: "What's advance payment recovery?", means: "The Employer paid you an advance at the start of the job, and takes some of it back from each payment until it's repaid." },
-  tax_invoice: { ask: "What's the tax invoice for?", means: "The VAT invoice you send once an amount is certified. The Employer may not pay without it, and its total is what they owe.", rule: "tax_invoice" },
-  payment: { ask: "When does the Employer have to pay?", means: "The Employer pays the certified amount. The Engineer certifies it but doesn't pay it, so chase the Employer if it's late.", rule: "payment" },
-  notice: { ask: "What's a notice?", means: "A short letter saying something has happened that may give you more time or money. It protects your right to claim, and doesn't commit you to claiming.", rule: "notice" },
-  claim: { ask: "What's a claim?", means: "Your full case for more time or money: what happened, the clause that entitles you, and the records that prove it.", rule: "detailed_claim" },
-  interim_claim: { ask: "What's an interim claim?", means: "An update to your claim, while the problem is still costing you time or money.", rule: "interim_claims" },
-  final_claim: { ask: "What's a final claim?", means: "The last version of your claim, with all the time and cost, once the problem has stopped affecting you.", rule: "final_claim" },
-  reply: { ask: "What is the Engineer's reply?", means: "The Engineer agrees with your claim, rejects it, or asks for more details.", rule: "engineer_reply" },
+  tax_invoice: { ask: "What's the tax invoice for?", means: "The VAT invoice you send once an amount is certified. The Employer may not pay without it, and its total is what they owe." },
+  payment: { ask: "When does the Employer have to pay?", means: "The Employer pays the certified amount. The Engineer certifies it but doesn't pay it, so chase the Employer if it's late." },
+  notice: { ask: "What's a notice?", means: "A short letter saying something has happened that may give you more time or money. It protects your right to claim, and doesn't commit you to claiming." },
+  claim: { ask: "What's a claim?", means: "Your full case for more time or money: what happened, the clause that entitles you, and the records that prove it." },
+  interim_claim: { ask: "What's an interim claim?", means: "An update to your claim, while the problem is still costing you time or money." },
+  final_claim: { ask: "What's a final claim?", means: "The last version of your claim, with all the time and cost, once the problem has stopped affecting you." },
+  reply: { ask: "What is the Engineer's reply?", means: "The Engineer agrees with your claim, rejects it, or asks for more details." },
   aware: { ask: "Why does this date matter?", means: "It's the day you knew about the problem, or should have known. The time for giving notice is counted from it." },
   effects_ended: { ask: "What does this mean?", means: "The day the problem stopped delaying you or costing you money. That can be later than the day it was fixed." },
-  rfi: { ask: "What's an RFI?", means: "A Request for Information: a question to the Engineer about something unclear or missing, such as a drawing.", rule: "rfi_reply" },
-} satisfies Record<string, { ask: string; means: string; rule?: string }>;
+  rfi: { ask: "What's an RFI?", means: "A Request for Information: a question to the Engineer about something unclear or missing, such as a drawing." },
+  suspension: { ask: "What's a notice of suspension?", means: "A warning that you'll stop or slow the work if you still aren't paid when its notice period ends. Stopping without the right to can put you in breach, so get advice first." },
+  termination: { ask: "What's a notice of termination?", means: "A warning that you'll end the contract if the problem isn't put right in time. It's the last step, so get legal advice before you send one." },
+} satisfies Record<string, { ask: string; means: string }>;
 
 export type TermName = keyof typeof TERMS;
 
@@ -24,9 +26,10 @@ export type TermName = keyof typeof TERMS;
 export const TERM_FOR_RULE: Partial<Record<string, TermName>> = {
   notice: "notice", detailed_claim: "claim", interim_claims: "interim_claim", final_claim: "final_claim", engineer_reply: "reply",
   rfi_reply: "rfi", monthly_statement: "statement", ipc: "ipc", tax_invoice: "tax_invoice", payment: "payment",
+  suspension_notice: "suspension", termination_notice: "termination",
 };
 
-const FOR_DOCUMENT: Partial<Record<string, TermName>> = { notice: "notice", claim: "claim", interim_claim: "interim_claim", final_claim: "final_claim", rfi: "rfi" };
+const FOR_DOCUMENT: Partial<Record<string, TermName>> = { notice: "notice", claim: "claim", interim_claim: "interim_claim", final_claim: "final_claim", rfi: "rfi", suspension: "suspension", termination: "termination" };
 const FOR_CARD: Partial<Record<string, TermName>> = {
   notice_needed: "notice", late_answer_notice: "notice", rfi_needed: "rfi", rfi_answered: "rfi", effects_ended: "effects_ended",
   statement_sent: "statement", ipc_received: "ipc", payment_received: "payment",
@@ -44,3 +47,10 @@ export function termFor(step: { kind: string; document?: string | null | undefin
 }
 
 export const termForCard = (card: { type: string; document?: string | null | undefined }): TermName | undefined => FOR_CARD[card.type] ?? FOR_DOCUMENT[card.document ?? ""];
+
+
+/** The term a row on a list needs explained: a step, or a suggestion waiting for an answer. */
+export function termForRow(row: { kind?: string | undefined; card_type?: string | null | undefined; document?: string | null | undefined; subject?: string | undefined; can_end_effects?: boolean | undefined }): TermName | undefined {
+  if (row.card_type) return termForCard({ type: row.card_type, document: row.document });
+  return row.kind ? termFor({ ...row, kind: row.kind }) : undefined;
+}

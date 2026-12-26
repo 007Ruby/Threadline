@@ -8,7 +8,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { formatDate } from "../../data/dates";
 import { sendJson } from "../../lib/api";
-import { clauseLink } from "../sources/SourceDetails";
+import { clauseLink } from "../sources/links";
 import { EditContractDate, MovesList } from "./EditContractDate";
 import { periodWords } from "./words";
 

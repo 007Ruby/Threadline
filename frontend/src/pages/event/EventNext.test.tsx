@@ -25,8 +25,9 @@ const step = (overrides: Partial<NextStep> = {}): NextStep => ({
   decline: { label: "Not needed", action: "claim", body: { wants_claim: false } },
   why: {
     clause: { chunk_id: "k1", label: "Sub-Clause 20.1", quote: "within 42 days after the Contractor became aware" },
-    record: { item_id: "m1", title: "Groundwater at -4.2 m", date: "2026-12-04" },
+    record: { item_id: "m1", title: "Groundwater at -4.2 m", date: "2026-12-04", link: "/events/e1?item=m1" },
     start: "2026-12-04", start_label: "becoming aware", days: 42, basis: "calendar", due: "2027-01-15", origin: "contract",
+    started: "", entered_by: null, target_by: null, changed: null, accepted_by: null, reason: "", place: { title: "Groundwater", link: "/events/e1" },
   },
   ...overrides,
 });
