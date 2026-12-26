@@ -6,6 +6,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { dayLabel, dueWords, formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { IpcForm, MoneyInForm, StatementSentForm, type Checked } from "../payments/PaymentForms";
 import { clauseLink } from "../sources/SourceDetails";
 
 const REMIND = [
@@ -52,8 +53,7 @@ function Why({ card }: { card: Card }) {
 // Cards whose main button starts a document.
 const STARTS: Record<string, string> = { notice_needed: "notice", late_answer_notice: "notice", rfi_needed: "rfi" };
 
-/** Most cards only need a different date. */
-const editLabel = (card: Card) => (card.edits.every((edit) => edit.kind === "date") ? "Change date" : "Change details");
+const editLabel = (card: Card) => (card.edits.every((edit) => edit.kind === "date") ? "Change date" : "Change how it ended");
 
 /** Edit: only date pickers and choices. The proposal stays beside what you pick, with undo. */
 function Edits({ card, onDone }: { card: Card; onDone: () => void }) {
@@ -68,8 +68,6 @@ function Edits({ card, onDone }: { card: Card; onDone: () => void }) {
           {edit.label}
           {edit.kind === "date" ? (
             <input type="date" value={values[edit.key]} onChange={(event) => setValues({ ...values, [edit.key]: event.target.value })} />
-          ) : edit.kind === "number" ? (
-            <input type="number" min="0" step="0.01" value={values[edit.key]} onChange={(event) => setValues({ ...values, [edit.key]: event.target.value })} />
           ) : (
             <select value={values[edit.key]} onChange={(event) => setValues({ ...values, [edit.key]: event.target.value })}>
               {edit.options?.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -110,12 +108,21 @@ function Dismiss({ card, onDone }: { card: Card; onDone: () => void }) {
   );
 }
 
+/** A payment card's form: what you'd fill in by hand, already filled in from the email beside it. */
+function PaymentForm({ card }: { card: Card }) {
+  const act = useAct(card);
+  const save = (form: Checked) => act.mutate({ action: "accept", body: { form: { ...form, amount: form.amount || null } } });
+  const props = { start: card.form ?? null, pending: act.isPending, error: act.error, onSave: save };
+  if (card.type === "ipc_received") return <IpcForm {...props} asked={card.payment?.asked ?? null} />;
+  return card.type === "statement_sent" ? <StatementSentForm {...props} /> : <MoneyInForm {...props} />;
+}
+
 /** One suggestion: what, why in a line, the main action, then Why?, changes and Not needed. On its own page (here), it doesn't name it. */
 export function SuggestionCard({ card, here = false }: { card: Card; here?: boolean }) {
   const project = useProject();
   const act = useAct(card);
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"" | "edit" | "dismiss" | "remind">("");
+  const [mode, setMode] = useState<"" | "edit" | "dismiss" | "remind" | "form">("");
   const [why, setWhy] = useState(false);
   const [ticked, setTicked] = useState(card.changes.map((change) => change.field));
   // Awaited rather than passed as onSuccess: an accepted card leaves the page, and its onSuccess would go with it.
@@ -142,7 +149,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
       {!here && card.event && <p><Link to={`/events/${card.event.id}`}>{card.event.title}</Link></p>}
       {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
       <p>{card.reason}</p>
-      {card.sources[0] && <CardSource source={card.sources[0]} />}
+      {card.sources[0] && <CardSource source={card.form?.quote ? { ...card.sources[0], quote: card.form.quote } : card.sources[0]} />}
       {card.new_evidence && <p className="small tag-suggested">{card.new_evidence}</p>}
       {card.changes.length > 0 && (
         <ul className="changes">
@@ -163,15 +170,20 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
           <button type="button" className="linklike" onClick={() => act.mutate({ action: "undo-edit" })}>Undo</button>
         </p>
       )}
-      {mode === "" && (
+      {(mode === "" || mode === "form") && (
         <div className="next-actions">
-          <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={() => void accept()}>{card.action}</button>
+          {card.form ? (
+            <button type="button" className="btn btn-primary" aria-expanded={mode === "form"} onClick={() => setMode(mode === "form" ? "" : "form")}>{card.action}</button>
+          ) : (
+            <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={() => void accept()}>{card.action}</button>
+          )}
           {(card.sources.length > 1 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
           {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
-          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document ? "No" : "Not needed"}</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form ? "No" : "Not needed"}</button>
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}
         </div>
       )}
+      {mode === "form" && <PaymentForm card={card} />}
       {mode === "edit" && <Edits card={card} onDone={() => setMode("")} />}
       {mode === "dismiss" && <Dismiss card={card} onDone={() => setMode("")} />}
       {mode === "remind" && (

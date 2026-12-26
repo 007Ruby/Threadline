@@ -110,12 +110,13 @@ test("the IPC keeps deductions apart from refused work", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Record the IPC" }));
   await userEvent.type(screen.getByLabelText("Amount certified"), "800000");
   await userEvent.click(screen.getByRole("button", { name: "Add a deduction" }));
-  await userEvent.click(screen.getByRole("button", { name: "Add refused work" }));
+  expect(screen.getByLabelText("Amount deducted")).toHaveValue(4050000); // All that's left, until you say otherwise.
+  await userEvent.clear(screen.getByLabelText("Amount deducted"));
   await userEvent.type(screen.getByLabelText("Amount deducted"), "50000");
-  await userEvent.type(screen.getByLabelText("Amount refused"), "150000");
+  await userEvent.click(screen.getByRole("button", { name: "Add refused work" }));
   await userEvent.click(screen.getByRole("button", { name: "Save the IPC" }));
   expect(api.sent(`POST ${P}/payments/o1/ipc/`)[0]).toMatchObject({
-    certified_amount: "800000", lines: [{ kind: "retention", amount: "50000" }, { kind: "refused", amount: "150000" }],
+    certified_amount: "800000", lines: [{ kind: "retention", amount: "50000" }, { kind: "refused", amount: "4000000" }],
   });
 });
 
