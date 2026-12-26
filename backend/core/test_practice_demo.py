@@ -7,6 +7,7 @@ from django.test import override_settings
 from core import practice_data as practice
 from core.practice_tracking import EXTRA_EVENTS
 from projects.models import Project
+from projects.services import create_project
 from records.models import AISuggestion, EmailDetail, Event, Item
 from records.selectors import inbox_items, item_tab
 
@@ -67,3 +68,13 @@ def test_reset_starts_the_practice_project_again(user):
     assert project(user).pk != first
     assert Project.objects.filter(owner=user, name=practice.PROJECT["name"]).count() == 1
     assert not Item.objects.filter(project=project(user), title="Lunch Thursday?").exists()
+
+
+@pytest.mark.parametrize("emails", ["waiting", "filed"])
+def test_practice_emails_reach_the_practice_project_when_you_have_others(user, emails):
+    create_project(user, name="Marina Heights", employer_name="", contractor_name="", engineer_name="")
+    seed(emails=emails)
+    assert "choose_project" not in tabs(user).values()
+    assert not Item.objects.filter(owner=user).exclude(project=project(user)).exists()
+    if emails == "filed":
+        assert [title for title, tab in tabs(user).items() if tab == "action"] == ["Mobile crane hire — extend to 31 December?"]
