@@ -142,13 +142,16 @@ def ensure_for_rule(project, actor=None):
 
 
 @transaction.atomic
-def start(actor, event, kind, new=False):
-    """Start an issue, or return the open one of that kind already on the event. new starts another regardless."""
+def start(actor, event, kind, new=False, aware_on=None):
+    """Start an issue, or return the open one of that kind already on the event. new starts another regardless.
+
+    aware_on is the starting guess for a notice, when something says it better than the event's first record.
+    """
     existing = None if new else Issue.objects.filter(event=event, kind=kind, outcome="").first()
     if existing:
         return existing
     issue = Issue.objects.create(project=event.project, event=event, kind=kind, started_by=actor,
-                                 aware_on=earliest_record_date(event) if kind == Issue.Kind.NOTICE else None)
+                                 aware_on=(aware_on or earliest_record_date(event)) if kind == Issue.Kind.NOTICE else None)
     record_audit(actor, "issue.started", issue, company=event.project.company, kind=kind)
     ensure_due_dates(issue, actor)
     return issue

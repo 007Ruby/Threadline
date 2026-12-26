@@ -183,9 +183,8 @@ def agreed_to_ask_for(payment):
 
 
 def refused_amount(payment):
-    """Refused work stays counted until a person accepts it, asks again later, or opens an event for it."""
-    lines = payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN)
-    return sum((line.amount for line in lines), ZERO)
+    """Refused work stays counted until a person accepts it, asks again later, or claims it in an event."""
+    return sum((line.amount for line in undecided(payment)), ZERO)
 
 
 def ensure_months(project, today=None):
@@ -372,10 +371,10 @@ def close(actor, payment):
 
 @transaction.atomic
 def decide_refused(actor, line, decision):
-    """Accept the refusal, ask again later, or pursue it in an event (made here, linked to the payment). "open" undoes it."""
+    """Accept the refusal, ask again later, or claim it in an event (made here, linked to the payment). "open" undoes it."""
     undoing = decision == PaymentLine.Decision.OPEN and line.decision != PaymentLine.Decision.EVENT
     if line.kind != PaymentLine.Kind.REFUSED or decision not in PaymentLine.Decision.values or (decision == "open" and not undoing):
-        raise ValidationError({"decision": "Choose accept, ask again later or open an event."})
+        raise ValidationError({"decision": "Choose accept, ask again later or claim it."})
     line.decision = decision
     line.save(update_fields=["decision", "updated_at"])
     if decision == PaymentLine.Decision.EVENT:
@@ -384,16 +383,24 @@ def decide_refused(actor, line, decision):
     return line
 
 
-def open_event(actor, payment, title):
-    """The event that disputes refused work, made on first use."""
-    if payment.event_id is None:
-        from records.services import create_event
+def claim_event(payment):
+    """The event claiming this payment's refused work, unless it's been moved to the Bin."""
+    return payment.event if payment.event_id and payment.event.binned_at is None else None
 
-        payment.event = create_event(actor, payment.project, title=title)
+
+def undecided(payment):
+    """Refused work nobody has decided about. Moving its claim to the Bin puts the question back."""
+    waiting = [PaymentLine.Decision.OPEN] + ([] if claim_event(payment) else [PaymentLine.Decision.EVENT])
+    return payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision__in=waiting)
+
+
+def open_event(actor, payment, title):
+    """The event that claims refused work, made on first use, with its notice as the next step."""
+    if claim_event(payment) is None:
+        from tracking.linked_claims import open_claim
+
+        payment.event = open_claim(actor, payment.project, payment.file, title=title, aware_on=payment.certified_on)
         payment.save(update_fields=["event", "updated_at"])
-        # The payment's shared records are the evidence for a dispute, so the event starts with them.
-        for link in ItemEventLink.objects.filter(event=payment.file, unlinked_at__isnull=True).filter(link_shared()):
-            ItemEventLink.objects.create(item=link.item, event=payment.event, linked_by=actor)
     return payment.event
 
 
@@ -578,7 +585,7 @@ def data(payment, full=False):
         "status": status(payment), "stage": current, "overdue": overdue_amount(payment), "refused": refused_amount(payment),
         "due": {key: _words(value) for key, value in due.items()},
         "no_tax_invoice": current == "tax_invoice",
-        "event_id": str(payment.event_id) if payment.event_id else None, "file_id": str(payment.file_id),
+        "event_id": str(payment.event_id) if claim_event(payment) else None, "file_id": str(payment.file_id),
     }
     chased = invoice(payment) or statement(payment)
     # A follow-up answers the email being chased, where Draft response is.
@@ -590,7 +597,7 @@ def data(payment, full=False):
             dates={"statement": sent.sent_on if sent else None, "statement_received": sent.received_on if sent else None,
                    "certified": payment.certified_on, "invoice": tax_invoice.sent_on if tax_invoice else None, "paid": payment.closed_on},
             invoice={"number": payment.invoice_number, "amount": payment.invoice_amount, "suggested": with_vat(payment)},
-            invoice_not_needed=payment.invoice_not_needed, event_title=payment.event.title if payment.event_id else None,
+            invoice_not_needed=payment.invoice_not_needed, event_title=payment.event.title if claim_event(payment) else None,
             deductions=[{"id": str(l.pk), "kind": l.kind, "label": l.get_kind_display(), "amount": l.amount} for l in deductions],
             refused_lines=[{"id": str(l.pk), "amount": l.amount, "decision": l.decision, "decision_label": l.get_decision_display()}
                            for l in payment.lines.filter(kind=PaymentLine.Kind.REFUSED)],
