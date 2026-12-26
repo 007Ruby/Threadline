@@ -15,11 +15,12 @@ from records.models import AISuggestion, Item, ItemEventLink
 
 
 class Scripted(FakeProvider):
-    def __init__(self, project):
-        self.project = project
+    def __init__(self, project, **more):
+        self.reply = {"project": project, **more}
 
     def complete(self, instructions, input):
-        return json.dumps({"project": self.project})
+        self.prompt = input
+        return json.dumps(self.reply)
 
 
 @pytest.fixture
@@ -216,3 +217,36 @@ def test_the_ai_never_undoes_a_decision_made_while_it_was_reading(mailbox, first
     assert item.project == first
     assert item.not_relevant is (decision == "not relevant")
     assert item.event_links.filter(unlinked_at__isnull=True).exists() is (decision == "filed")
+
+
+def test_noise_goes_to_not_relevant_instead_of_asking_for_a_project(mailbox, first, second, user, monkeypatch):
+    item, _ = receive_email(mailbox, email("a@x", subject="Your parcel is on its way"))
+    monkeypatch.setattr(project_placement, "get_provider", lambda: Scripted(None, noise=True, reason="A delivery notice."))
+    project_placement.choose_with_ai(item.pk)
+    row = next(row for row in inbox(api_client(user), second) if row["id"] == str(item.pk))
+    assert row["tab"] == "not_relevant" and row["suggestion"]["reason"] == "A delivery notice."
+
+
+def test_an_email_about_a_project_is_never_noise(mailbox, first, second, monkeypatch):
+    item, _ = receive_email(mailbox, email("a@x"))
+    monkeypatch.setattr(project_placement, "get_provider", lambda: Scripted("P2", noise=True))
+    project_placement.choose_with_ai(item.pk)
+    item.refresh_from_db()
+    assert item.project == second and not item.not_relevant
+
+
+def test_your_own_email_is_never_set_aside_by_the_ai(mailbox, first, second, monkeypatch):
+    raw = email("a@x", subject="Lunch Thursday?").replace(b"From: Omar <o@engineer.example>", b"From: ruby@gulf.test")
+    item, _ = receive_email(mailbox, raw)
+    monkeypatch.setattr(project_placement, "get_provider", lambda: Scripted(None, noise=True))
+    project_placement.choose_with_ai(item.pk)
+    item.refresh_from_db()
+    assert item.project_unsure and not item.not_relevant
+
+
+def test_phishing_is_set_aside_without_the_ai(mailbox, first, second, monkeypatch):
+    monkeypatch.setattr("records.phishing.check", lambda *args: "The sender isn't DocuSign.")
+    item, _ = receive_email(mailbox, email("a@x", subject="DocuSign: IPC 7 payment release"))
+    project_placement.choose_with_ai(item.pk)
+    item.refresh_from_db()
+    assert item.not_relevant and item.suspicious_reason == "The sender isn't DocuSign."
