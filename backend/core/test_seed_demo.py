@@ -29,7 +29,7 @@ def test_demo_user_can_sign_in(seeded):
 def test_demo_records_are_created(seeded):
     assert Event.objects.count() == len(demo.EVENTS)
     assert EmailDetail.objects.count() == len(demo.EMAILS)
-    assert Deadline.objects.filter(status="open").count() == 3
+    assert Deadline.objects.filter(status="open").count() == 2
 
 
 def test_inbox_has_items_in_every_tab(seeded):

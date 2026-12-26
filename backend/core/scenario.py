@@ -67,6 +67,7 @@ class Scenario:
         self.load_events()
         self.load_payments()
         self.load_emails()
+        self.load_payment_steps()
         self.load_actions()
         self.load_deadlines()
         self.load_suggestions()
@@ -88,6 +89,20 @@ class Scenario:
         for spec in getattr(self.data, "PAYMENTS", []):
             month = month_start(month_start(self.day(spec["statement_days_ago"])) - timedelta(days=1))
             self.events[spec["key"]] = Payment.objects.create(project=self.project, month=month).file
+
+    def load_payment_steps(self):
+        """How far a payment has got, for scenarios that say. Each step goes through the same code as the app."""
+        from tracking import payments
+
+        for spec in getattr(self.data, "PAYMENTS", []):
+            if "statement" not in spec:
+                continue  # Its own seed records the steps.
+            payment = self.events[spec["key"]].payment
+            payments.record_statement(self.user, payment, self.day(spec["statement_days_ago"]), spec["asked"], self.items[spec["statement"]])
+            payments.statement_received(self.user, payment, self.day(spec["received_days_ago"]))
+            payments.record_ipc(self.user, payment, self.day(spec["certified_days_ago"]), spec["certified"], spec["lines"])
+            sent = spec["invoice"]
+            payments.record_invoice(self.user, payment, self.day(sent["days_ago"]), number=sent["number"], amount=sent["amount"])
 
     def load_emails(self):
         for spec in self.data.EMAILS:
