@@ -172,3 +172,47 @@ def test_an_older_second_address_does_not_add_the_email_twice(first, second, use
     receive_email(one, email("a@x"))
     _, created = receive_email(two, email("a@x"))
     assert not created and Item.objects.count() == 1
+
+
+def tab(client, project, item):
+    return [row["tab"] for row in inbox(client, project) if row["id"] == str(item.pk)]
+
+
+def test_an_email_set_aside_stops_waiting_for_a_project(mailbox, first, second, user):
+    item, _ = receive_email(mailbox, email("a@x"))
+    owner = api_client(user)
+    owner.post(f"/api/projects/{first.pk}/items/{item.pk}/not-relevant/")
+    assert tab(owner, first, item) == ["not_relevant"] and tab(owner, second, item) == ["not_relevant"]
+    # Moved back, it still has no project, so it asks again rather than suggesting events.
+    owner.post(f"/api/projects/{first.pk}/items/{item.pk}/relevant/")
+    assert tab(owner, first, item) == ["choose_project"] and not item.suggestions.exists()
+
+
+def test_a_filed_email_stops_waiting_for_a_project(mailbox, first, second, user):
+    item, _ = receive_email(mailbox, email("a@x"))
+    services.link_item(user, item, services.create_event(user, first, title="Crane breakdown"))
+    item.refresh_from_db()
+    assert not item.project_unsure
+    assert tab(api_client(user), first, item) == ["filed"] and tab(api_client(user), second, item) == []
+
+
+@pytest.mark.parametrize("decision", ["filed", "not relevant"])
+def test_the_ai_never_undoes_a_decision_made_while_it_was_reading(mailbox, first, second, user, monkeypatch, decision):
+    item, _ = receive_email(mailbox, email("a@x"))
+    event = services.create_event(user, first, title="Crane breakdown")
+
+    class Slow(Scripted):
+        def complete(self, instructions, input):
+            fresh = Item.objects.get(pk=item.pk)
+            if decision == "filed":
+                services.link_item(user, fresh, event)
+            else:
+                services.mark_not_relevant(user, fresh)
+            return super().complete(instructions, input)
+
+    monkeypatch.setattr(project_placement, "get_provider", lambda: Slow("P2"))
+    project_placement.choose_with_ai(item.pk)
+    item.refresh_from_db()
+    assert item.project == first
+    assert item.not_relevant is (decision == "not relevant")
+    assert item.event_links.filter(unlinked_at__isnull=True).exists() is (decision == "filed")
