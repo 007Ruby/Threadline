@@ -9,6 +9,7 @@ import { EventsPage } from "./pages/EventsPage";
 import { InboxPage } from "./pages/InboxPage";
 import { PaymentsPage } from "./pages/payments/PaymentsPage";
 import { VariationPage } from "./pages/variations/VariationPage";
+import { VariationsPage } from "./pages/variations/VariationsPage";
 import { TodayPage } from "./pages/today/TodayPage";
 import { NewEventPage } from "./pages/NewEventPage";
 import { ReviewPage } from "./pages/ReviewPage";
@@ -42,6 +43,7 @@ export function App() {
           <Route path="drafts/:draftId" element={<DraftPage />} />
           <Route path="published/:publicationId" element={<PublishedPage />} />
           <Route path="payments" element={<PaymentsPage />} />
+          <Route path="variations" element={<VariationsPage />} />
           <Route path="variations/:variationId" element={<VariationPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="chatbot" element={<ChatbotPage />} />

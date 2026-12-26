@@ -18,7 +18,7 @@ Who sees what
 - Filing an email shares it with the project on its events. Tick "Keep private" when filing and only you see it on
   those events, marked "Only you"; colleagues see no sign of it, not even a count. "Make private" and "Share with
   the project" switch it later. Only the owner changes where their item is filed or who sees it.
-- Only unfiled items go to the Bin, and each person bins and restores their own. Managers bin and restore events.
+- Only unfiled items go to the Bin, and each person bins and restores their own. Managers bin and restore events and variations.
 - The AI only uses sources everyone who will see its output can see. Your chats are private, so they may use your
   private and unfiled records; each such citation carries a lock and the answer lists them, so you don't paste them
   into shared work. Suggested due dates use shared records only.
@@ -28,14 +28,14 @@ Who sees what
   compares with items you can already see, so it never reveals a colleague's private or unfiled copy.
 
 Today
-- Opens first. One link for each event and payment that needs someone, showing its most urgent thing, most urgent
+- Opens first. One link for each event, variation and payment that needs someone, showing its most urgent thing, most urgent
   first. The first five show, and everything late always does; the rest are behind "Show more". Events and payments
   that need nothing, or are only waiting for someone else, aren't listed.
 - Low-risk things Threadline noticed are below, under "updates to confirm". Each asks a yes or no question, shows the
   email it's about, and says what yes changes.
 
 What's next
-- The pale blue box at the top of every event and payment. It holds the few things needed now, most urgent first, up to
+- The pale blue box at the top of every event, variation and payment. It holds the few things needed now, most urgent first, up to
   three with the rest behind "Show more". It's always there, and often says nothing is needed.
 - Each has one main button, such as "Write the claim" (or "Continue the claim" once you have a draft), and quieter
   ones: "Why?" shows the clause, the record that started the clock and how the date was counted, each with a link;
@@ -58,7 +58,7 @@ Question marks and Why?
 - A question mark says what the word beside it means, and never says anything about the user's contract. Each word has
   one per page, the first time it appears.
 - "Why?" explains one date or suggestion: the clause or who set it, what started the clock, and how it was counted,
-  always with links to open. It's the same on events, payments and the Calendar.
+  always with links to open. It's the same on events, variations, payments and the Calendar.
 
 Following up
 - Anything you've sent that needs a reply (an RFI, a claim, a statement or a tax invoice) can be chased at any time in
@@ -98,9 +98,31 @@ Payments
   suspension says "You may now be able to suspend work" and a termination says to get legal advice. Threadline never says you
   can terminate.
 
+Variations
+- A variation is one change to the work the Engineer told the contractor to make, such as EI-044. The list opens with
+  What's next, then every variation, when it was instructed and where it's at. "Add" makes one by hand.
+- Each has its own page: how far it's got (Instructed, Price and time sent, Agreed, Added to a payment), What's next, "Or
+  write your own" with Price and time and RFI, then what's happened. Its emails belong to the variation itself: file
+  them under it in the Inbox. "Change details" corrects its name, its number and when the contractor was told.
+- One that was only said out loud shows "Get this instruction in writing". Threadline can write a confirmation of what
+  was said, or "It's in writing now" says one arrived.
+- "Send your price and time" writes it, or records one already sent. The Engineer's answer is recorded with "They've
+  answered". When an email looks like the price or the answer, "Check and record it" opens a form filled in from it.
+- Until the Engineer agrees, "Protect your right to" the extra days suggests a notice, counted from the day the
+  contractor was told. "Write a notice" opens an event linked to the variation. "Not needed" turns it down.
+- If the Engineer agrees less, the contractor can claim the rest, send a new price or accept their answer. Claiming
+  opens an event linked to the variation, with its records already in it and a notice as the next step. The event says "Came from the
+  variation", and the variation links to the event. A notice or claim is never on the variation itself.
+- Money the Engineer agreed can be paid even while the rest is claimed. Once the work is done, the next monthly
+  statement asks whether to include it, until the person says "It's in this statement".
+- Due dates come only from the confirmed contract dates. Where the contract gives no number of days, it says so.
+- To correct a price or an answer, open its row under What's happened and choose "Change".
+- A manager can turn an event that reads like a change into a variation, from What's next on the event. An event that already has a
+  notice or claim stays, linked to its variation. Otherwise its records move and the event goes to the Bin.
+
 Inbox
 - Your own emails and manual records for the project, in four tabs. Action required holds items that need a decision.
-  Filed holds items filed under an event or payment. Not relevant holds items set aside as noise. You holds emails the user sent.
+  Filed holds items filed under an event, variation or payment. Not relevant holds items set aside as noise. You holds emails the user sent.
 - "Choose a project" appears first while an email is waiting for you to say which project it belongs to; the AI
   never guesses. Noise and phishing skip it and go to Not relevant, and you can mark one Not relevant there too. People in more than one project have a Project dropdown on their own emails: moving one warns
   which events it leaves, clears its old suggestions, and offers Undo. Emails cited by published work can't move.
@@ -123,7 +145,9 @@ Inbox
 
 How emails are sorted
 - Statements, IPCs and remittances are suggested for that month's payment rather than an event. An email can be filed
-  under events and payments together.
+  under events, variations and payments together.
+- An email that tells the contractor to change the work is suggested as a new variation. The form offers both, so the
+  person can make it an event instead. One that quotes a variation's number is suggested for that variation.
 - One item can be filed under several events. Meeting minutes and progress reports usually belong under every event
   they discuss, and the AI suggests all of them.
 - A reply to an email that's already filed is suggested for every event that email is filed under.
