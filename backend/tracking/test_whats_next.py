@@ -111,3 +111,11 @@ def test_a_settled_event_offers_to_close_and_can_be_reopened(event, user):
     assert [i["kind"] for i in found["items"]] == ["close"] and found["settled"][0]["label"] == "No claim needed"
     api_client(user).post(f"/api/projects/{event.project_id}/issues/{issue.pk}/reopen/")
     assert items(event, user)[0]["document"] == "notice"
+
+
+def test_a_late_notice_says_what_that_can_cost_and_to_send_it_anyway(event, user, today):
+    issue = issues.start(user, event, Issue.Kind.NOTICE)
+    issues.confirm_aware(user, issue, today - timedelta(days=40))
+    [notice] = items(event, user)
+    assert notice["due_date"] == today - timedelta(days=12)
+    assert "can cost you the claim" in notice["text"] and "Send it now" in notice["text"]

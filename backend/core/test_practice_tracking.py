@@ -52,3 +52,19 @@ def test_noor_sees_the_shared_cards(seeded):
     noor = User.objects.get(username="noor")
     visible = {s.type for s in suggestions.pending(seeded, noor)}
     assert "notice_needed" in visible and "rfi_needed" in visible
+
+
+def test_the_contractors_own_crane_gets_no_notice_but_withheld_access_does(seeded):
+    cards = AISuggestion.objects.filter(project=seeded, type="notice_needed")
+    assert [card.event.title for card in cards] == ["South laydown area not handed over (practice)"]
+
+
+def test_every_clause_on_a_card_is_really_in_the_contract(seeded):
+    from contracts.models import ContractChunk
+    from records.quotes import quote_in
+
+    clauses = [c for card in AISuggestion.objects.filter(project=seeded, type__in=suggestions.CARD_TYPES)
+               for c in (card.clause, card.payload.get("entitlement")) if c]
+    assert len(clauses) >= 4
+    for clause in clauses:
+        assert quote_in(ContractChunk.objects.get(pk=clause["chunk_id"]).text, clause["quote"])

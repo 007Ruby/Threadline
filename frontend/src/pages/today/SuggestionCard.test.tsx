@@ -106,3 +106,12 @@ test("other emails behind a card are under Why?", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
   expect(screen.getByRole("link", { name: "TC-1 still down" })).toHaveAttribute("href", "/?item=i2");
 });
+
+test("a notice says who caused it and which clause may entitle you", async () => {
+  stubApi({});
+  renderInProject(<SuggestionCard card={card({ cause: "The Employer", entitlement: { chunk_id: "c2", label: "General Conditions, 2.1", quote: "entitles the Contractor" } })} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
+  const why = screen.getByRole("group", { name: "Why Threadline suggests this" });
+  expect(why).toHaveTextContent("Who caused it: The EmployerWhat may entitle you: General Conditions, 2.1“entitles the Contractor”The time for giving notice: General Conditions, 20.1");
+  expect(screen.getByRole("link", { name: "General Conditions, 2.1" })).toHaveAttribute("href", "/contract?chunk=c2&quote=entitles%20the%20Contractor");
+});

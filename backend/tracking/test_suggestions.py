@@ -154,3 +154,21 @@ def test_a_late_answer_to_an_rfi_comes_first(site, user, project):
     Deadline.objects.create(event=event, issue=issue, action="Reply to the RFI", start_date=date(2026, 11, 1), period_days=7, confirmed_by=user, contract_rule="rfi_reply")
     entry = next(e for e in whats_next.for_event(event, user)["items"] if e["kind"] == "answer")
     assert entry["due_date"] == date(2026, 11, 8) and not entry["waiting"]
+
+
+@pytest.mark.parametrize("changes", [
+    {"cause": "contractor"},  # Its own crane: its own risk, however long the delay.
+    {"cause": None},
+    {"entitlement": None, "entitlement_quote": ""},
+    {"entitlement_quote": "the Contractor is always entitled to more time"},
+])
+def test_no_notice_without_someone_elses_cause_and_a_real_entitlement(site, changes):
+    event, _ = site
+    assert crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December", **changes) == []
+
+
+def test_a_notice_card_says_who_caused_it_and_what_may_entitle_you(site, user):
+    event, _ = site
+    [made] = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")
+    card = suggestions.card(made, user)
+    assert card["cause"] == "The Employer" and "8.4" in card["entitlement"]["label"] and card["entitlement"]["quote"] == ENTITLED
