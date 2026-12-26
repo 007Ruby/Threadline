@@ -82,3 +82,10 @@ def test_without_a_number_it_says_why_that_month(october, user, mailbox):
     assert payments.matching(item) == (october, "ipc")
     assert payments.why_matched(october, item, "ipc") == "October is the earliest payment still waiting for its IPC."
     assert payments.number(october) is None
+
+
+def test_money_paid_against_an_ipc_is_not_the_ipc():
+    from tracking.payments import _step
+
+    for title in ("Remittance advice — IPC 5", "Payment advice: Interim Payment Certificate No. 5"):
+        assert _step(SimpleNamespace(title=title), "received") == "receipt"
