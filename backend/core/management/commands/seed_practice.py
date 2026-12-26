@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from drafting.models import Draft, Publication
-from core import practice_data as practice
+from core import practice_clinic, practice_data as practice
 from core.background import finish
 from core.practice_demo import deliver
 from core.practice_tracking import seed as seed_tracking
@@ -32,7 +32,12 @@ class Command(BaseCommand):
             help="Deliver the practice guide's emails as if emailed: waiting in the inbox, or filed into their events.",
         )
 
-    def handle(self, username, email=None, reset=False, emails="none", **options):
+        parser.add_argument(
+            "--every-step", action="store_true",
+            help="Also add a second practice project with one record at every step, such as each point of a dispute.",
+        )
+
+    def handle(self, username, email=None, reset=False, emails="none", every_step=False, **options):
         if not settings.DEBUG:
             raise CommandError("seed_practice only runs with DJANGO_DEBUG=true, so invented records never reach real accounts.")
         email = (email or settings.IMAP_USERNAME).strip().lower()
@@ -41,16 +46,18 @@ class Command(BaseCommand):
         user = User.objects.filter(username__iexact=username).first()
         if user is None:
             raise CommandError(f"No account called {username}. Create one on the sign-in page first.")
-        existing = Project.objects.filter(owner=user, name=practice.PROJECT["name"])
+        existing = Project.objects.filter(owner=user, name__in=[practice.PROJECT["name"], practice_clinic.PROJECT["name"]])
         if existing.exists() and not reset:
-            self.stdout.write(f"{user.username} already has the practice project. Add --reset to start it again.")
+            self.stdout.write(f"{user.username} already has the practice project. Add --reset to start it again, with --every-step to add the second one.")
             return
         try:
-            delivered = self.seed(user, email, existing if reset else None, emails)
+            delivered = self.seed(user, email, existing if reset else None, emails, every_step)
         except ScenarioError as error:
             raise CommandError(str(error)) from error
         finish()
         self.stdout.write(f"Added \"{practice.PROJECT['name']}\" to {user.username}, connected to {email}.")
+        if every_step:
+            self.stdout.write(f"Added \"{practice_clinic.PROJECT['name']}\" too. Switch to it with Project, at the top left.")
         colleague = practice.COLLEAGUE
         self.stdout.write(
             f"Your colleague {colleague['display_name']} is a member. Sign in as {colleague['username']} "
@@ -61,9 +68,9 @@ class Command(BaseCommand):
             self.stdout.write(f"Delivered {delivered} practice emails, {where}.")
 
     @transaction.atomic
-    def seed(self, user, email, old, emails):
+    def seed(self, user, email, old, emails, every_step):
         if old is not None:
-            # Only this account's practice project, and only in development (checked above). Emails before the
+            # Only this account's practice projects, and only in development (checked above). Emails before the
             # project, as each email holds on to the project's mailbox.
             # Published versions are protected from deletion in the app, so they go first, then the drafts.
             Publication.objects.filter(project__in=old).delete()
@@ -91,6 +98,8 @@ class Command(BaseCommand):
         scenario.load()
         # Contract dates, issues, payments and one card of every kind, so each can be tried by hand.
         seed_tracking(user, project, scenario.events, noor)
+        if every_step:
+            practice_clinic.seed(user, noor)
         return deliver(user, project, mailbox, scenario.events, emails, colleague=theirs) if emails != "none" else 0
 
     def colleague(self, user):
