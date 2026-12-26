@@ -158,7 +158,7 @@ class ItemSerializer(serializers.ModelSerializer):
                     "event_title": suggestion.event.title if suggestion.event else None,
                     "title": suggestion.payload.get("title", ""), "description": suggestion.payload.get("description", ""),
                     "occurred_on": suggestion.payload.get("occurred_on"),
-                    "events": _suggested_events(suggestion),
+                    "events": _suggested_events(suggestion), "is_variation": bool(suggestion.payload.get("is_variation")),
                 }
         return None
 
