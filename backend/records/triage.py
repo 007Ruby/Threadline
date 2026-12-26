@@ -111,14 +111,14 @@ def _payment_list(project):
     return keyed, "\n".join(lines) or "No payments yet."
 
 
-def _email_text(item):
+def email_text(item, limit=MAX_EMAIL_CHARS):
     detail = getattr(item, "email", None)
     people = detail.from_to_cc if detail else {}
     attachments = ", ".join(people.get("attachments", [])) or "none"
     # The letter is often the attachment, so its text is read too.
     return (
         f"From: {people.get('from', '')}\nTo: {', '.join(people.get('to', []))}\nDate: {item.occurred_at.date()}\n"
-        f"Subject: {item.title}\nAttachments: {attachments}\n\n{item_text(item, MAX_EMAIL_CHARS)}"
+        f"Subject: {item.title}\nAttachments: {attachments}\n\n{item_text(item, limit)}"
     )
 
 
@@ -256,7 +256,7 @@ def _ask(item, provider, relevant_only):
     keyed, events = _event_list(item.project, item.owner)
     payment_keys, payments = _payment_list(item.project)
     keyed.update(payment_keys)
-    prompt = f"<events>\n{events}\n</events>\n\n<payments>\n{payments}\n</payments>\n\n<email>\n{_email_text(item)}\n</email>"
+    prompt = f"<events>\n{events}\n</events>\n\n<payments>\n{payments}\n</payments>\n\n<email>\n{email_text(item)}\n</email>"
     try:
         reply = provider.complete(INSTRUCTIONS + (RELEVANT_ONLY if relevant_only else ""), prompt)
     except AIServiceError:
@@ -286,7 +286,7 @@ def _save(item, fields):
     return suggestion
 
 
-def _phishing_check(item):
+def phishing_check(item):
     detail = getattr(item, "email", None)
     if detail is None or detail.direction != "received":
         return ""
@@ -302,7 +302,7 @@ def suggest_placement(item, provider=None, relevant_only=False):
     """Suggest an existing event, a new event or Not relevant for one inbox item."""
     provider = provider or _available_provider()
     # Checked first: a phishing email can quote real project details to look like it belongs somewhere.
-    flagged = _phishing_check(item)
+    flagged = phishing_check(item)
     fields = (
         _from_thread(item) or (None if flagged else _from_references(item) or _from_payment(item))
         or _ask(item, provider, relevant_only) or _fallback(item, provider)
@@ -311,6 +311,13 @@ def suggest_placement(item, provider=None, relevant_only=False):
         fields = _never_an_event(item) or fields
     reason = flagged or fields.pop("phishing", "")
     if reason and not relevant_only:
-        _flag(item, reason)
-        fields = {"type": AISuggestion.Type.NOT_RELEVANT, "reason": f"Looks like phishing: {reason}"}
+        return set_aside(item, phishing=reason)
     return _save(item, fields)
+
+
+def set_aside(item, reason="", phishing=""):
+    """Put an email in Not relevant, saying why. One that looks like phishing carries a warning too."""
+    if phishing:
+        _flag(item, phishing)
+        reason = f"Looks like phishing: {phishing}"
+    return _save(item, {"type": AISuggestion.Type.NOT_RELEVANT, "reason": reason})

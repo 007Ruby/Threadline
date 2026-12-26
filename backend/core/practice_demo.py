@@ -228,10 +228,10 @@ def deliver(user, project, mailbox, events, mode, colleague=None):
     for number, (spec, whose, sent) in enumerate(order):
         at = start + timedelta(hours=2 * number)
         if whose == "ruby":
-            item, _ = receive_email(mailbox, _raw(project, mailbox.address, spec, at, sent))
+            item, _ = receive_email(mailbox, _raw(project, mailbox.address, spec, at, sent), project=project)
             owner = user
         else:
-            item, _ = receive_email(colleague, _noor_raw(project, colleague, mailbox, spec, at))
+            item, _ = receive_email(colleague, _noor_raw(project, colleague, mailbox, spec, at), project=project)
             owner = colleague.user
         received[spec["key"]] = item
         if mode == "filed":

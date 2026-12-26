@@ -5,6 +5,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from core.background import finish
 from projects.models import MailboxConnection
 from records.mail_sync import MailSyncError, connect, sync_mailbox
 
@@ -33,6 +34,7 @@ class Command(BaseCommand):
         while True:
             self.check_mailboxes(username, password, mailboxes)
             if once:
+                finish()  # The AI may still be choosing projects.
                 return
             time.sleep(max(every, 10))
 

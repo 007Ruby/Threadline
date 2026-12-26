@@ -183,6 +183,7 @@ def file_item(actor, item, events, private=None):
     for event in added:
         ItemEventLink.objects.create(item=item, event=event, linked_by=actor)
     item.not_relevant = False
+    item.project_unsure = False  # Its events belong to a project, so that question is answered.
     item.save()
     # Agreeing means choosing exactly the events the AI named; any change counts as a correction.
     _decide(actor, _open_placements(item), lambda suggestion: suggested_event_ids(suggestion) == set(chosen))

@@ -64,3 +64,14 @@ test("an email cited by published work can't be moved", async () => {
   await userEvent.selectOptions(screen.getByLabelText("Project"), "p2");
   expect(await screen.findByRole("alert")).toHaveTextContent("This email can't be moved: Cited by Claim (published version 1).");
 });
+
+test("an email for none of your projects can be set aside from Choose a project", async () => {
+  const api = stub([item({ tab: "choose_project", project_id: "p2" })], [PROJECT, other], {
+    "POST /api/projects/p2/items/i1/not-relevant/": {},
+  });
+  renderInProject(<InboxPage />);
+  await userEvent.click(await screen.findByRole("button", { name: /Crane TC-1/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Not relevant" }));
+  expect(api.sent("POST /api/projects/p2/items/i1/not-relevant/")).toHaveLength(1);
+  expect(await screen.findByText("Marked “Crane TC-1” not relevant.")).toBeInTheDocument();
+});

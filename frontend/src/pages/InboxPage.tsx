@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, usePayments, useProjectMutation } from "../api/queries";
 import { Attachments } from "./inbox/Attachments";
 import { ResponseActions } from "./inbox/ResponseActions";
+import { NoProject } from "./inbox/NoProject";
 import { ProjectMove } from "./inbox/ProjectMove";
 import { References } from "../app/References";
 import { ItemPlacement, filedEvents, suggestedEvents, type PlacementCommands } from "./inbox/ItemPlacement";
@@ -221,8 +222,11 @@ export function InboxPage() {
               <References references={selected.references} />
               <p className="prewrap reader-text">{selected.body || "No details were added."}</p>
               {selected.tab === "choose_project" || (selected.project_id && selected.project_id !== project.id) ? (
-                // Waiting for a project, or a Not relevant email from another project: choosing its project is the only step.
-                <ProjectMove item={selected} onMoved={afterDecision} ask />
+                // Waiting for a project, or a Not relevant email from another project: its project comes first.
+                <>
+                  <ProjectMove item={selected} onMoved={afterDecision} ask />
+                  {selected.tab === "choose_project" && <NoProject item={selected} onDone={afterDecision} commands={commands} />}
+                </>
               ) : (
                 <>
                   <ResponseActions item={selected} />

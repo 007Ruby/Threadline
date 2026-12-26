@@ -11,6 +11,7 @@ from django.utils import timezone
 from accounts.models import User
 from drafting.models import Draft, Publication
 from core import practice_data as practice
+from core.background import finish
 from core.practice_demo import deliver
 from core.practice_tracking import seed as seed_tracking
 from core.scenario import Scenario, ScenarioError, load_contract
@@ -48,6 +49,7 @@ class Command(BaseCommand):
             delivered = self.seed(user, email, existing if reset else None, emails)
         except ScenarioError as error:
             raise CommandError(str(error)) from error
+        finish()
         self.stdout.write(f"Added \"{practice.PROJECT['name']}\" to {user.username}, connected to {email}.")
         colleague = practice.COLLEAGUE
         self.stdout.write(
