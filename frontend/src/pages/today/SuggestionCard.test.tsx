@@ -89,3 +89,20 @@ test("Start the notice opens the draft straight away", async () => {
   expect(await screen.findByText("Draft page")).toBeInTheDocument();
   expect(api.sent(`POST ${P}/events/e1/drafts/`)).toEqual([{ kind: "notice" }]);
 });
+
+test("the email it's about is in view, linked to where it's filed, with its words", async () => {
+  stubApi({});
+  renderInProject(<SuggestionCard card={card({ clause: null })} />);
+  expect(await screen.findByRole("link", { name: "TC-1 gearbox failed" })).toHaveAttribute("href", "/events/e1?item=i1");
+  expect(screen.getByText("slewing gearbox failed")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Why?" })).not.toBeInTheDocument(); // Nothing more to say.
+});
+
+test("other emails behind a card are under Why?", async () => {
+  stubApi({});
+  const second = { item_id: "i2", title: "TC-1 still down", date: "2026-12-12", quote: "still out of service", link: "/?item=i2" };
+  renderInProject(<SuggestionCard card={card({ sources: [...card().sources, second] })} />);
+  expect(screen.queryByRole("link", { name: "TC-1 still down" })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
+  expect(screen.getByRole("link", { name: "TC-1 still down" })).toHaveAttribute("href", "/?item=i2");
+});
