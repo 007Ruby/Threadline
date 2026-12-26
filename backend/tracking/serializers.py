@@ -16,6 +16,9 @@ def contract_date_data(date):
         "counted_from": date.counted_from or rule.start, "counted_from_label": STARTS[date.counted_from or rule.start],
         "clause": date.clause,
         "confirmed_by": _person(date.confirmed_by), "confirmed_at": date.confirmed_at, "entered_by_hand": date.entered_by_hand,
+        # A person's own number of days, where the contract gives none.
+        "target": {"days": date.target[0], "basis": date.target[1], "by": date.set_by} if date.target else None,
+        "can_target": date.rule not in contract_dates.NO_TARGET,
         "asked_by": _person(date.asked_by), "asked_at": date.asked_at,
         "suggested": None,
     }

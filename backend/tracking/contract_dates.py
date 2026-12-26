@@ -14,6 +14,7 @@ from records.models import Deadline
 from tracking.models import ContractDate
 from tracking.rules import BY_KEY, RULES, STARTS
 
+NO_TARGET = ("suspension_notice", "termination_notice")
 FIELDS = ("state", "period_days", "day_basis", "counted_from")
 
 
@@ -38,22 +39,34 @@ def status(date):
 
 
 def _differs(date, values, current=None):
-    """Whether a reading differs from the date's values, or from the ones given."""
+    """Whether a reading of the contract differs from the date's, or from the values given. A target isn't a reading."""
     if not values:
         return False
     current = current or {field: getattr(date, field) for field in FIELDS}
+    if values.get("state", current["state"]) != current["state"]:
+        return True
+    if current["state"] != ContractDate.State.PERIOD:
+        return False
     return any(values.get(field) != current[field] for field in FIELDS if field in values)
 
 
-def clean(values):
-    """Check a person's values. A period needs a number of days; the other states have none."""
+def _days(value):
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 < value <= 3650:
+        raise ValidationError({"period_days": "Enter the number of days, from 1 to 3650."})
+    return value
+
+
+def clean(values, rule=None):
+    """Check a person's values. A period needs a number of days. Otherwise a number is only a person's own target.
+
+    Notices before suspending or terminating never take a target: acting on a guess there can break the contract.
+    """
     state = values.get("state")
     if state not in ContractDate.State.values:
         raise ValidationError({"state": "Choose a fixed period, no fixed period, or not found."})
     days = values.get("period_days")
-    if state == ContractDate.State.PERIOD:
-        if not isinstance(days, int) or isinstance(days, bool) or not 0 < days <= 3650:
-            raise ValidationError({"period_days": "Enter the number of days, from 1 to 3650."})
+    if state == ContractDate.State.PERIOD or (days is not None and rule not in NO_TARGET):
+        days = _days(days)
     else:
         days = None
     basis = values.get("day_basis") or ContractDate.DayBasis.CALENDAR
@@ -130,6 +143,13 @@ def _check_change_allowed(actor, date):
         raise PermissionDenied("Only a project manager can change a confirmed contract date. Ask a manager.")
 
 
+def _source(date):
+    """Where the AI read it: (chunk, label, quote)."""
+    chunk = date.suggested.get("chunk_id")
+    return (chunk if chunk and ContractChunk.objects.filter(pk=chunk).exists() else None,
+            date.suggested.get("label", "")[:300], date.suggested.get("quote", ""))
+
+
 @transaction.atomic
 def agree(actor, project, rule, preview=False):
     """Accept the AI's reading. The first time, anyone may; a change to a confirmed rule needs a manager."""
@@ -137,13 +157,12 @@ def agree(actor, project, rule, preview=False):
     if not date.suggested:
         raise ValidationError({"detail": "There's nothing to agree to yet. Enter the period by hand."})
     _check_change_allowed(actor, date)
-    values = clean(date.suggested)
+    values = clean({**date.suggested, "period_days": date.suggested.get("period_days")}, rule)
+    if date.target and values["state"] != ContractDate.State.PERIOD:
+        values["period_days"], values["day_basis"] = date.target  # A person's own target outlives a new reading.
     if preview:
         return {"moves": moves(date, values) if date.confirmed else []}
-    chunk = date.suggested.get("chunk_id")
-    source = (chunk if chunk and ContractChunk.objects.filter(pk=chunk).exists() else None,
-              date.suggested.get("label", "")[:300], date.suggested.get("quote", ""))
-    return _confirm(actor, date, values, by_hand=False, source=source)
+    return _confirm(actor, date, values, by_hand=False, source=_source(date))
 
 
 @transaction.atomic
@@ -164,12 +183,14 @@ def edit(actor, project, rule, values, preview=False):
     if not can_manage(actor, project):
         raise PermissionDenied("Only a project manager can edit contract dates. Ask a manager.")
     date = row(project, rule)
-    values = clean(values)
+    values = clean(values, rule)
     if preview:
         return {"moves": moves(date, values) if date.confirmed else []}
-    if date.suggested.get("quote") and not _differs(date, date.suggested, values):
-        return agree(actor, project, rule)
-    return _confirm(actor, date, values, by_hand=True)
+    if date.suggested and not _differs(date, date.suggested, values):
+        return _confirm(actor, date, values, by_hand=False, source=_source(date))
+    # Setting a target leaves what the contract says, and where it says it, as they were.
+    same = date.confirmed and not _differs(date, values)
+    return _confirm(actor, date, values, by_hand=date.entered_by_hand if same else True)
 
 
 @transaction.atomic
@@ -186,3 +207,20 @@ def for_due_date(project, rule):
     """The confirmed (days, basis) for a new due date, or None when nobody has confirmed the rule."""
     date = ContractDate.objects.filter(project=project, rule=rule).first()
     return date.usable_period if date else None
+
+
+def target_for(project, rule, start):
+    """A person's own target for something the contract sets no time for: {"on", "days", "basis", "by"}, or None."""
+    date = ContractDate.objects.filter(project=project, rule=rule).select_related("confirmed_by").first()
+    if date is None or date.target is None or start is None:
+        return None
+    from records.dates import calculate_due_date
+
+    days, basis = date.target
+    return {"on": calculate_due_date(start, days, basis), "days": days, "basis": basis, "by": date.set_by}
+
+
+def is_confirmed(project, rule):
+    """Whether someone has settled what the contract says, with or without a number of days."""
+    date = ContractDate.objects.filter(project=project, rule=rule).first()
+    return bool(date and date.confirmed)

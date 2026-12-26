@@ -11,6 +11,8 @@ class ContractDate(ProjectOwnedModel):
 
     The confirmed fields are what due dates use. "suggested" holds the AI's reading of the contract, which a person
     agrees to or edits. A rule nobody has confirmed is never used to work out a date.
+
+    state is what the contract says. Where it gives no number, period_days can still hold a person's own target.
     """
 
     class State(models.TextChoices):
@@ -54,6 +56,17 @@ class ContractDate(ProjectOwnedModel):
         if not (self.confirmed and self.entered_by_hand):
             return None
         return self.confirmed_by.display_name or self.confirmed_by.username
+
+    @property
+    def target(self):
+        """(days, basis) someone set for themselves where the contract gives no number. A guide, so never late."""
+        if self.confirmed and self.state != self.State.PERIOD and self.period_days:
+            return self.period_days, self.day_basis
+        return None
+
+    @property
+    def set_by(self):
+        return (self.confirmed_by.display_name or self.confirmed_by.username) if self.confirmed else None
 
     @property
     def clause(self):

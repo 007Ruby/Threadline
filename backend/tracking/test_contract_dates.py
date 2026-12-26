@@ -69,8 +69,8 @@ def test_a_member_asks_a_manager(member_api, project, colleague):
 
 
 def test_states_without_days(manager_api, project):
-    row = manager_api.patch(URL.format(project.pk) + "notice/", {"state": "no_fixed_period", "period_days": 9}, format="json").json()
-    assert row["state"] == "no_fixed_period" and row["period_days"] is None
+    row = manager_api.patch(URL.format(project.pk) + "notice/", {"state": "no_fixed_period"}, format="json").json()
+    assert row["state"] == "no_fixed_period" and row["period_days"] is None and row["target"] is None
     row = manager_api.patch(URL.format(project.pk) + "rfi_reply/", {"state": "not_found"}, format="json").json()
     assert row["state"] == "not_found" and row["status"] == "confirmed"
 

@@ -336,7 +336,7 @@ def rule_needed(issue):
         rule = WARNING_RULES[issue.kind] if current == "countdown" else None
     else:
         rule = RULE_FOR_STEP.get(current) if issue.kind == Issue.Kind.NOTICE else ("rfi_reply" if current == "reply" else None)
-    if rule and contract_dates.for_due_date(issue.project, rule) is None:
+    if rule and not contract_dates.is_confirmed(issue.project, rule):
         return rule
     return None
 

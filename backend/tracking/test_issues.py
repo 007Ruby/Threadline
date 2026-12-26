@@ -41,10 +41,12 @@ def test_a_confirmed_period_gives_its_due_date(event, project, user):
     assert issue.deadlines.get(contract_rule="notice").due_date == date(2026, 12, 23)
 
 
-def test_no_confirmed_period_gives_no_date_and_asks(event, project, user):
-    ContractDate.objects.create(project=project, rule="notice", state="not_found", confirmed_by=user)
+def test_no_confirmed_period_gives_no_date_and_asks_once(event, project, user):
     issue = issues.start(user, event, Issue.Kind.NOTICE)
     assert not issue.deadlines.exists() and issues.data(issue)["rule_needed"] == "notice"
+    # Someone says the contract is silent. There's still no date, and it isn't asked again.
+    ContractDate.objects.create(project=project, rule="notice", state="not_found", confirmed_by=user)
+    assert not issue.deadlines.exists() and issues.data(issue)["rule_needed"] is None
 
 
 def test_confirming_the_rule_later_adds_the_waiting_date(event, project, user):
