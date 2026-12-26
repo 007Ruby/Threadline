@@ -109,3 +109,23 @@ test("it says when the contract is being read, and when the AI isn't set up", as
   renderInProject(<ContractDates />);
   expect(await screen.findByText("The AI isn't set up on this server, so dates need entering by hand.")).toBeInTheDocument();
 });
+
+test("where the contract is silent, a manager can add a target of their own", async () => {
+  const silent: ContractDate = { ...base, rule: "rfi_reply", label: "Reply to an RFI", status: "confirmed", state: "not_found", confirmed_by: "ruby", can_target: true, target: null };
+  const api = stubApi({
+    [`GET ${P}/contract-dates/`]: { dates: [silent], can_edit: true }, [`PATCH ${P}/contract-dates/rfi_reply/?preview=1`]: { moves: [] }, [`PATCH ${P}/contract-dates/rfi_reply/`]: silent,
+  });
+  renderInProject(<ContractDates />);
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  expect(screen.getByText(/A target is only your own reminder/)).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Your own target, in days (optional)"), "14");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`PATCH ${P}/contract-dates/rfi_reply/`)[0]).toMatchObject({ state: "not_found", period_days: 14 });
+});
+
+test("a target is never shown as the contract's", async () => {
+  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [{ ...confirmed, state: "no_fixed_period", target: { days: 7, basis: "calendar", by: "Ruby" } }], can_edit: true } });
+  renderInProject(<ContractDates />);
+  expect(await screen.findByText("No fixed period")).toBeInTheDocument();
+  expect(screen.getByText("Your own target: 7 days from becoming aware, set by Ruby.")).toBeInTheDocument();
+});
