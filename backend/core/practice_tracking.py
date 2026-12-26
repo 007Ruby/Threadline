@@ -28,6 +28,7 @@ T = AISuggestion.Type
 EXTRA_EVENTS = [
     "Hoarding damage on Al Reem Street (practice cards)", "Site access road closure (practice, closed)", "Level 3 slab pour delay (practice)",
     "South laydown area not handed over (practice)", "Gate 4 detour, claim agreed (practice)",
+    "Crane exclusion zone near the school, in dispute (practice)",
     "Road closed for utility works, claim rejected (practice)",
     "Balcony screens: claim",  # Opened from its variation, in practice_variations.py.
 ]
@@ -234,7 +235,7 @@ def seed(user, project, events, noor):
                                             chase_on=today, marked_by=user)
     waiting.save()
     practice_variations.seed(user, project, events)
-    practice_disputes.seed(user, project)
+    practice_disputes.seed(user, project, _clause)
     # Payments. IPC 7: certified short, with refused work and no tax invoice yet.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")
     _sent(noor, statement7, SentRecord.Kind.STATEMENT, payment=seven, title="Interim Statement No. 7")
