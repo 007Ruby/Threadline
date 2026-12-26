@@ -545,10 +545,17 @@ a.bin-title:hover { color: var(--line); }
 
 /* Writing, and the two serious notices on a payment. */
 .write-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
-.warning-notice { display: inline-flex; align-items: center; }
-.tip-button { width: 1.6rem; height: 1.6rem; padding: 0; border: 1.5px solid var(--edge); border-radius: 50%; background: none; color: var(--line); font-size: 0.9375rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.with-help { display: inline-flex; align-items: center; gap: 2px; }
+/* A question mark that explains the words beside it. The text inside starts afresh, whatever it sits in. */
+.help { position: relative; display: inline-flex; margin-left: 0.4rem; vertical-align: middle; }
+.help-pop { position: absolute; z-index: 20; top: 100%; left: -0.75rem; width: max-content; max-width: min(21rem, calc(100vw - 2rem)); margin-top: 6px; padding: 0.9rem 1.1rem; border-radius: var(--radius); background: var(--sheet); box-shadow: 0 0 0 1px var(--edge), 0 10px 30px rgb(11 31 63 / 0.16); color: var(--ink); font-size: 0.9375rem; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-align: left; white-space: normal; }
+.help-pop::before { content: ""; position: absolute; inset: -8px 0 auto; height: 8px; }
+.next-title { display: flex; align-items: center; }
+.tip-button { position: relative; width: 1.35rem; height: 1.35rem; padding: 0; border: 1.5px solid var(--edge); border-radius: 50%; background: none; color: var(--line); font-size: 0.8125rem; font-weight: 700; line-height: 1; cursor: help; }
+/* Small to look at, large enough to tap. */
+.tip-button::after { content: ""; position: absolute; inset: -11px; }
 .tip-button:hover, .tip-button[aria-expanded="true"] { border-color: var(--ink); color: var(--ink); }
-.contract-tip, .soft-panel { max-width: 40rem; padding: 1rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
+.soft-panel { max-width: 40rem; padding: 1rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
 
 /* One event or payment: a page of its own, with room around each part. */
 .record-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -567,7 +574,7 @@ a.bin-title:hover { color: var(--line); }
 .next-item { display: grid; gap: 8px; }
 .next-item h3 { font-size: 1.1875rem; line-height: 1.3; font-weight: 700; }
 .next-item > p { max-width: 38em; color: var(--ink-soft); }
-.next-list > :first-child > h3 { font-size: 1.6875rem; line-height: 1.2; letter-spacing: -0.02em; }
+.next-list > :first-child h3 { font-size: 1.6875rem; line-height: 1.2; letter-spacing: -0.02em; }
 .next-list > * + * { margin-top: 1.75rem; padding-top: 1.75rem; border-top: 1px solid var(--sky); }
 .next-item > .card-source { padding-left: 0.9rem; border-left: 3px solid var(--sky); color: var(--ink); }
 .card-source q { color: var(--ink-soft); }
