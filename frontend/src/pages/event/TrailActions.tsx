@@ -14,7 +14,7 @@ export const DOCUMENT_KINDS: Record<string, string> = {
 };
 /** What a payment's emails and documents can be marked as. */
 export const PAYMENT_DOCUMENTS: Record<string, string> = {
-  statement: "Statement", invoice: "Tax invoice", notice: "Notice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
+  statement: "Statement", invoice: "Tax invoice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
 };
 const METHODS: Record<string, string> = { email: "Email", letter: "Letter", hand: "By hand", portal: "Project portal", other: "Other" };
 export const EVENT_MILESTONES: Record<string, string> = {

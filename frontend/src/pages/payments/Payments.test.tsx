@@ -161,7 +161,7 @@ test("both serious notices are always there, with nothing due and nothing late",
 test("its emails and notes are on the thread, and can be marked as payment documents", async () => {
   open(detail({ timeline: [{ id: "m1", kind: "email", direction: "sent", party: "Layla Nasser <l@engineer.example>", date: "2026-11-14", title: "Interim Statement No. 7", body: "Attached.", responds_to_id: null, status: null, files: [] }] }));
   await userEvent.click(await screen.findByRole("button", { name: /14 November · Sent to Layla Nasser Interim Statement No. 7/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Mark as a statement, invoice or notice" }));
+  await userEvent.click(screen.getByRole("button", { name: "Mark as a statement or invoice" }));
   expect(within(screen.getByLabelText("What it was")).getAllByRole("option").map((option) => option.textContent)).toContain("Tax invoice");
 });
 

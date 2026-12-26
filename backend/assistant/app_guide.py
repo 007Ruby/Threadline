@@ -74,7 +74,7 @@ Payments
   month appears by itself after the first, whether or not the contract gives a day for the statement; "Add" adds the
   first one, or an earlier one.
 - Each payment has its own page: how far it's got (Statement sent, Certified, Tax invoice, Paid), What's next, and
-  what's happened. Its emails and notices belong to the payment itself, not to an event: file them under
+  what's happened. Its emails belong to the payment itself, not to an event: file them under
   the payment in the Inbox.
 - Due dates count from whatever the contract says, often the day the Engineer received the statement. If that was
   later than the day it was sent, "Change date" records it.
@@ -90,6 +90,7 @@ Payments
   Refused work can be asked for again next month, claimed or accepted. "Claim it" opens an event linked to the payment,
   with its records already in it and a notice as the next step. The event says "Came from the October 2026 payment", and
   the payment links to the event.
+- Any other notice or claim is on an event, never on a payment, so it always has its next steps and due dates.
 - "Notice of suspension" and "Notice of termination" are always on a payment, under "If you aren't paid", and only
   there. They're never suggested. Picking one shows where this payment stands, the notice the contract asks for, or that
   it has no such clause, with a link, and that the clause can set other conditions first. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you
