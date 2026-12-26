@@ -134,7 +134,7 @@ def _steps(variation, user, base, current):
         yield item(f"{variation.pk}-money", "in_payments", f"{variations.figures(variation, variation.agreed_amount, None)} to be paid with a month's work",
                    "Once the work is done, include it in that month's statement. Payments reminds you when the next one is due.", waiting=True, short=f"{variation.title}: to be paid", **base)
     if current == "finish":
-        rest = " The rest goes on in its event." if variations.claim_event(variation) else ""
+        rest = " The rest goes on in its event." if variations.claimed(variation) else ""
         yield item(f"{variation.pk}-finish", "finish", "Close this variation?", f"There's nothing left to do here.{rest}", short=f"{variation.title}: close it", **base)
     for issue in variation.file.issues.filter(kind=Issue.Kind.QUESTION, outcome="").select_related("event", "rfi").order_by("created_at"):
         for step in _question_steps(issue, user):
@@ -152,6 +152,14 @@ def for_variation(variation, user):
         return {"items": [], "settled": []}
     settled = [{"issue_id": str(i.pk), "label": i.get_outcome_display(), "on": i.settled_on, "kind": i.kind} for i in variation.file.issues.exclude(outcome="").order_by("settled_on")]
     return {"items": sorted(steps(variation, user), key=order), "settled": settled}
+
+
+def dates(project, user, first, last):
+    """Each dated step in the range, for the calendar. Due dates kept as deadlines are already there."""
+    for variation in variations.for_filing(project):
+        for step in _steps(variation, user, {"variation": variation_ref(variation)}, variations.stage(variation)):
+            if step["due_date"] and not step["deadline_id"] and first <= step["due_date"] <= last:
+                yield variation, step, step["why"]
 
 
 def for_variations(project, user):

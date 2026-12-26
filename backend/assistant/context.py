@@ -63,6 +63,7 @@ class ContextBuilder:
             self._contract(question),
             self._events_overview(),
             self._payments(),
+            self._variations(),
             self._event_records(question, attached_event_ids),
             self._inbox(),
             self._statements(),
@@ -134,6 +135,20 @@ class ContextBuilder:
                 f"refused {payments.refused_amount(payment)}. {due or 'No due dates yet'}."
             )
         return f"<payments>\nAmounts in {self.project.currency}.\n" + "\n".join(lines) + "\n</payments>" if lines else ""
+
+    def _variations(self):
+        """Each change to the work with what's recorded on it and its due dates, worked out by code."""
+        from tracking import variations
+        from tracking.models import Variation
+
+        lines = []
+        for variation in Variation.objects.filter(project=self.project, file__binned_at__isnull=True).select_related("file", "event", "asked_for_in").order_by("-created_at"):
+            key = self._add("E", kind="event", label=variation.title, event_id=str(variation.file_id))
+            self.event_keys = {**getattr(self, "event_keys", {}), variation.file_id: key}
+            found = {name: variations.explain(variation, rule) for name, rule in (("price", "variation_price"), ("the Engineer's answer", "variation_reply"), ("notice", "notice"))}
+            due = ", ".join(f"{name} due {why['due']}" for name, why in found.items() if why)
+            lines.append(f"[{key}] {variations.words(variation)} {due or 'No due dates yet'}.")
+        return "<variations>\n" + "\n".join(lines) + "\n</variations>" if lines else ""
 
     def _event_records(self, question, attached_event_ids):
         attached = list(Event.objects.filter(project=self.project, pk__in=list(attached_event_ids), binned_at__isnull=True))

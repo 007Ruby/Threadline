@@ -9,8 +9,8 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records.models import Event, ItemEventLink
-from tracking import contract_dates, payments
-from tracking.models import Milestone, Payment, SentRecord, Variation
+from tracking import contract_dates, issues, payments
+from tracking.models import Issue, Milestone, Payment, SentRecord, Variation
 
 Answer = Variation.Answer
 CHANGEABLE = ("title", "reference", "description", "instructed_on")
@@ -30,8 +30,14 @@ def confirmation(variation):
 
 
 def claim_event(variation):
-    """The event protecting or claiming the rest, unless it's in the Bin."""
+    """The event linked to it, unless it's in the Bin."""
     return variation.event if variation.event_id and variation.event.binned_at is None else None
+
+
+def claimed(variation):
+    """The linked event once it follows a notice. One that only holds an RFI protects nothing yet."""
+    event = claim_event(variation)
+    return event if event is not None and event.issues.filter(kind=Issue.Kind.NOTICE).exists() else None
 
 
 def starts(variation):
@@ -49,7 +55,7 @@ def stage(variation):
     """What it's waiting for. Steps can happen in any order, so each is judged on what's recorded, not the one before."""
     if variation.closed_on:
         return "closed"
-    if variation.answer == Answer.LESS and not variation.rest_accepted and claim_event(variation) is None:
+    if variation.answer == Answer.LESS and not variation.rest_accepted and claimed(variation) is None:
         return "decide"
     if variation.answer:
         return "statement" if owed(variation) and variation.asked_for_in_id is None else "finish"
@@ -65,12 +71,12 @@ def owed(variation):
 
 def status(variation):
     """One plain phrase for the list. Worked out, never typed."""
-    current, claimed = stage(variation), claim_event(variation)
+    current = stage(variation)
     if current == "closed":
         return "Closed"
     if current == "decide":
         return "Not agreed"
-    if variation.answer == Answer.LESS and claimed:
+    if variation.answer == Answer.LESS and claimed(variation):
         return "Not agreed, claimed in an event"
     return {
         "verbal": "Not in writing yet", "price": "Price not sent", "answer": "With the Engineer, to agree the price and time",
@@ -80,7 +86,7 @@ def status(variation):
 
 def unanswered_notice(variation):
     """Whether a notice may still be needed: nothing's agreed, and nobody said it costs no time or needs none."""
-    return not (variation.answer or variation.closed_on or variation.notice_not_needed or variation.asked_days == 0 or claim_event(variation))
+    return not (variation.answer or variation.closed_on or variation.notice_not_needed or variation.asked_days == 0 or claimed(variation))
 
 
 # Recording ---------------------------------------------------------------------------------------------------------
@@ -235,10 +241,12 @@ def need_notice(actor, variation, needed):
 @transaction.atomic
 def claim(actor, variation):
     """The event that protects or claims the rest, made on first use, with its notice as the next step."""
-    if claim_event(variation) is None:
+    aware_on = variation.answered_on if variation.answer else variation.instructed_on
+    if claim_event(variation) is not None:
+        issues.start(actor, variation.event, Issue.Kind.NOTICE, aware_on=aware_on)  # Already there, or added to it.
+    else:
         from tracking.linked_claims import open_claim
 
-        aware_on = variation.answered_on if variation.answer else variation.instructed_on
         variation.event = open_claim(actor, variation.project, variation.file, title=f"{variation.title}: claim", description=variation.description, aware_on=aware_on)
         _save(actor, variation, "claimed", event=variation.event_id)
     return variation.event
@@ -293,28 +301,28 @@ def figures(variation, amount, days):
 
 def words(variation):
     """Everything recorded, in one plain paragraph, for the chatbot and the drafts."""
-    sent, claimed = price(variation), claim_event(variation)
+    sent, event = price(variation), claimed(variation)
     said = [f"{variation.reference + ': ' if variation.reference else ''}{variation.title}: {status(variation)}.",
             f"Instructed on {variation.instructed_on or 'a day not recorded'}, {'in writing' if variation.in_writing else 'verbally only'}."]
     if sent:
         said.append(f"Price sent on {sent.sent_on}, asking for {figures(variation, variation.asked_amount, variation.asked_days) or 'an amount not recorded'}.")
     if variation.answer:
         said.append(f"The Engineer answered on {variation.answered_on}, agreeing {figures(variation, variation.agreed_amount, variation.agreed_days) or 'nothing'}.")
-    if claimed:
-        said.append(f"The rest is followed in the event “{claimed.title}”.")
+    if event:
+        said.append(f"What isn't agreed is followed in the event “{event.title}”.")
     if variation.asked_for_in_id:
         said.append(f"Its money is in the {variation.asked_for_in.title}.")
     return " ".join(said)
 
 
 def data(variation, full=False):
-    sent, claimed = price(variation), claim_event(variation)
+    sent, event = price(variation), claim_event(variation)
     result = {
         "id": str(variation.pk), "title": variation.title, "reference": variation.reference, "description": variation.description, "file_id": str(variation.file_id),
         "instructed_on": variation.instructed_on, "in_writing": variation.in_writing, "stage": stage(variation), "status": status(variation),
         "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if sent else None},
         "answer": variation.answer or None, "agreed": {"amount": variation.agreed_amount, "days": variation.agreed_days, "on": variation.answered_on},
-        "event": {"id": str(claimed.pk), "title": claimed.title} if claimed else None, "closed_on": variation.closed_on,
+        "event": {"id": str(event.pk), "title": event.title} if event else None, "closed_on": variation.closed_on,
         "payment": {"id": str(variation.asked_for_in_id), "month": f"{variation.asked_for_in.month:%B %Y}"} if variation.asked_for_in_id else None,
     }
     if full:

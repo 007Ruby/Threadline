@@ -15,7 +15,7 @@ from tracking import contract_dates, issues, payments, suggestions, variations
 from tracking import why as why_date
 from tracking.checks import check_event
 from tracking.linked_claims import aware_words
-from tracking.moving import blocker, likely_payment, looks_like_payment
+from tracking.moving import blocker, likely_payment, looks_like_payment, looks_like_variation
 from tracking.models import Issue, Payment, PaymentLine
 
 T = AISuggestion.Type
@@ -209,6 +209,10 @@ def for_event(event, user):
                             "Each month's payment has its own page, with its amounts and due dates. Its emails would move there with it.",
                             choices=[{"id": str(p.pk), "month": f"{p.month:%B %Y}"} for p in Payment.objects.filter(project=event.project).order_by("-month")],
                             payment_id=str(likely.pk) if likely else None))
+    if can_manage(user, event.project) and looks_like_variation(event):
+        stays = "Its notice and claim stay here, linked to it." if blocker(event) else "Its records move there with it."
+        entries.append(item("variation", "is_variation", "Is this a change to the work?",
+                            f"A variation has its own page, for its price, the Engineer's answer and when it's paid. {stays}"))
     if found and not open_issues and event.status == "open" and not cards:
         entries.append(item("close", "close", "Close this event?", "Everything here is settled."))
     return {
