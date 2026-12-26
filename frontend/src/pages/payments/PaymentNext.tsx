@@ -5,11 +5,11 @@ import type { NextStep, PaymentDetail, PaymentStep } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
-import { dayLabel, daysUntil, toIso } from "../../data/dates";
+import { dayLabel, daysUntil } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
 import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
-import { IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
+import { InvoiceForm, IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
 export function usePaymentAction(paymentId: string) {
   const project = useProject();
@@ -103,7 +103,8 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       )}
       {panel === "main" && step.kind === "money" && <ReceivedForm paymentId={payment.id} onDone={close} />}
       {panel === "main" && step.kind === "invoice" && (
-        <DateForm label="Date sent" initial={toIso(new Date())} save="Save" pending={act.isPending} onSave={(day) => act.mutate({ action: "invoice", body: { sent_on: day } }, { onSuccess: close })} />
+        <InvoiceForm suggested={payment.invoice?.suggested ?? null} certified={payment.certified} pending={act.isPending}
+          onSave={({ on, ...invoice }) => act.mutate({ action: "invoice", body: { sent_on: on, ...invoice } }, { onSuccess: close })} />
       )}
       {(act.isError || issue.isError) && <Failed error={act.error ?? issue.error} />}
     </NextItem>

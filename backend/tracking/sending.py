@@ -68,4 +68,8 @@ def unmark(actor, sent):
     from tracking.issues import on_unsent
 
     on_unsent(sent)
+    if sent.kind == SentRecord.Kind.INVOICE and sent.payment_id:
+        # Without its invoice, what's owed is the certified amount again.
+        sent.payment.invoice_number, sent.payment.invoice_amount = "", None
+        sent.payment.save(update_fields=["invoice_number", "invoice_amount", "updated_at"])
     sent.delete()

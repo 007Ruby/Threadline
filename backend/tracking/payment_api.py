@@ -82,7 +82,7 @@ class PaymentActionView(ProjectAPIView):
         elif action == "explain":
             payments.explain_shortfall(request.user, payment, request.data.get("kind"))
         elif action == "invoice":
-            payments.record_invoice(request.user, payment, day("sent_on"), item)
+            payments.record_invoice(request.user, payment, day("sent_on"), item, request.data.get("number"), request.data.get("amount"))
         elif action == "invoice-needed":
             payments.need_invoice(request.user, payment, serializers.BooleanField().run_validation(request.data.get("needed")))
         elif action == "received":

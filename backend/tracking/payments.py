@@ -83,6 +83,30 @@ def received(payment):
     return sum((r.amount for r in payment.receipts.all()), ZERO)
 
 
+# VAT is added to construction work in the UAE and stated on the tax invoice. Elsewhere the person types the total.
+VAT_RATES = {"AED": Decimal("0.05")}
+
+
+def owed(payment):
+    """What the Employer owes for this payment: the tax invoice with its VAT, or the amount certified until there is one."""
+    return payment.invoice_amount if payment.invoice_amount is not None else payment.certified_amount
+
+
+def with_vat(payment):
+    """The total a tax invoice for the certified amount usually comes to. Only ever a starting figure in the form."""
+    if payment.certified_amount is None:
+        return None
+    return (payment.certified_amount * (1 + VAT_RATES.get(payment.project.currency, ZERO))).quantize(Decimal("0.01"))
+
+
+def invoice_words(payment):
+    """For the chatbot and the drafts: the invoice's number and total, or that there isn't one."""
+    if invoice(payment) is None:
+        return "no tax invoice sent"
+    total = f" for {payment.invoice_amount} including VAT" if payment.invoice_amount is not None else ""
+    return f"tax invoice {payment.invoice_number}".strip() + total
+
+
 def due_dates(payment):
     found = {"statement": "monthly_statement", "ipc": "ipc", "payment": "payment"}
     return {key: (explain(payment, rule) or {}).get("due") for key, rule in found.items()}
@@ -111,7 +135,7 @@ def status(payment, today=None):
     if current == "paid":
         return "Paid"
     if current == "waiting_payment" or (current == "tax_invoice" and payment.certified_amount):
-        if due["payment"] and due["payment"] < today and paid < (payment.certified_amount or ZERO):
+        if due["payment"] and due["payment"] < today and paid < (owed(payment) or ZERO):
             return "Overdue"
         if paid > ZERO:
             return "Part paid"
@@ -126,7 +150,7 @@ def overdue_amount(payment, today=None):
     due = due_dates(payment)["payment"]
     if payment.closed_on or not payment.certified_amount or due is None or due >= today:
         return ZERO
-    return max(payment.certified_amount - received(payment), ZERO)
+    return max(owed(payment) - received(payment), ZERO)
 
 
 def unexplained(payment):
@@ -253,9 +277,19 @@ def explain_shortfall(actor, payment, kind):
 
 
 @transaction.atomic
-def record_invoice(actor, payment, sent_on, item=None):
-    if invoice(payment) is not None:
-        return invoice(payment)
+def record_invoice(actor, payment, sent_on, item=None, number="", amount=None):
+    """The tax invoice went out. Called again, it corrects the number, the amount or the date."""
+    if amount not in (None, ""):
+        payment.invoice_amount = _amount(amount)
+    payment.invoice_number = str(number or "").strip()[:50] or payment.invoice_number
+    payment.save(update_fields=["invoice_amount", "invoice_number", "updated_at"])
+    record_audit(actor, "payment.invoiced", payment, number=payment.invoice_number, amount=str(payment.invoice_amount), sent_on=str(sent_on))
+    _reopen_if_short(actor, payment)
+    sent = invoice(payment)
+    if sent is not None:
+        sent.sent_on = sent_on
+        sent.save(update_fields=["sent_on", "updated_at"])
+        return sent
     from tracking.sending import mark_sent
 
     keep(actor, payment, item)
@@ -293,8 +327,8 @@ def record_receipt(actor, payment, received_on, amount, item=None):
 @transaction.atomic
 def close(actor, payment):
     """Ends only when the certified amount is in, and a person confirms it."""
-    if payment.certified_amount is None or received(payment) < payment.certified_amount:
-        raise ValidationError({"detail": "The certified amount hasn't all been received yet."})
+    if payment.certified_amount is None or received(payment) < owed(payment):
+        raise ValidationError({"detail": "It hasn't all been received yet."})
     payment.closed_by, payment.closed_on = actor, timezone.localdate()
     payment.save(update_fields=["closed_by", "closed_on", "updated_at"])
     Milestone.objects.create(project=payment.project, payment=payment, kind="paid", on_date=payment.closed_on, added_by=actor)
@@ -390,7 +424,7 @@ def reopen(actor, payment):
 
 def _reopen_if_short(actor, payment):
     """A payment can't stay closed as paid once a correction shows it wasn't."""
-    if payment.closed_on and received(payment) < (payment.certified_amount or ZERO):
+    if payment.closed_on and received(payment) < (owed(payment) or ZERO):
         reopen(actor, payment)
 
 
@@ -497,7 +531,7 @@ def data(payment, full=False):
     deductions = payment.lines.exclude(kind=PaymentLine.Kind.REFUSED)
     result = {
         "id": str(payment.pk), "month": payment.month, "month_label": f"{payment.month:%B %Y}",
-        "number": number(payment), "asked": payment.asked_amount, "certified": payment.certified_amount, "paid": received(payment),
+        "number": number(payment), "asked": payment.asked_amount, "certified": payment.certified_amount, "paid": received(payment), "owed": owed(payment),
         "status": status(payment), "stage": current, "overdue": overdue_amount(payment), "refused": refused_amount(payment),
         "due": {key: _words(value) for key, value in due.items()},
         "no_tax_invoice": current == "tax_invoice",
@@ -512,6 +546,7 @@ def data(payment, full=False):
             # When each step happened, for the line across the top.
             dates={"statement": sent.sent_on if sent else None, "statement_received": sent.received_on if sent else None,
                    "certified": payment.certified_on, "invoice": tax_invoice.sent_on if tax_invoice else None, "paid": payment.closed_on},
+            invoice={"number": payment.invoice_number, "amount": payment.invoice_amount, "suggested": with_vat(payment)},
             invoice_not_needed=payment.invoice_not_needed, event_title=payment.event.title if payment.event_id else None,
             deductions=[{"id": str(l.pk), "kind": l.kind, "label": l.get_kind_display(), "amount": l.amount} for l in deductions],
             refused_lines=[{"id": str(l.pk), "amount": l.amount, "decision": l.decision, "decision_label": l.get_decision_display()}

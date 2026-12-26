@@ -88,7 +88,7 @@ def _payment(file):
     return (
         f"<payment>\n{payment.title}: {payments.status(payment)}. Currency {payment.project.currency}. "
         f"Asked for {payment.asked_amount or 'not recorded'}, certified {payment.certified_amount or 'not yet'} on "
-        f"{payment.certified_on or 'no date'}, received {payments.received(payment)}, due {due or 'not known'}.\n</payment>"
+        f"{payment.certified_on or 'no date'}, {payments.invoice_words(payment)}, received {payments.received(payment)}, due {due or 'not known'}.\n</payment>"
     )
 
 

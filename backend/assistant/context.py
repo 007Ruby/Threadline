@@ -130,7 +130,7 @@ class ContextBuilder:
             due = ", ".join(f"{name} due {day}" for name, day in payments.due_dates(payment).items() if day)
             lines.append(
                 f"[{key}] {payment.title}: {payments.status(payment)}. Asked for {payment.asked_amount or 'not recorded'}, "
-                f"certified {payment.certified_amount or 'not yet'}, received {payments.received(payment)}, "
+                f"certified {payment.certified_amount or 'not yet'}, {payments.invoice_words(payment)}, received {payments.received(payment)}, "
                 f"refused {payments.refused_amount(payment)}. {due or 'No due dates yet'}."
             )
         return f"<payments>\nAmounts in {self.project.currency}.\n" + "\n".join(lines) + "\n</payments>" if lines else ""
