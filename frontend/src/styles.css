@@ -521,6 +521,8 @@ a.bin-title:hover { color: var(--line); }
 /* Suggestion cards, and what Today shows under the box. */
 .changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .today-extra { display: grid; gap: 0.6rem; margin-top: 3.5rem; }
+.small-update { display: grid; gap: 0.35rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+.small-update .next-actions { margin-top: 0.6rem; }
 .today-extra ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 
 /* The thread: down the side of a trail, and through the steps of a payment. */

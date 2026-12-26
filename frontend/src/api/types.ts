@@ -675,7 +675,7 @@ export interface TodayItem {
 
 export type SmallUpdate =
   | ({ kind: "suggestion" } & SuggestionCard)
-  | { kind: "filing"; id: string; item: { id: string; title: string }; event: EventRef };
+  | { kind: "filing"; id: string; reason?: string; item: { id: string; title: string; date?: string }; event: EventRef };
 
 export interface Today {
   items: TodayItem[];

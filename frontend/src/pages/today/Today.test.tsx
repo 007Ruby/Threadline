@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { TodayItem } from "../../api/types";
@@ -47,11 +47,14 @@ test("a quiet day says so, and a colleague's question still shows", async () => 
   expect(screen.getByRole("link", { name: "Open Contract dates" })).toHaveAttribute("href", "/settings?tab=contract-dates");
 });
 
-test("small updates are accepted together", async () => {
-  const api = show([], [{ kind: "filing", id: "f1", item: { id: "i9", title: "Minutes" }, event: { id: "e1", title: "Crane" } }], {
+test("an email to file names the email and the event, and files on yes", async () => {
+  const api = show([], [{ kind: "filing", id: "f1", reason: "It mentions EI-047.", item: { id: "i9", title: "Minutes", date: "2026-12-14" }, event: { id: "e1", title: "Crane" } }], {
     [`POST ${P}/items/i9/link/`]: {},
   });
   renderInProject(<TodayPage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Accept all" }));
+  const update = await screen.findByRole("article", { name: "File this email under “Crane”?" });
+  expect(within(update).getByRole("link", { name: "Minutes" })).toHaveAttribute("href", "/?item=i9");
+  expect(within(update).getByRole("link", { name: "Choose somewhere else" })).toHaveAttribute("href", "/?item=i9");
+  await userEvent.click(within(update).getByRole("button", { name: "Yes, file it" }));
   expect(api.sent(`POST ${P}/items/i9/link/`)).toEqual([{ event_id: "e1" }]);
 });

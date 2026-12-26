@@ -31,7 +31,8 @@ Today
 - Opens first. One link for each event and payment that needs someone, showing its most urgent thing, most urgent
   first. The first five show, and everything late always does; the rest are behind "Show more". Events and payments
   that need nothing, or are only waiting for someone else, aren't listed.
-- Small, low-risk updates are grouped below with one "Accept all".
+- Low-risk things Threadline noticed are below, under "updates to confirm". Each asks a yes or no question, shows the
+  email it's about, and says what yes changes.
 
 What's next
 - The pale blue box at the top of every event and payment. It holds the few things needed now, most urgent first, up to

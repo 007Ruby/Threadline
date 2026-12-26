@@ -144,6 +144,8 @@ def card(suggestion, user):
     due = due_date(suggestion)
     document = suggestion.payload.get("kind", "notice") if suggestion.type == T.MARK_SENT else None
     title = f"Is this your {DOCUMENT_WORDS.get(document, 'document')}?" if document else kind.title
+    if suggestion.type == T.RFI_ANSWERED and suggestion.issue and suggestion.issue.rfi:
+        title = f"Has “{suggestion.issue.rfi.title}” been answered?"  # Names it, so it's clear wherever it's shown.
     form = None
     if suggestion.type in PAYMENT_STEPS:
         title = kind.title % f"{suggestion.payment.month:%B}"

@@ -17,7 +17,8 @@ SHOWN = 5
 
 def _filing(suggestion):
     event_ids = suggestion.payload.get("event_ids") or ([str(suggestion.event_id)] if suggestion.event_id else [])
-    return {"kind": "filing", "id": str(suggestion.pk), "item": {"id": str(suggestion.item_id), "title": suggestion.item.title},
+    return {"kind": "filing", "id": str(suggestion.pk), "reason": suggestion.reason,
+            "item": {"id": str(suggestion.item_id), "title": suggestion.item.title, "date": suggestion.item.occurred_at.date()},
             "event": {"id": event_ids[0], "title": suggestion.event.title if suggestion.event else ""}}
 
 

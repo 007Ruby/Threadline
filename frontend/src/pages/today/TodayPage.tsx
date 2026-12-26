@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation, useToday } from "../../api/queries";
 import type { SmallUpdate, TodayItem } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
-import { dueWords } from "../../data/dates";
+import { useToast } from "../../app/Toast";
+import { dayLabel, dueWords } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { termForRow } from "../glossary/terms";
@@ -27,31 +27,57 @@ function row(item: TodayItem) {
   );
 }
 
-function label(update: SmallUpdate) {
-  return update.kind === "filing" ? `File “${update.item.title}” under ${update.event.title}` : `${update.title}: ${update.reason}`;
+/** What an update asks, the record it's about, and what saying yes changes. Nothing is left to "this". */
+function words(update: SmallUpdate) {
+  if (update.kind === "filing") {
+    return {
+      question: `File this email under “${update.event.title}”?`, yes: "Yes, file it",
+      record: { title: update.item.title, date: update.item.date, link: `/?item=${update.item.id}`, quote: "" }, why: update.reason,
+      effect: "Yes files it there, where everyone on the project can see it.",
+    };
+  }
+  const answered = update.edits.find((edit) => edit.key === "answered_on")?.value;
+  return {
+    question: update.title, yes: "Yes, it's answered", record: update.sources[0], why: "",
+    effect: `Yes marks it as answered${answered ? ` on ${dayLabel(answered)}` : ""}, so Threadline stops asking you to follow up.`,
+  };
 }
 
-/** Low-risk updates together, with one Accept all. Notices, claims, amounts and deadlines never come here. */
-function SmallUpdates({ updates }: { updates: SmallUpdate[] }) {
+/** One small update: a yes or no question, with the email it's about in view. */
+function SmallUpdateRow({ update }: { update: SmallUpdate }) {
   const project = useProject();
-  const acceptAll = useProjectMutation(project.id, async () => {
-    for (const update of updates) {
-      if (update.kind === "filing") await sendJson(projectPath(project.id, `items/${update.item.id}/link/`), "POST", { event_id: update.event.id });
-      else await sendJson(projectPath(project.id, `suggestions/${update.id}/accept/`), "POST", {});
-    }
-  });
-  const [open, setOpen] = useState(false);
+  const toast = useToast();
+  const act = useProjectMutation(project.id, ({ path, body }: { path: string; body: unknown }) => sendJson(projectPath(project.id, path), "POST", body));
+  const { question, yes, record, why, effect } = words(update);
+  const answer = (path: string, body: unknown, done: string) => act.mutateAsync({ path, body }).then(() => toast({ message: done }), () => undefined);
+  const accept = () => (update.kind === "filing"
+    ? answer(`items/${update.item.id}/link/`, { event_id: update.event.id }, `Filed under ${update.event.title}.`)
+    : answer(`suggestions/${update.id}/accept/`, {}, "Marked as answered."));
+  return (
+    <article className="small-update" aria-label={question}>
+      <h3>{question}</h3>
+      {record && <p><Link to={record.link}>{record.title}</Link>{record.date && `, ${dayLabel(record.date)}`}{record.quote && <>: “{record.quote}”</>}</p>}
+      {why && <p>{why}</p>}
+      <p className="quiet">{effect}</p>
+      <div className="next-actions">
+        <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => void accept()}>{yes}</button>
+        {update.kind === "filing"
+          ? <Link className="btn" to={`/?item=${update.item.id}`}>Choose somewhere else</Link>
+          : <button type="button" className="btn" disabled={act.isPending} onClick={() => void answer(`suggestions/${update.id}/dismiss/`, { reason: "other" }, "Kept as not answered.")}>No</button>}
+      </div>
+      {act.isError && <Failed error={act.error} />}
+    </article>
+  );
+}
+
+/** Low-risk things Threadline noticed. Notices, claims, amounts and deadlines never come here. */
+function SmallUpdates({ updates }: { updates: SmallUpdate[] }) {
   if (!updates.length) return null;
   return (
-    <section className="today-extra" aria-label="Small updates">
-      <h2>{updates.length} small {updates.length === 1 ? "update" : "updates"}</h2>
-      <p className="quiet">Low-risk changes Threadline is fairly sure of.</p>
-      <div className="next-actions">
-        <button type="button" className="btn" disabled={acceptAll.isPending} onClick={() => acceptAll.mutate(undefined)}>Accept all</button>
-        <button type="button" className="btn btn-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "See what"}</button>
-      </div>
-      {open && <ul>{updates.map((update) => <li key={update.id}>{label(update)}</li>)}</ul>}
-      {acceptAll.isError && <Failed error={acceptAll.error} />}
+    <section className="today-extra" aria-label="Updates to confirm">
+      <h2>{updates.length} {updates.length === 1 ? "update" : "updates"} to confirm</h2>
+      <p className="quiet">Threadline spotted {updates.length === 1 ? "this" : "these"} in your records. Nothing changes until you say yes.</p>
+      {updates.map((update) => <SmallUpdateRow key={update.id} update={update} />)}
     </section>
   );
 }
