@@ -71,9 +71,8 @@ def test_only_time_agreed_asks_for_nothing(claimed, user):
 def test_part_agreed_keeps_the_rest_open_and_asks_for_the_part(claimed, user):
     december = month(claimed, date(2026, 12, 1))
     act(user, claimed, "dispute", on_date="2026-12-10", agreed_days=6, agreed_amount="100000")
-    step = next(s for s in whats_next.for_event(claimed.event, user)["items"] if s["kind"] == "outcome")
-    assert step["title"] == "You dispute the Engineer's decision" and step["holder"] is None and not step["waiting"]
-    assert step["text"].startswith("They agreed 6 days and AED 100,000, and you dispute the rest.")
+    step = next(s for s in whats_next.for_event(claimed.event, user)["items"] if s["kind"] == "dispute")
+    assert step["title"] == "Raise the dispute" and step["holder"] is None and not step["waiting"]
     assert not claimed.deadlines.filter(contract_rule="engineer_reply", status=Deadline.Status.OPEN).exists()  # They did reply.
     assert len(asked(december, user)) == 1
 

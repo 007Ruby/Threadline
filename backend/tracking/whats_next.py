@@ -11,7 +11,7 @@ from django.utils import timezone
 from drafting.models import Draft
 from projects.access import can_manage
 from records.models import AISuggestion, Deadline
-from tracking import contract_dates, issues, payments, suggestions, variations
+from tracking import contract_dates, disputes, issues, payments, suggestions, variations
 from tracking import why as why_date
 from tracking.checks import check_event
 from tracking.linked_claims import aware_words
@@ -119,18 +119,16 @@ def _notice_steps(issue, user):
         yield item(f"{issue.pk}-final", "write", "Send the final claim", f"The effects ended on {day(issues.effects_ended(issue))}.",
                    subject="Final claim", deadline=due, document="claim", **_own_target(event.project, "final_claim", issues.effects_ended(issue), due, issue=issue), progress=document(event, user, "claim"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
-    elif stage == "reply" and issue.rejection_disputed:
-        agreed = issues.agreed_words(issue, event.project.currency)
-        part = f"They agreed {agreed}, and you dispute the rest. " if agreed else ""
-        yield item(f"{issue.pk}-dispute", "outcome", "You dispute the Engineer's decision",
-                   f"{part}Your contract's dispute clause says what comes next and by when. Read it, then add its date here under Add.", disputed=True, **base)
-    elif stage == "reply":
+    elif stage == "reply" and disputes.stage(issue) is None:
         due = _open(issue, "engineer_reply")
         claim = issue.final_claim or issue.detailed_claim
         chase = _chase(claim, "engineer_reply", claim.received_on or claim.sent_on, user, due.due_date if due else None, issue=issue)
         yield item(f"{issue.pk}-reply", "outcome", "Follow up on your claim?" if chase["reminded"] else "Waiting for the Engineer's reply",
                    f"Your claim went out {ago(claim.sent_on)}.", subject="The Engineer's reply", deadline=due, holder="engineer",
-                   disputed=False, **chase, **base)
+                   **chase, **base)
+    from tracking import dispute_next  # It builds on this module.
+
+    yield from dispute_next.steps(issue, user)
     if not issue.aware_confirmed and issue.aware_on:
         yield item(f"{issue.pk}-aware", "aware", f"Did you become aware on {day(issue.aware_on)}?",
                    f"{aware_words(event, issue.aware_on) or 'That is the date of the first record here.'} Your due dates count from it.", aware_on=issue.aware_on, **base)
@@ -167,14 +165,14 @@ def order(entry):
         return 0, due
     if entry.get("reminded"):
         return 0, today  # Someone chose this day for it, so it isn't left behind other questions.
-    if entry["kind"] in ("aware", "contract_date"):
+    if entry["kind"] in ("aware", "contract_date", "dispute_route"):
         return 3, today
     return (2 if due else 1), due or today
 
 
 def _agreed(issue):
     """What a claim ended with, and which month's statement asked for the money."""
-    if issue.outcome != Issue.Outcome.CLAIM_AGREED:
+    if issue.outcome not in (Issue.Outcome.CLAIM_AGREED, Issue.Outcome.DISPUTE_ENDED):
         return {}
     return {"agreed": {"days": issue.agreed_days, "amount": issue.agreed_amount, "words": issues.agreed_words(issue, issue.project.currency),
                        "asked_for_in": payment_ref(issue.asked_for_in) if issue.asked_for_in else None}}
@@ -183,7 +181,7 @@ def _agreed(issue):
 def for_event(event, user):
     """The event's list, most urgent first, with what's settled so it can be reopened."""
     if event.binned_at is not None:
-        return {"items": [], "settled": []}
+        return {"items": [], "settled": [], "dispute": None}
     check_event(event)
     found = list(event.issues.filter(kind__in=[Issue.Kind.NOTICE, Issue.Kind.QUESTION]).select_related("event", "notice", "detailed_claim", "final_claim", "rfi").order_by("created_at"))
     open_issues = [issue for issue in found if not issue.settled]
@@ -215,8 +213,9 @@ def for_event(event, user):
                             f"A variation has its own page, for its price, the Engineer's answer and when it's paid. {stays}"))
     if found and not open_issues and event.status == "open" and not cards:
         entries.append(item("close", "close", "Close this event?", "Everything here is settled."))
+    in_dispute = next((issue for issue in open_issues if issue.rejection_disputed), None)
     return {
-        "items": sorted(entries, key=order),
+        "items": sorted(entries, key=order), "dispute": disputes.progress(in_dispute) if in_dispute else None,
         "settled": [{"issue_id": str(i.pk), "label": i.get_outcome_display(), "on": i.settled_on, "kind": i.kind, **_agreed(i)} for i in found if i.settled],
     }
 
@@ -258,7 +257,7 @@ def _payment_steps(payment, user):
                    **_own_target(payment.project, "monthly_statement", payments.start_of(payment, "monthly_statement"), due["statement"], payment=payment), **base)
         for issue in payments.agreed_to_ask_for(payment):
             yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
-                       "The Engineer agreed this claim. It's only paid once you ask for it in a monthly statement.",
+                       f"{'You won this when the dispute ended' if issue.outcome == Issue.Outcome.DISPUTE_ENDED else 'The Engineer agreed this claim'}. It's only paid once you ask for it in a monthly statement.",
                        short=f"{month} statement: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
         for variation in variations.to_ask_for(payment):
             yield item(f"{variation.pk}-variation", "variation", f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",

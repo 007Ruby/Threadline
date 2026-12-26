@@ -173,6 +173,24 @@ def record(actor, issue, name, on_date: date):
     return issue
 
 
+def progress(issue):
+    """The contract's steps in order and how far this has got, for the thread at the top of the event."""
+    when, route, now = dates(issue), dispute_route.confirmed(issue.project), stage(issue)
+    steps = route.steps if route else []
+    due = issue.deadlines.filter(contract_rule="dispute_decision", status=Status.OPEN).exclude(due_date=None).first()
+    ends = talks_end(issue) if Step.TALKS in steps else None
+    # A dispute that starts with a decision is raised by referring it, not by a notice.
+    found = [("raised", "Referred" if steps[:1] == [Step.DECISION] else "Dispute raised", bool(when["raised"]), when["raised"], None)]
+    if Step.DECISION in steps:
+        found.append(("decision", "Decision", bool(when["decided"] or when["objected"]), when["decided"], due.due_date if due else None))
+    if Step.TALKS in steps:
+        found.append(("talks", "Settlement talks", now in ("final", "result"), None, ends))
+    if Step.FINAL in steps:
+        found.append(("final", dispute_route.FINAL_WORDS[route.final].removeprefix("a ").capitalize(), bool(when["final"]), when["final"], None))
+    return {"steps": [{"key": key, "label": label, "done": done, "on": on, "due": until} for key, label, done, on, until in found],
+            "clause": dispute_route.clause(route)}
+
+
 def words(issue):
     """How far it's got, in one sentence, for the chatbot. Empty while there's no dispute."""
     when = dates(issue)
