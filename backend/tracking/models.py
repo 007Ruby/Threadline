@@ -224,6 +224,8 @@ class SentRecord(ProjectOwnedModel):
     method = models.CharField(max_length=10, choices=Method.choices, default=Method.EMAIL)
     # The date the other side received it, when it's known. Some periods run from receipt.
     received_on = models.DateField(null=True, blank=True)
+    # The day someone chose to be reminded to chase a reply. It's a reminder, never a deadline.
+    chase_on = models.DateField(null=True, blank=True)
     publication = models.OneToOneField("drafting.Publication", null=True, blank=True, on_delete=models.SET_NULL, related_name="sent_record")
     # A sent email or uploaded letter that is this document. Its trail row is labelled rather than repeated.
     item = models.OneToOneField("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="sent_record")

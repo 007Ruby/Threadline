@@ -13,7 +13,7 @@ from projects.access import can_manage
 from records.models import AISuggestion, Deadline, ItemEventLink
 from records.selectors import deadline_source
 from records.visibility import link_shared
-from tracking import issues, payments, suggestions
+from tracking import contract_dates, issues, payments, suggestions
 from tracking.checks import check_event
 from tracking.moving import blocker, likely_payment, looks_like_payment
 from tracking.models import ContractDate, Issue, Payment, PaymentLine
@@ -68,6 +68,38 @@ def item(id, kind, title, text="", *, due=None, deadline=None, user=None, waitin
     }
 
 
+def ago(value):
+    """"on 3 December, 23 days ago", so it's clear how long you've waited without anyone setting a limit."""
+    days = (timezone.localdate() - value).days
+    since = {0: "today", 1: "yesterday"}.get(days, f"{days} days ago") if days >= 0 else ""
+    return f"on {day(value)}" + (f", {since}" if since else "")
+
+
+def _chase(sent, rule, start, user, deadline_on):
+    """Something sent that needs a reply. It can always be chased. It's late only when a real deadline has passed.
+
+    It comes up on Today once it's late, or from the day someone asked to be reminded, or from their own target.
+    """
+    today = timezone.localdate()
+    late = deadline_on is not None and deadline_on < today
+    if sent is None:
+        return {"waiting": not late, "chase": None, "follow_up_item_id": None, "reminded": False}
+    target = contract_dates.target_for(sent.project, rule, start) if deadline_on is None else None
+    from_day = sent.chase_on or (target["on"] if target else None)
+    reminded = not late and from_day is not None and from_day <= today
+    # Threadline drafts the follow-up as a reply to your own email. Without one there's a message to copy instead.
+    mine = sent.item if sent.item_id and sent.item.type == "email" and sent.item.owner_id == user.pk and not sent.item.binned_at else None
+    return {
+        "waiting": not late and not reminded, "reminded": reminded, "follow_up_item_id": str(mine.pk) if mine else None,
+        "chase": {"sent_id": str(sent.pk), "title": sent.title, "sent_on": sent.sent_on, "remind_on": sent.chase_on, "target": target},
+    }
+
+
+def _own_target(project, rule, start, due):
+    """Someone's own target for a step that's yours, when the contract sets no date for it."""
+    return {"target": None if due else contract_dates.target_for(project, rule, start)}
+
+
 def _open(issue, rule):
     return issue.deadlines.filter(contract_rule=rule, status=Deadline.Status.OPEN).exclude(due_date=None).order_by("due_date").first()
 
@@ -81,7 +113,7 @@ def _notice_steps(issue, user):
         late = due is not None and due.due_date < timezone.localdate()
         text = ("The time for giving notice has passed, which can cost you the claim. Send it now, say why it's late, and get advice."
                 if late else "It protects your right to more time or money. You don't have to claim later.")
-        yield item(f"{issue.pk}-notice", "write", "Send a notice", text, subject="Notice", deadline=due, document="notice", progress=document(event, user, "notice"),
+        yield item(f"{issue.pk}-notice", "write", "Send a notice", text, subject="Notice", deadline=due, document="notice", **_own_target(event.project, "notice", issue.aware_on, due), progress=document(event, user, "notice"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "no_claim_needed"}}, **base)
     elif stage == "want_claim":
         due = _open(issue, "detailed_claim")
@@ -91,15 +123,18 @@ def _notice_steps(issue, user):
         due = _open(issue, "detailed_claim")
         until = f"You have until {day(due.due_date)} to send the full claim." if due else "The full claim comes next."
         yield item(f"{issue.pk}-claim", "write", "Send the fully detailed claim", sent + until, subject="Fully detailed claim", deadline=due,
+                   **_own_target(event.project, "detailed_claim", issue.aware_on, due),
                    document="claim", progress=document(event, user, "claim"),
                    decline={"label": "Not needed", "action": "claim", "body": {"wants_claim": False}}, **base)
     elif stage == "interim":
+        due, last = _open(issue, "interim_claims"), issue.last_interim or issue.detailed_claim
         yield item(f"{issue.pk}-interim", "write", "Keep the claim up to date", "The effects continue, so interim claims follow until they end.",
-                   subject="Next interim claim", deadline=_open(issue, "interim_claims"), document="claim",
+                   subject="Next interim claim", deadline=due, document="claim", **_own_target(event.project, "interim_claims", last.sent_on, due),
                    progress=document(event, user, "claim"), can_end_effects=True, **base)
     elif stage == "final_claim":
+        due = _open(issue, "final_claim")
         yield item(f"{issue.pk}-final", "write", "Send the final claim", f"The effects ended on {day(issues.effects_ended(issue))}.",
-                   subject="Final claim", deadline=_open(issue, "final_claim"), document="claim", progress=document(event, user, "claim"),
+                   subject="Final claim", deadline=due, document="claim", **_own_target(event.project, "final_claim", issues.effects_ended(issue), due), progress=document(event, user, "claim"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
     elif stage == "reply" and issue.rejection_disputed:
         agreed = issues.agreed_words(issue, event.project.currency)
@@ -108,12 +143,11 @@ def _notice_steps(issue, user):
                    f"{part}Your contract's dispute clause says what comes next and by when. Read it, then add its date here under Add.", disputed=True, **base)
     elif stage == "reply":
         due = _open(issue, "engineer_reply")
-        late = due is not None and due.due_date < timezone.localdate()
         claim = issue.final_claim or issue.detailed_claim
-        text = f"Your claim went out on {day(claim.sent_on)}."
-        yield item(f"{issue.pk}-reply", "outcome", "Waiting for the Engineer's reply", text, subject="The Engineer's reply",
-                   deadline=due, waiting=not late, holder="engineer", follow_up_item_id=str(claim.item_id) if claim.item_id else None,
-                   disputed=False, **base)
+        chase = _chase(claim, "engineer_reply", claim.received_on or claim.sent_on, user, due.due_date if due else None)
+        yield item(f"{issue.pk}-reply", "outcome", "Follow up on your claim?" if chase["reminded"] else "Waiting for the Engineer's reply",
+                   f"Your claim went out {ago(claim.sent_on)}.", subject="The Engineer's reply", deadline=due, holder="engineer",
+                   disputed=False, **chase, **base)
     if not issue.aware_confirmed and issue.aware_on:
         yield item(f"{issue.pk}-aware", "aware", f"Did you become aware on {day(issue.aware_on)}?",
                    "That's the date of the first record here. Your due dates count from it.", aware_on=issue.aware_on, **base)
@@ -126,11 +160,10 @@ def _question_steps(issue, user):
                    progress=document(issue.event, user, "rfi"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
         return
-    due = _open(issue, "rfi_reply")
-    late = due is not None and due.due_date < timezone.localdate()
-    yield item(f"{issue.pk}-answer", "answer", "Waiting for an answer", f"“{issue.rfi.title}” went out on {day(issue.rfi.sent_on)}.",
-               subject="The answer to your RFI", deadline=due, waiting=not late, holder="engineer",
-               follow_up_item_id=str(issue.rfi.item_id) if issue.rfi.item_id else None, **base)
+    due, rfi = _open(issue, "rfi_reply"), issue.rfi
+    chase = _chase(rfi, "rfi_reply", rfi.received_on or rfi.sent_on, user, due.due_date if due else None)
+    yield item(f"{issue.pk}-answer", "answer", "Follow up on your RFI?" if chase["reminded"] else "Waiting for an answer",
+               f"“{rfi.title}” went out {ago(rfi.sent_on)}.", subject="The answer to your RFI", deadline=due, holder="engineer", **chase, **base)
 
 
 def _loose_due_dates(event, user, covered):
@@ -232,13 +265,12 @@ def _asked_again(payment):
     return sum((line.amount for line in lines), payments.ZERO)
 
 
-def _payment_steps(payment):
+def _payment_steps(payment, user):
     """The step this payment is at. subject is for its own page; short names the month too, for lists of several."""
     stage, due, today, month = payments.stage(payment), payments.due_dates(payment), timezone.localdate(), _month(payment)
     base = {"payment": payment_ref(payment)}
     late = lambda day: day is not None and day < today  # noqa: E731
-    follow_up = payments.invoice(payment) or payments.statement(payment)
-    chase = {"follow_up_item_id": str(follow_up.item_id) if follow_up and follow_up.item_id else None}
+    sent = payments.invoice(payment) or payments.statement(payment)
     if stage == "statement_due":
         again = _asked_again(payment)
         # With no deadline in the contract, it's simply ready once the month's work is done.
@@ -247,16 +279,19 @@ def _payment_steps(payment):
         text = (f"Include the {_money(payment, again)} refused last month, which you chose to ask for again." if again
                 else f"It covers the work done in {month}{f', so it can go once the month ends on {day(ends)}' if early else ''}.")
         yield item(f"{payment.pk}-statement", "statement", "Send the monthly statement", text, subject="Monthly statement", short=f"{month} statement",
-                   due=due["statement"], waiting=early, why=_why_payment(payment, "monthly_statement"), **base)
+                   due=due["statement"], waiting=early, why=_why_payment(payment, "monthly_statement"),
+                   **_own_target(payment.project, "monthly_statement", payments.start_of(payment, "monthly_statement"), due["statement"]), **base)
         for issue in payments.agreed_to_ask_for(payment):
             yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
                        "The Engineer agreed this claim. It's only paid once you ask for it in a monthly statement.",
                        short=f"{month} statement: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
     elif stage == "waiting_ipc":
         asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
-        text = f"{asked}The Engineer hasn't certified it yet."
-        yield item(f"{payment.pk}-ipc", "ipc", "Waiting for the Engineer's IPC", text, subject="The Engineer's IPC", short=f"{month} IPC",
-                   due=due["ipc"], waiting=not late(due["ipc"]), holder="engineer", why=_why_payment(payment, "ipc"), **chase, **base)
+        text = f"{asked}Your statement went out {ago(sent.sent_on)}, and the Engineer hasn't certified it yet."
+        chase = _chase(sent, "ipc", sent.received_on or sent.sent_on, user, due["ipc"])
+        yield item(f"{payment.pk}-ipc", "ipc", "Follow up on the IPC?" if chase["reminded"] else "Waiting for the Engineer's IPC", text,
+                   subject="The Engineer's IPC", short=f"{month} IPC{': follow up?' if chase['reminded'] else ''}",
+                   due=due["ipc"], holder="engineer", why=_why_payment(payment, "ipc"), **chase, **base)
     else:
         if stage == "tax_invoice":
             by = f" The money is due by {day(due['payment'])}." if due["payment"] and not late(due["payment"]) else ""
@@ -270,10 +305,14 @@ def _payment_steps(payment):
             elif stage == "waiting_payment" or late(due["payment"]) or got:
                 text = f"{_money(payment, got)} has arrived. {_money(payment, left)} is still to come." if got else (
                     f"The Employer had until {day(due['payment'])} to pay." if late(due["payment"])
-                    else f"The Employer has until {day(due['payment'])} to pay. If it doesn't arrive, a follow-up will be suggested here." if due["payment"]
+                    else f"The Employer has until {day(due['payment'])} to pay." if due["payment"]
                     else "The Employer hasn't paid yet.")
-                yield item(f"{payment.pk}-money", "money", f"Waiting for {_money(payment, left)}", text, subject=_money(payment, left), short=f"{month} payment",
-                           due=due["payment"], waiting=not late(due["payment"]), holder="employer", why=_why_payment(payment, "payment"), **chase, **base)
+                if sent and not due["payment"]:
+                    text += f" Your {'tax invoice' if sent.kind == 'invoice' else 'statement'} went out {ago(sent.sent_on)}."
+                chase = _chase(sent, "payment", payments.start_of(payment, "payment"), user, due["payment"])
+                yield item(f"{payment.pk}-money", "money", f"Follow up on {_money(payment, left)}?" if chase["reminded"] else f"Waiting for {_money(payment, left)}", text,
+                           subject=_money(payment, left), short=f"{month} payment{': follow up?' if chase['reminded'] else ''}",
+                           due=due["payment"], holder="employer", why=_why_payment(payment, "payment"), **chase, **base)
     short_by = payments.unexplained(payment)
     if short_by:
         yield item(f"{payment.pk}-short", "unexplained", f"Why wasn't {_money(payment, short_by)} certified?",
@@ -324,7 +363,7 @@ def for_payment(payment, user, cards=None):
     answered = {ANSWERS.get(c.type) for c in cards}
     entries = [item(str(c.pk), "card", (data := suggestions.card(c, user))["title"], data["reason"], card=data, payment=payment_ref(payment),
                     short=data["title"] if data["form"] else f"{_month(payment)}: {data['title'][0].lower()}{data['title'][1:]}") for c in cards]
-    entries += [s for s in _payment_steps(payment) if s["kind"] not in answered]
+    entries += [s for s in _payment_steps(payment, user) if s["kind"] not in answered]
     entries += list(_warning_steps(payment, user))
     entries += [{**e, "payment": payment_ref(payment), "short": e["title"]} for e in _loose_due_dates(payment.file, user, set())]
     return {"items": sorted(entries, key=order), "settled": []}

@@ -71,6 +71,12 @@ def explain(payment, rule):
     }
 
 
+def start_of(payment, rule):
+    """The day a period counts from for this payment, or None while its clock hasn't started."""
+    date = ContractDate.objects.filter(project=payment.project, rule=rule).first()
+    return _starts(payment).get((date.counted_from if date else "") or USUAL_START[rule])
+
+
 def statement(payment):
     return payment.sent_records.filter(kind=SentRecord.Kind.STATEMENT).order_by("sent_on").first()
 
@@ -262,6 +268,7 @@ def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=No
     payment.certified_on, payment.certified_amount = certified_on, _amount(certified_amount, "certified_amount")
     payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
     keep(actor, payment, item)
+    payment.sent_records.filter(kind=SentRecord.Kind.STATEMENT).update(chase_on=None)  # The reminder was for this IPC.
     # What someone already decided about refused work stays decided when another figure is corrected.
     decided = [(line.kind, line.amount, line.decision) for line in payment.lines.exclude(decision=PaymentLine.Decision.OPEN)]
     payment.lines.all().delete()

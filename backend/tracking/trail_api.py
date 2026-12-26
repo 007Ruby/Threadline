@@ -28,7 +28,8 @@ class SentSerializer(serializers.Serializer):
 
 
 def sent_data(sent):
-    return {"id": str(sent.pk), "kind": sent.kind, "title": sent.title, "sent_on": sent.sent_on, "received_on": sent.received_on}
+    return {"id": str(sent.pk), "kind": sent.kind, "title": sent.title, "sent_on": sent.sent_on, "received_on": sent.received_on,
+            "chase_on": sent.chase_on}
 
 
 class EventSentView(ProjectAPIView):
@@ -80,7 +81,11 @@ class SentView(ProjectAPIView):
         return get_object_or_404(SentRecord, pk=sent_id, project=self.project)
 
     def patch(self, request, project_id, sent_id):
+        """The day they received it, or the day to be reminded to chase it."""
         field = serializers.DateField(allow_null=True)
+        if "chase_on" in request.data:
+            on = field.run_validation(request.data["chase_on"])
+            return Response(sent_data(sending.remind(request.user, self.get_sent(sent_id), on)))
         received = field.run_validation(request.data.get("received_on"))
         return Response(sent_data(sending.set_received(request.user, self.get_sent(sent_id), received)))
 
