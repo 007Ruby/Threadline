@@ -515,7 +515,8 @@ a.bin-title:hover { color: var(--line); }
 .contract-date-text { flex: 1 1 22rem; display: grid; gap: 4px; }
 .contract-date-period { font-size: 1.125rem; }
 .contract-reading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 0.9rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
-.contract-date-check { display: grid; gap: 6px; }
+/* A question, not a warning, so it isn't red. */
+.contract-date-check { display: grid; gap: 6px; padding: 1rem 1.2rem; border-radius: var(--radius); background: var(--sheet); }
 .mark-sent { padding: 8px 0; }
 
 /* Suggestion cards, and what Today shows under the box. */
