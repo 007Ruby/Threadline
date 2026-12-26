@@ -12,7 +12,7 @@ from django.utils import timezone
 from contracts.models import ContractPart
 from contracts.search import current_chunks
 from contracts.services import ingest_contract
-from core import practice_clinic_payments
+from core import practice_clinic_payments, practice_clinic_variations
 from core.simple_pdf import simple_pdf
 from projects.models import MailboxConnection, ProjectMembership
 from projects.services import create_project
@@ -114,12 +114,13 @@ def seed(user, noor):
     project = create_project(user, **PROJECT)
     ProjectMembership.objects.create(project=project, user=noor, role=ProjectMembership.Role.MEMBER)
     # Not a real inbox: new emails keep arriving through the first practice project.
-    MailboxConnection.objects.create(project=project, user=user, address="clinic@buildco.example", connected_at=timezone.now(),
-                                     status=MailboxConnection.Status.DISCONNECTED)
+    mailbox = MailboxConnection.objects.create(project=project, user=user, address="clinic@buildco.example", connected_at=timezone.now(),
+                                               status=MailboxConnection.Status.DISCONNECTED)
     ingest_contract(user, project, simple_pdf([CONTRACT.splitlines()]), "Safa Clinic practice contract")
     ContractPart.objects.filter(project=project).update(precedence_rank=1, rank_confirmed_by=user)
     _contract_dates(user, noor, project)
     today = timezone.localdate()
     ago = lambda days: today - timedelta(days=days)  # noqa: E731
-    practice_clinic_payments.seed(user, project, ago)
+    paid = practice_clinic_payments.seed(user, project, ago)
+    practice_clinic_variations.seed(user, project, ago, paid, mailbox)
     return project
