@@ -198,6 +198,12 @@ To show the app without sending anything, deliver the 27 practice emails (18 to 
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting
 ```
 
+Add `--every-step` for a second practice project, "Safa Clinic", which has one record at every step: each point of a payment, a variation, a claim and a dispute. Each event says which step it shows. Leave it out when you're practising with your own Gmail, because someone in two projects is asked which one each new email belongs to:
+
+```bash
+.venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails filed --every-step
+```
+
 With `OPENAI_API_KEY` set, each email is sorted by the AI and the scanned pumping log is read from its page images, so this makes about 35 AI calls (more with `filed`, which also looks for due dates).
 
 Otherwise, send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
