@@ -129,6 +129,14 @@ def overdue_amount(payment, today=None):
     return max(payment.certified_amount - received(payment), ZERO)
 
 
+def unexplained(payment):
+    """What was asked for but neither certified nor explained. Zero when it adds up, or when an amount isn't known."""
+    if payment.asked_amount is None or payment.certified_amount is None:
+        return ZERO
+    left_out = sum((line.amount for line in payment.lines.all()), ZERO)
+    return max(payment.asked_amount - payment.certified_amount - left_out, ZERO)
+
+
 def refused_amount(payment):
     """Refused work stays counted until a person accepts it, asks again later, or opens an event for it."""
     lines = payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN)
@@ -213,15 +221,34 @@ def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=No
     payment.certified_on, payment.certified_amount = certified_on, _amount(certified_amount, "certified_amount")
     payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
     keep(actor, payment, item)
+    # What someone already decided about refused work stays decided when another figure is corrected.
+    decided = [(line.kind, line.amount, line.decision) for line in payment.lines.exclude(decision=PaymentLine.Decision.OPEN)]
     payment.lines.all().delete()
     for line in lines:
         if line.get("kind") not in PaymentLine.Kind.values:
             raise ValidationError({"lines": "Choose a deduction type from the list."})
-        PaymentLine.objects.create(payment=payment, kind=line["kind"], amount=_amount(line.get("amount")))
+        kind, amount = line["kind"], _amount(line.get("amount"))
+        kept = next((d for d in decided if d[:2] == (kind, amount)), None)
+        if kept:
+            decided.remove(kept)
+        PaymentLine.objects.create(payment=payment, kind=kind, amount=amount, decision=kept[2] if kept else PaymentLine.Decision.OPEN)
     Milestone.objects.filter(payment=payment, kind="certified", undone_at__isnull=True).update(undone_at=timezone.now())
     Milestone.objects.create(project=payment.project, payment=payment, kind="certified", on_date=certified_on, added_by=actor)
     record_audit(actor, "payment.certified", payment, amount=str(payment.certified_amount), lines=len(lines))
     return payment
+
+
+@transaction.atomic
+def explain_shortfall(actor, payment, kind):
+    """Say why the rest wasn't certified. The amount is worked out here, so it always adds up."""
+    amount = unexplained(payment)
+    if kind not in PaymentLine.Kind.values:
+        raise ValidationError({"kind": "Choose a reason from the list."})
+    if not amount:
+        raise ValidationError({"detail": "Everything you asked for is already explained."})
+    line = PaymentLine.objects.create(payment=payment, kind=kind, amount=amount)
+    record_audit(actor, "payment.shortfall_explained", payment, kind=kind, amount=str(amount))
+    return line
 
 
 @transaction.atomic

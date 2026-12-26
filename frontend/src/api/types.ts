@@ -118,7 +118,7 @@ export interface NextStep {
 
 /** The same, on a payment. short names the month too, for a list of several. */
 export interface PaymentStep extends Omit<NextStep, "kind"> {
-  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "fixed";
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "fixed";
   short: string;
   payment: { id: string; title: string; month: string };
   line_id?: string;

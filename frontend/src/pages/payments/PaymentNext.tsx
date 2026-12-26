@@ -9,7 +9,7 @@ import { dayLabel, daysUntil, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
 import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
-import { IpcForm, MoneyInForm, StatementSentForm } from "./PaymentForms";
+import { IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
 export function usePaymentAction(paymentId: string) {
   const project = useProject();
@@ -23,6 +23,12 @@ export function ReceivedForm({ paymentId, onDone }: { paymentId: string; onDone:
   const act = usePaymentAction(paymentId);
   return <MoneyInForm pending={act.isPending} error={act.error} onSave={({ on, amount }) => act.mutate({ action: "received", body: { received_on: on, amount } }, { onSuccess: onDone })} />;
 }
+
+/** The IPC as it's recorded now, for changing it. Null before there is one. */
+export const recorded = (payment: PaymentDetail): Figures | null => payment.certified === null ? null : {
+  on: payment.dates.certified, amount: String(payment.certified),
+  lines: [...payment.deductions, ...payment.refused_lines.map((line) => ({ ...line, kind: "refused" }))].map(({ kind, amount }) => ({ kind, amount: String(amount) })),
+};
 
 const MAIN: Partial<Record<PaymentStep["kind"], string>> = { statement: "I've sent it", invoice: "I've sent it", ipc: "Record the IPC", money: "Record money received" };
 
@@ -62,6 +68,13 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           {followUp}
           {main && <button type="button" className={followUp ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{main}</button>}
           {step.kind === "paid" && <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "close" })}>Yes, it's paid</button>}
+          {step.kind === "unexplained" && (
+            <>
+              <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "explain", body: { kind: "refused" } })}>The Engineer refused it</button>
+              <button type="button" className="btn" onClick={() => act.mutate({ action: "explain", body: { kind: "retention" } })}>It's retention</button>
+              <button type="button" className="btn btn-quiet" aria-expanded={panel === "main"} onClick={() => toggle("main")}>Several reasons</button>
+            </>
+          )}
           {step.kind === "refused" && (
             <>
               <button type="button" className="btn" onClick={() => refused("ask_later", "It'll be in next month's reminder.")}>Ask again next month</button>
@@ -85,8 +98,8 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       {panel === "main" && step.kind === "statement" && (
         <StatementSentForm pending={act.isPending} onSave={({ on, amount }) => act.mutate({ action: "statement", body: { sent_on: on, amount: amount || null } }, { onSuccess: close })} />
       )}
-      {panel === "main" && step.kind === "ipc" && (
-        <IpcForm asked={payment.asked} pending={act.isPending} onSave={({ on, amount, lines }) => act.mutate({ action: "ipc", body: { certified_on: on, certified_amount: amount, lines } }, { onSuccess: close })} />
+      {panel === "main" && (step.kind === "ipc" || step.kind === "unexplained") && (
+        <IpcForm asked={payment.asked} start={recorded(payment)} pending={act.isPending} onSave={({ on, amount, lines }) => act.mutate({ action: "ipc", body: { certified_on: on, certified_amount: amount, lines } }, { onSuccess: close })} />
       )}
       {panel === "main" && step.kind === "money" && <ReceivedForm paymentId={payment.id} onDone={close} />}
       {panel === "main" && step.kind === "invoice" && (

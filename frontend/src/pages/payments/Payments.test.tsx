@@ -106,7 +106,7 @@ test("the statement is marked sent by hand", async () => {
 });
 
 test("the IPC keeps deductions apart from refused work", async () => {
-  const api = open(detail({ next: [next({ kind: "ipc" })] }), { [`POST ${P}/payments/o1/ipc/`]: {} });
+  const api = open(detail({ certified: null, next: [next({ kind: "ipc" })] }), { [`POST ${P}/payments/o1/ipc/`]: {} });
   await userEvent.click(await screen.findByRole("button", { name: "Record the IPC" }));
   await userEvent.type(screen.getByLabelText("Amount certified"), "800000");
   await userEvent.click(screen.getByRole("button", { name: "Add a deduction" }));
