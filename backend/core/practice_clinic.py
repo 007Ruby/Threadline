@@ -12,7 +12,7 @@ from django.utils import timezone
 from contracts.models import ContractPart
 from contracts.search import current_chunks
 from contracts.services import ingest_contract
-from core import practice_clinic_payments, practice_clinic_variations
+from core import practice_clinic_claims, practice_clinic_payments, practice_clinic_variations
 from core.simple_pdf import simple_pdf
 from projects.models import MailboxConnection, ProjectMembership
 from projects.services import create_project
@@ -123,4 +123,5 @@ def seed(user, noor):
     ago = lambda days: today - timedelta(days=days)  # noqa: E731
     paid = practice_clinic_payments.seed(user, project, ago)
     practice_clinic_variations.seed(user, project, ago, paid, mailbox)
+    practice_clinic_claims.seed(user, project, ago)
     return project
