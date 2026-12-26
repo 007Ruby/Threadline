@@ -281,6 +281,8 @@ export interface Suggestion {
   occurred_on: string | null;
   // Every event an existing-event suggestion names, main one first. Meeting minutes can name several.
   events?: EventRef[];
+  // A new event that reads like a change to the work, so the form starts on Variation.
+  is_variation?: boolean;
 }
 
 export interface EventRef {
