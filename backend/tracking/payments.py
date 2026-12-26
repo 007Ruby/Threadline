@@ -15,13 +15,11 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records import services as record_services
-from records.dates import calculate_due_date
 from tracking import contract_dates
 from records.models import ItemEventLink
 from records.visibility import link_shared
 from tracking.models import ContractDate, Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
 from tracking.reading import number_in
-from tracking.rules import STARTS
 
 DEDUCTIONS = [k for k in PaymentLine.Kind.values if k != PaymentLine.Kind.REFUSED]
 ZERO = Decimal("0")
@@ -55,20 +53,7 @@ USUAL_START = {"monthly_statement": "month_end", "ipc": "statement_received", "p
 
 def explain(payment, rule):
     """How one due date is worked out: the date, what it counts from, and the contract's words. None if it can't be."""
-    date = ContractDate.objects.filter(project=payment.project, rule=rule).first()
-    period = date.usable_period if date else None
-    if period is None:
-        return None
-    counted_from = date.counted_from or USUAL_START[rule]
-    start = _starts(payment).get(counted_from)
-    if start is None:
-        return None
-    days, basis = period
-    return {
-        "due": calculate_due_date(start, days, basis), "start": start, "counted_from": counted_from,
-        "counted_from_label": STARTS[counted_from], "days": days, "basis": basis, "entered_by": date.entered_by,
-        "clause": date.clause,
-    }
+    return contract_dates.count(payment.project, rule, _starts(payment), USUAL_START[rule])
 
 
 def start_of(payment, rule):

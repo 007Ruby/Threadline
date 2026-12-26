@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from contracts.search import current_chunks
+from core import practice_variations
 from core.demo_data import DETAILED_42, NOTICE_28, PAYMENT_56
 from records import services
 from records.quotes import quote_in
@@ -17,6 +18,7 @@ from records.models import AISuggestion, Event, Item
 from tracking import issues, milestones, payments, suggestions
 from tracking.checks import run_checks
 from tracking.models import ContractDate, ContractReading, Issue, Payment, PaymentLine, SentRecord
+from tracking.rules import BY_KEY
 
 ACCESS = "Failure to do so entitles the Contractor to an extension of time and Cost plus profit"  # Sub-Clause 2.1.
 LATE_ANSWER = "If the Works are likely to be delayed by the Employer's failure to issue a necessary drawing or instruction"  # 1.9.
@@ -26,11 +28,15 @@ T = AISuggestion.Type
 EXTRA_EVENTS = [
     "Hoarding damage on Al Reem Street (practice cards)", "Site access road closure (practice, closed)", "Level 3 slab pour delay (practice)",
     "South laydown area not handed over (practice)", "Gate 4 detour, claim agreed (practice)",
+    "Balcony screens: claim",  # Opened from its variation, in practice_variations.py.
 ]
 
 # The practice contract's own words, for the periods it sets.
 STATEMENT_MONTHLY = "submit a Statement in six copies to the Engineer after the end of each month"
 IPC_28 = "within 28 days after receiving a Statement"
+VERBAL_2 = "oral instructions shall be confirmed in writing within two (2) Business Days"
+VARIATION_PROPOSAL = "the Contractor shall respond with a description of the proposed work and a programme"
+VARIATION_REPLY = "The Engineer shall respond with approval, disapproval or comments"
 SUSPEND_21 = "after giving not less than 21 days' notice, suspend work"
 TERMINATE_14 = "The Contractor may terminate the Contract, after giving 14 days' notice"
 
@@ -47,10 +53,14 @@ CONTRACT_DATES = [
     ("ipc", "period", 28, "statement_received", IPC_28, True),
     ("tax_invoice", "not_found", None, "ipc_certified", "", True),
     ("payment", "period", 56, "statement_received", PAYMENT_56, True),
+    ("verbal_confirmation", "period", 2, "instructed", VERBAL_2, True),
+    ("variation_price", "no_fixed_period", None, "instructed", VARIATION_PROPOSAL, True),
+    ("variation_reply", "no_fixed_period", None, "price_sent", VARIATION_REPLY, False),
     ("suspension_notice", "period", 21, "notice_sent", SUSPEND_21, True),
     ("termination_notice", "period", 14, "notice_sent", TERMINATE_14, False),
 ]
 
+WORKING_DAYS = {"verbal_confirmation"}  # The contract says Business Days.
 
 PAID_MONTHS = [
     (4, "3450000", "3250000", 9, 24), (3, "3300000", "3050000", -3, 18), (2, "3100000", "2900000", 5, 12), (1, "2950000", "2800000", 0, -2),
@@ -72,7 +82,7 @@ def _clause(project, quote):
 def contract_dates(user, project):
     for rule, state, days, start, quote, confirmed in CONTRACT_DATES:
         chunk = _chunk(project, quote)
-        values = {"state": state, "period_days": days, "day_basis": "calendar", "counted_from": start}
+        values = {"state": state, "period_days": days, "day_basis": "working" if rule in WORKING_DAYS else "calendar", "counted_from": start}
         date = ContractDate(project=project, rule=rule, source_chunk=chunk, source_quote=quote,
                             source_label=_clause(project, quote).get("label", ""))
         if confirmed:
@@ -84,7 +94,7 @@ def contract_dates(user, project):
                               "chunk_id": str(chunk.pk) if chunk else None, "label": date.source_label}
         date.save()
     # The dates are filled in here, so the contract isn't also waiting to be read. Settings can still read it again.
-    ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": timezone.now()})
+    ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": timezone.now(), "rules": list(BY_KEY)})
 
 
 def _item(project, title):
@@ -217,6 +227,7 @@ def seed(user, project, events, noor):
     waiting.rfi = SentRecord.objects.create(project=project, event=practice, kind=SentRecord.Kind.RFI, title="RFI-29 footpath levels", sent_on=today - timedelta(days=40),
                                             chase_on=today, marked_by=user)
     waiting.save()
+    practice_variations.seed(user, project, events)
     # Payments. IPC 7: certified short, with refused work and no tax invoice yet.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")
     _sent(noor, statement7, SentRecord.Kind.STATEMENT, payment=seven, title="Interim Statement No. 7")

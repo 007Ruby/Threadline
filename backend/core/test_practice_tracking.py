@@ -11,6 +11,7 @@ from projects.models import Project
 from records.models import AISuggestion
 from tracking import suggestions
 from tracking.models import ContractDate, Issue, Payment
+from tracking.rules import BY_KEY
 
 pytestmark = pytest.mark.django_db
 
@@ -39,7 +40,7 @@ def test_every_card_quotes_real_words(seeded):
 
 def test_contract_dates_show_confirmed_and_to_check_rows(seeded):
     rows = {date.rule: date for date in ContractDate.objects.filter(project=seeded)}
-    assert len(rows) == 12 and rows["notice"].confirmed and rows["notice"].period_days == 28
+    assert set(rows) == set(BY_KEY) and rows["notice"].confirmed and rows["notice"].period_days == 28
     assert rows["tax_invoice"].state == "not_found" and not rows["termination_notice"].confirmed
 
 
@@ -81,7 +82,7 @@ def test_every_practice_period_is_in_the_contract(seeded):
             assert date.source_chunk and quote_in(date.source_chunk.text, date.source_quote), date.rule
         if date.state == "period":
             assert states_period(date.source_quote, date.period_days), date.rule
-    assert {date.rule for date in rows if date.state == "period"} == {"notice", "detailed_claim", "ipc", "payment", "suspension_notice"}
+    assert {date.rule for date in rows if date.state == "period"} == {"notice", "detailed_claim", "ipc", "payment", "suspension_notice", "verbal_confirmation"}
 
 
 def test_an_unanswered_question_is_ready_to_chase_but_not_late(seeded):

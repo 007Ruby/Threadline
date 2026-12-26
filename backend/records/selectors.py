@@ -219,10 +219,12 @@ def event_references(event, user):
 
 
 def bin_contents(project, user):
-    """Binned events with how many records the person can see in them, and their own binned items, newest first."""
+    """Binned events and variations with how many records the person can see in them, and their own binned items, newest first."""
+    from tracking.homes import reference  # Imported here: tracking builds on records.
+
     seen = Q(item_links__unlinked_at__isnull=True) & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
     events = (
-        Event.objects.filter(project=project, binned_at__isnull=False).select_related("binned_by")
+        Event.files.filter(project=project, binned_at__isnull=False).select_related("binned_by")
         .annotate(item_count=Count("item_links", filter=seen))
         .order_by("-binned_at")
     )
@@ -237,7 +239,7 @@ def bin_contents(project, user):
 
     return {
         "events": [
-            {"id": str(e.pk), "title": e.title, "binned_at": e.binned_at, "binned_by": who(e.binned_by), "item_count": e.item_count}
+            {**reference(e), "binned_at": e.binned_at, "binned_by": who(e.binned_by), "item_count": e.item_count}
             for e in events
         ],
         "items": [
@@ -282,7 +284,7 @@ def _payment_dates(project, first, last):
 
 def calendar_month(project, year, month, user):
     """Group a month's activity by date. Due dates come first, as they matter most."""
-    from tracking import payments, why  # Imported here: tracking builds on records.
+    from tracking import payments, variation_next, why  # Imported here: tracking builds on records.
 
     first = date(year, month, 1)
     last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
@@ -302,6 +304,10 @@ def calendar_month(project, year, month, user):
         day(due)["entries"].append(
             {"id": f"{payment.pk}-{key}", "kind": "due", "label": f"Due: {PAYMENT_DUE[key]}, {payment.month:%B}", "event_id": None,
              "payment_id": str(payment.pk), "why": why.of_payment(payment, payments.RULE_FOR_DUE[key])}
+        )
+    for variation, step, why_date in variation_next.dates(project, user, first, last):
+        day(step["due_date"])["entries"].append(
+            {"id": step["id"], "kind": "due", "label": f"Due: {step['short']}", "event_id": None, "variation_id": str(variation.pk), "why": why_date}
         )
     for event in Event.objects.filter(project=project, binned_at__isnull=True, occurred_on__range=(first, last)):
         day(event.occurred_on)["entries"].append(

@@ -10,6 +10,7 @@ from contracts.services import ingest_contract
 from core.ai import AINotConfigured, AIServiceError, FakeProvider
 from projects.models import ProjectMembership
 from tracking.models import ContractDate, ContractReading
+from tracking.rules import BY_KEY
 
 FIXTURE = Path(__file__).resolve().parent.parent / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
 
@@ -58,7 +59,7 @@ def test_the_page_says_when_the_ai_could_not_read_it(manager_api, old_contract, 
 
 
 def test_a_reading_that_was_lost_can_be_started_again(manager_api, old_contract):
-    reading = ContractReading.objects.create(project=old_contract, started_at=timezone.now() - timedelta(minutes=10))
+    reading = ContractReading.objects.create(project=old_contract, started_at=timezone.now() - timedelta(minutes=10), rules=list(BY_KEY))
     assert manager_api.get(url(old_contract)).json()["reading"]["state"] == "failed"
     manager_api.post(url(old_contract, "check/"))
     reading.refresh_from_db()

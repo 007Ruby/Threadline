@@ -19,6 +19,8 @@ STARTS = {
     "ipc_certified": "the IPC being certified",
     "ipc_received": "receiving the IPC",
     "invoice_sent": "sending the tax invoice",
+    "instructed": "being told to make the change",
+    "price_sent": "sending your price",
 }
 
 
@@ -42,6 +44,9 @@ RULES = [
     Rule("ipc", "Interim Payment Certificate", "IPCs", "statement_received", "Interim Payment Certificate days after receiving Statement"),
     Rule("tax_invoice", "Tax invoice", "tax invoices", "ipc_certified", "tax invoice VAT payment certificate"),
     Rule("payment", "Payment", "payments", "statement_received", "Employer shall pay amount certified days after Engineer receives Statement"),
+    Rule("verbal_confirmation", "Confirming a verbal instruction", "confirmations of verbal instructions", "instructed", "oral instructions confirmed in writing days Engineer"),
+    Rule("variation_price", "Price for a variation", "prices for variations", "instructed", "Variation Contractor respond proposal evaluation programme days"),
+    Rule("variation_reply", "Engineer's answer on a variation", "the Engineer's answers on variations", "price_sent", "Engineer respond Variation proposal approval disapproval comments"),
     Rule("suspension_notice", "Notice before suspending work", "notices before suspending work", "notice_sent", "Contractor suspend work notice days"),
     Rule("termination_notice", "Notice before terminating", "notices before terminating", "notice_sent", "Contractor terminate Contract notice days"),
 ]

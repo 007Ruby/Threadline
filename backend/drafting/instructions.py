@@ -45,6 +45,25 @@ a follow-up from them).
 - Keep it as short as the email allows. Never commit the contractor to a cost, a date or an admission the records
   don't support."""
 
+PRICE = """Draft the contractor's price and time for a variation, to the Engineer: a proposal the Engineer can agree.
+- Start by identifying the instruction or request it answers, by its reference and date, from the records.
+- Describe the changed work: what is added, omitted or replaced.
+- Set out the cost by heading, and the extra days with what drives them, using only figures in the records or the
+  author's comments. Never estimate, total or round a figure yourself. If a price or a number of days isn't on file,
+  write the rest without it and say in advice exactly what to add.
+- Say how the amounts were worked out, and name the clause that says how a variation is valued, as the contract
+  passages give it.
+- Ask the Engineer to agree the price and the time, and say plainly if either is still to follow.
+- If the change affects the programme, say how, from the records. Don't concede time, or say none is needed, unless
+  the records or comments say so."""
+
+CONFIRMATION = """Draft a short letter from the contractor to the Engineer confirming an instruction that was given verbally.
+- Say who gave the instruction, to whom, when and where, as far as the records or the author's comments show.
+- State what was instructed, specifically enough that nobody could read it another way.
+- Ask the Engineer to confirm it in writing, and name the clause about written instructions if a passage gives one.
+- Say the contractor treats it as a change to the work and will send its price and time. Don't state any amount.
+- If the records don't show who gave it or exactly what was said, leave that out and say so in advice."""
+
 # The fixed reasons a person picks from, all about being paid. The AI never chooses or suggests these notices.
 SUSPENSION_REASONS = {
     "late_payment": "The Employer hasn't paid an amount certified on time",
@@ -83,7 +102,8 @@ REQUIRED = """
 - Each record listed in <must_include> was chosen by the author: cite every one of them at least once, where its
   words support what the sentence says."""
 
-BY_KIND = {"notice": NOTICE, "claim": CLAIM, "rfi": RFI, "response": RESPONSE, "suspension": SUSPENSION, "termination": TERMINATION}
+BY_KIND = {"notice": NOTICE, "claim": CLAIM, "rfi": RFI, "response": RESPONSE, "suspension": SUSPENSION, "termination": TERMINATION,
+           "price": PRICE, "confirmation": CONFIRMATION}
 
 
 def instructions_for(draft):

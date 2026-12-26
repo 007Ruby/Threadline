@@ -1,4 +1,4 @@
-"""The Today page: a link to each event and payment that needs someone, most urgent first.
+"""The Today page: a link to each event, variation and payment that needs someone, most urgent first.
 
 Each shows only its top thing from What's next, so the page is short and the detail stays where the work is. Anything
 that's just waiting on someone else is left off. Low-risk updates are grouped so they can be accepted together.
@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from projects.access import can_manage
 from records.models import AISuggestion, Event
-from tracking import suggestions, whats_next
+from tracking import suggestions, variation_next, whats_next
 from tracking.checks import check_payments
 from tracking.models import ContractDate
 from tracking.rules import BY_KEY
@@ -23,7 +23,7 @@ def _filing(suggestion):
 
 
 def _row(entry, ref, more):
-    """One link: what to do, and where. short already names a payment's month."""
+    """One link: what to do, and where. short already names a payment's month or a variation."""
     due = entry["due_date"]
     return {"id": entry["id"], "title": entry.get("short") or (entry.get("subject") if due else None) or entry["title"], "text": entry["text"],
             "holder": entry["holder"], "due_date": due, "overdue": bool(due and due < timezone.localdate()), "more": more,
@@ -45,6 +45,7 @@ def today_for(project, user):
     check_payments(project, timezone.localdate())
     found = list(_events(project, user))
     found += [(e, {"payment": e["payment"]}, e["more"]) for e in whats_next.for_payments(project, user) if e["kind"] != "contract_date"]
+    found += [(e, {"variation": e["variation"]}, e["more"]) for e in variation_next.for_variations(project, user)]
     small = [{**suggestions.card(s, user), "kind": "suggestion"} for s in suggestions.pending(project, user) if suggestions.KINDS[s.type].small]
     # Your own emails Threadline would file: small, and only ever yours.
     filing = AISuggestion.objects.filter(

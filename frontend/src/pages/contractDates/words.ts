@@ -14,6 +14,8 @@ export const STARTS: Record<string, string> = {
   ipc_certified: "the IPC being certified",
   ipc_received: "receiving the IPC",
   invoice_sent: "sending the tax invoice",
+  instructed: "being told to make the change",
+  price_sent: "sending your price",
 };
 
 /** The period in words: "28 days from becoming aware", "No fixed period" or "Not found in the contract". */

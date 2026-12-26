@@ -19,7 +19,7 @@ from projects.access import ProjectAPIView
 from records.models import Event, Item
 from records.selectors import visible_links
 from records.visibility import links_for_audience
-from tracking.models import Payment
+from tracking.models import Payment, Variation
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
@@ -76,6 +76,28 @@ class PaymentDraftsView(ProjectAPIView):
         serializer.is_valid(raise_exception=True)
         draft = services.start_draft(request.user, serializer.validated_data["kind"], event=self.get_payment(payment_id).file,
                                      reason=serializer.validated_data["reason"])
+        return Response(draft_data(draft, request.user), status=201)
+
+
+class VariationStartSerializer(serializers.Serializer):
+    """What can be written on a variation. Its notice and claim are on the event that claims for it."""
+
+    kind = serializers.ChoiceField(choices=[Draft.Kind.PRICE, Draft.Kind.CONFIRMATION, Draft.Kind.RFI])
+
+
+class VariationDraftsView(ProjectAPIView):
+    """Write a price, a confirmation of what you were told, or an RFI on a variation, and list your drafts there."""
+
+    def get_file(self, variation_id):
+        return get_object_or_404(Variation.objects.select_related("file"), pk=variation_id, project=self.project, file__binned_at__isnull=True).file
+
+    def get(self, request, project_id, variation_id):
+        return Response(own_drafts(request.user, self.get_file(variation_id)))
+
+    def post(self, request, project_id, variation_id):
+        serializer = VariationStartSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=self.get_file(variation_id))
         return Response(draft_data(draft, request.user), status=201)
 
 
@@ -262,6 +284,16 @@ class PaymentPublishedView(PaymentDraftsView):
 
     def get(self, request, project_id, payment_id):
         file = self.get_payment(payment_id).file
+        return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, file)])
+
+
+class VariationPublishedView(VariationDraftsView):
+    """The same, on a variation."""
+
+    http_method_names = ["get", "options"]
+
+    def get(self, request, project_id, variation_id):
+        file = self.get_file(variation_id)
         return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, file)])
 
 

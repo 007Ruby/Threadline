@@ -79,6 +79,21 @@ def add_comments(sources, draft):
         sources.comments[f"U{len(sources.comments) + 1}"] = comment
 
 
+# What to look for in the contract, where the document's own name wouldn't find it.
+SEARCH_WORDS = {"price": "Variation procedure proposal evaluation rates programme", "confirmation": "Instructions of the Engineer oral instructions confirmed in writing Variation"}
+
+
+def _recorded(event):
+    """What code knows about where the draft belongs. The draft still cites the records themselves."""
+    if event.is_payment:
+        return _payment(event)
+    if event.is_variation:
+        from tracking import variations
+
+        return f"<variation>\n{variations.words(event.variation)}\n{event.variation.description}\n</variation>"
+    return f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
+
+
 def _payment(file):
     """What's recorded on the payment, worked out by code. The draft still cites the emails themselves."""
     from tracking import payments
@@ -104,14 +119,14 @@ def event_sources(draft, provider):
     # Records the author chose come first, so the record limit never drops one.
     required = {str(pk) for pk in draft.required_items}
     add_records(sources, sorted(items, key=lambda item: str(item.pk) not in required), draft.project)
-    add_clauses(sources, draft.project, provider, f"{draft.get_kind_display()} {event.title} {event.description}")
+    add_clauses(sources, draft.project, provider, f"{SEARCH_WORDS.get(draft.kind, draft.get_kind_display())} {event.title} {event.description}")
     add_comments(sources, draft)
-    sources.preface = _payment(event) if event.is_payment else f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
+    sources.preface = _recorded(event)
     from tracking.linked_claims import source_of  # Imported here: tracking builds on records.
 
-    payment = None if event.is_payment else source_of(event)
-    if payment is not None:
-        sources.preface += f"\n\nThis event was opened from a payment:\n{_payment(payment.file)}"
+    source = None if event.is_payment or event.is_variation else source_of(event)
+    if source is not None:
+        sources.preface += f"\n\nThis event was opened from:\n{_recorded(source.file)}"
     chosen = [key for key, item in sources.records.items() if str(item.pk) in required]
     if chosen:
         sources.preface += f"\n\n<must_include>\n{', '.join(chosen)}\n</must_include>"

@@ -13,17 +13,17 @@ from core.models import CompanyOwnedModel, CompanyQuerySet, ProjectOwnedModel
 
 
 class EventManager(models.Manager.from_queryset(CompanyQuerySet)):
-    """Events people see and manage. A payment's file is left out, so it can never turn up in a list of events."""
+    """Events people see and manage. A payment's or variation's file is left out, so it never turns up in a list of events."""
 
     def get_queryset(self):
-        return super().get_queryset().filter(is_payment=False)
+        return super().get_queryset().filter(is_payment=False, is_variation=False)
 
 
 class Event(ProjectOwnedModel):
-    """An issue with its records, or a payment's file: the place one month's payment keeps its emails and notices.
+    """An issue with its records, or a file: the place a payment or a variation keeps its emails.
 
-    A payment's file uses the same links, privacy, drafting and trail as an event, but it isn't one: "objects" leaves
-    it out. "files" has both, for the few places that work with either, such as filing an email.
+    A file uses the same links, privacy, drafting and trail as an event, but it isn't one: "objects" leaves it out.
+    "files" has them all, for the few places that work with any of them, such as filing an email.
     """
 
     class Status(models.TextChoices):
@@ -36,7 +36,9 @@ class Event(ProjectOwnedModel):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     # True for a payment's file. Its payment is event.payment (see tracking.models.Payment.file).
     is_payment = models.BooleanField(default=False)
-    # Set when a person says an event that reads like a payment really is an event. See tracking/moving.py.
+    # True for a variation's file. Its variation is event.variation (see tracking.models.Variation.file).
+    is_variation = models.BooleanField(default=False)
+    # Set when a person says an event that reads like a payment or a variation really is an event. See tracking/moving.py.
     stays_event = models.BooleanField(default=False)
     # Meaning-search vector of the title, description and item titles. See records/event_search.py.
     embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS, null=True, blank=True)
@@ -276,6 +278,9 @@ class AISuggestion(ProjectOwnedModel):
         PAYMENT_RECEIVED = "payment_received", "Payment received"
         PAYMENT_LATE = "payment_late", "Payment late"
         REFUSED_WORK = "refused_work", "Refused work to decide"
+        # Variation cards, worked out by code.
+        VARIATION_PRICED = "variation_priced", "Price for a variation sent"
+        VARIATION_ANSWERED = "variation_answered", "Variation answered"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
