@@ -5,11 +5,14 @@ board, for one. This one has its own short contract, with a board. It's written 
 isn't copied from a standard form. seed_practice adds it only when asked, because someone in two projects is asked
 which one each new email belongs to.
 """
+from datetime import timedelta
+
 from django.utils import timezone
 
 from contracts.models import ContractPart
 from contracts.search import current_chunks
 from contracts.services import ingest_contract
+from core import practice_clinic_payments
 from core.simple_pdf import simple_pdf
 from projects.models import MailboxConnection, ProjectMembership
 from projects.services import create_project
@@ -116,4 +119,7 @@ def seed(user, noor):
     ingest_contract(user, project, simple_pdf([CONTRACT.splitlines()]), "Safa Clinic practice contract")
     ContractPart.objects.filter(project=project).update(precedence_rank=1, rank_confirmed_by=user)
     _contract_dates(user, noor, project)
+    today = timezone.localdate()
+    ago = lambda days: today - timedelta(days=days)  # noqa: E731
+    practice_clinic_payments.seed(user, project, ago)
     return project
