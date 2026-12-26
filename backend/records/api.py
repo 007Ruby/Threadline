@@ -101,7 +101,8 @@ class EventDetailView(ProjectAPIView):
 class EventRestoreView(EventDetailView):
     def post(self, request, project_id, event_id):
         require_manager(self)
-        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=False)
+        # A variation goes to the Bin and back the same way, through its file.
+        event = get_object_or_404(Event.files, pk=event_id, project=self.project, binned_at__isnull=False)
         return Response(EventSerializer(services.restore_event(request.user, event)).data)
 
 

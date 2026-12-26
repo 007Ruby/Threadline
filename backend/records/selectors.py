@@ -219,10 +219,12 @@ def event_references(event, user):
 
 
 def bin_contents(project, user):
-    """Binned events with how many records the person can see in them, and their own binned items, newest first."""
+    """Binned events and variations with how many records the person can see in them, and their own binned items, newest first."""
+    from tracking.homes import reference  # Imported here: tracking builds on records.
+
     seen = Q(item_links__unlinked_at__isnull=True) & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
     events = (
-        Event.objects.filter(project=project, binned_at__isnull=False).select_related("binned_by")
+        Event.files.filter(project=project, binned_at__isnull=False).select_related("binned_by")
         .annotate(item_count=Count("item_links", filter=seen))
         .order_by("-binned_at")
     )
@@ -237,7 +239,7 @@ def bin_contents(project, user):
 
     return {
         "events": [
-            {"id": str(e.pk), "title": e.title, "binned_at": e.binned_at, "binned_by": who(e.binned_by), "item_count": e.item_count}
+            {**reference(e), "binned_at": e.binned_at, "binned_by": who(e.binned_by), "item_count": e.item_count}
             for e in events
         ],
         "items": [

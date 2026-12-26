@@ -48,7 +48,7 @@ def check_event(event):
     """What code can notice on one event."""
     if event.status == Event.Status.OPEN:
         check_unsent(event)
-        if not event.is_payment:
+        if not (event.is_payment or event.is_variation):  # Notices are only on events.
             check_notice(event)
 
 
