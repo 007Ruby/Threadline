@@ -94,3 +94,9 @@ def test_only_your_own_email_can_be_answered(rfi, user, colleague):
     rfi.save()
     assert step(rfi, user)["follow_up_item_id"] == str(rfi.item_id)
     assert step(rfi, colleague)["follow_up_item_id"] is None and step(rfi, colleague)["chase"]["title"] == "RFI-29"
+
+
+def test_a_reminder_isnt_hidden_behind_other_questions(rfi, user, today):
+    issues.start(user, rfi.event, Issue.Kind.NOTICE)
+    remind(user, rfi, today)
+    assert on_today(user, rfi)["title"] == "Follow up on your RFI?"
