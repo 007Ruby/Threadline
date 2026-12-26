@@ -77,7 +77,7 @@ test("an earlier month can be added", async () => {
   expect(api.sent(`POST ${P}/payments/`)).toEqual([{ month: "2026-03-01" }]);
 });
 
-test("a payment shows how far it's got and where the money went", async () => {
+test("a payment shows how far it's got, in a sentence and four steps", async () => {
   open(detail({ deductions: [{ id: "d1", kind: "retention", label: "Retention", amount: 100000 }], refused_lines: [{ id: "l1", amount: 830000, decision: "event", decision_label: "Event opened" }], event_id: "e9", event_title: "Refused work: October 2026 payment" }));
   expect(await screen.findByRole("heading", { name: "October payment" })).toBeInTheDocument();
   expect(screen.getByText("You asked for AED 4,850,000. The Engineer certified AED 3,920,000.")).toBeInTheDocument();
@@ -85,9 +85,6 @@ test("a payment shows how far it's got and where the money went", async () => {
   expect(within(steps).getAllByRole("listitem").map((step) => step.textContent)).toEqual([
     "Statement sent ?14 November Done.", "Certified ?10 December Done.", "Tax invoice ?Not sent yet Not done.", "Paid ?Due 9 January 2027 Not done.",
   ]);
-  const money = screen.getByRole("region", { name: "The money" });
-  expect(within(money).getByRole("row", { name: /^Retention .*− AED 100,000/ })).toBeInTheDocument();
-  expect(within(money).getByRole("link", { name: "Refused work: October 2026 payment" })).toHaveAttribute("href", "/events/e9");
 });
 
 test("the tax invoice is marked sent, or not needed with undo", async () => {

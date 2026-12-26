@@ -13,7 +13,7 @@ import { Term } from "../glossary/Term";
 import { AddPanel } from "../trail/AddPanel";
 import { Trail } from "../trail/Trail";
 import { useMoney } from "./money";
-import { MoneyTable } from "./MoneyTable";
+import { correctionFor } from "./Corrections";
 import { PaymentNext, ReceivedForm, usePaymentAction } from "./PaymentNext";
 import { WarningNotices } from "./WarningNotices";
 
@@ -60,7 +60,7 @@ function Write({ payment }: { payment: PaymentDetail }) {
   );
 }
 
-/** One payment: how far it's got, what it needs next, the money, and what's happened. */
+/** One payment: how far it's got, what it needs next, and what's happened. Each figure is with what recorded it. */
 export function PaymentPage({ paymentId }: { paymentId: string }) {
   const project = useProject();
   const [params] = useSearchParams();
@@ -89,7 +89,6 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
       <PaymentNext payment={payment} />
       <Write payment={payment} />
       <Documents home={home} />
-      <MoneyTable payment={payment} />
       <section className="happened" aria-label="What's happened">
         <AddPanel
           choices={[
@@ -101,7 +100,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
           ]}
         />
         {payment.timeline.length === 0 && <p className="quiet">Nothing yet. File an email here from the Inbox, or add something yourself.</p>}
-        <Trail entries={payment.timeline} home={home} documents={PAYMENT_DOCUMENTS} markLabel="Mark as a statement, invoice or notice" target={params.get("item")} />
+        <Trail entries={payment.timeline} home={home} documents={PAYMENT_DOCUMENTS} markLabel="Mark as a statement, invoice or notice" target={params.get("item")} change={(entry) => correctionFor(payment, entry)} />
       </section>
     </div>
   );
