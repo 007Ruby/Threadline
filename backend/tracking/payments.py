@@ -533,9 +533,10 @@ def why_matched(payment, item, step):
 
 # Words in the subject that mark a payment email.
 WORDS = {
+    # First, as "Remittance advice: IPC 5" is about money paid against an IPC, not the IPC itself.
+    "receipt": ("received", ("remittance", "payment advice", "payment made", "transfer confirmation")),
     "statement": ("sent", ("statement", "interim payment application", "payment application", "ipa")),
     "ipc": ("received", ("interim payment certificate", "payment certificate", "ipc")),
-    "receipt": ("received", ("remittance", "payment advice", "payment made", "transfer confirmation")),
 }
 
 
