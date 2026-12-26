@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { dayLabel, dueWords } from "../../data/dates";
 import { renderInProject } from "../../test/project";
-import { NextBox, WhyDue } from "./NextBox";
+import { NextBox, NextItem, WhyDue } from "./NextBox";
 
 const NOW = new Date(2026, 11, 26, 9);
 
@@ -23,4 +23,10 @@ test("a date entered by hand doesn't pretend to have a clause or a count", () =>
   expect(screen.getByText("No clause was recorded for this date.")).toBeInTheDocument();
   expect(screen.getByText("It was entered by hand.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "This source is wrong" })).not.toBeInTheDocument();
+});
+
+test("a step in someone else's hands says whose", () => {
+  renderInProject(<><NextItem title="Waiting for the IPC" holder="engineer" /><NextItem title="Send the tax invoice" /></>);
+  expect(within(screen.getByRole("article", { name: "Waiting for the IPC" })).getByText("With the Engineer")).toBeInTheDocument();
+  expect(within(screen.getByRole("article", { name: "Send the tax invoice" })).queryByText(/^With the/)).not.toBeInTheDocument();
 });
