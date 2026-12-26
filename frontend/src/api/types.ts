@@ -109,7 +109,7 @@ export interface Target { on: string; days: number; basis: string; by: string }
 export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation";
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "dispute" | "dispute_route";
   title: string;
   subject?: string;
   text: string;
@@ -129,7 +129,11 @@ export interface NextStep {
   progress?: { state: "new" | "draft" | "published"; draft_id?: string; publication_id?: string };
   decline?: { label: string; action: string; body: unknown };
   can_end_effects?: boolean;
-  disputed?: boolean;
+  // A dispute: which step it's at, whether a decision is overdue, where it can finally go, and the clause that says so.
+  stage?: "raise" | "decision" | "object" | "talks" | "final" | "result";
+  overdue?: boolean;
+  final?: string | null;
+  clause?: ContractDateClause | null;
   aware_on?: string;
   follow_up_item_id?: string | null;
   chase?: Chase | null;
@@ -167,6 +171,14 @@ export interface SettledRow {
 export interface EventNext {
   items: NextStep[];
   settled: SettledRow[];
+  // Set while its claim is in dispute.
+  dispute?: DisputeProgress | null;
+}
+
+/** The contract's dispute steps in order, and how far this one has got. */
+export interface DisputeProgress {
+  steps: { key: string; label: string; done: boolean; on: string | null; due: string | null }[];
+  clause: ContractDateClause | null;
 }
 
 export interface TimelineEntry {

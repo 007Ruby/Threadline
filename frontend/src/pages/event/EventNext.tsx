@@ -12,10 +12,13 @@ import { dayLabel, daysUntil, dueWords, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { ContractDateCheck } from "../contractDates/ContractDateCheck";
 import { KIND_NOUN } from "../drafting/DraftPage";
+import { DisputeRouteCheck } from "../disputes/DisputeRoute";
+import { DisputeStep, DisputeThread } from "../disputes/DisputeStep";
 import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
 import { ChangeDate, DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { sendReport } from "../reports/ReportForm";
 import { SuggestionCard } from "../today/SuggestionCard";
+import { AgreedForm } from "./AgreedForm";
 import { MarkSentForm } from "./TrailActions";
 
 export const NOTHING_NEXT = "Nothing needed right now. If a new email changes that, you'll see it here.";
@@ -86,7 +89,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   const project = useProject();
   const toast = useToast();
   const [panel, setPanel] = useState<Panel>("");
-  const [agreeing, setAgreeing] = useState(false);
+  const [reply, setReply] = useState<"" | "agreed" | "rejected">("");
   const { start, write } = useStartDraft(home);
   const toggle = (next: Panel) => setPanel(panel === next ? "" : next);
   const act = useProjectMutation(project.id, ({ path, method = "POST", body }: { path: string; method?: "POST" | "PATCH"; body?: unknown }) =>
@@ -113,6 +116,8 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   if (step.kind === "card") return <SuggestionCard card={step.card!} here />;
   if (step.kind === "is_payment") return <IsPayment step={step} home={home} />;
   if (step.kind === "is_variation") return <IsVariation step={step} home={home} />;
+  if (step.kind === "rejected" || step.kind === "dispute") return <DisputeStep step={step} />;
+  if (step.kind === "dispute_route") return <DisputeRouteCheck />;
   if (step.kind === "contract_date") return <ContractDateCheck rule={step.rule!} />;
 
   const today = toIso(new Date());
@@ -146,7 +151,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
         </>
       )}
       {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
-      {step.kind === "outcome" && main(step.disputed ? "It's been decided" : "They've replied")}
+      {step.kind === "outcome" && main("They've replied")}
       {step.kind === "answer" && main("It's answered")}
       {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "aware" && <button type="button" className="btn" onClick={() => issue("aware", { on_date: step.aware_on })}>Yes</button>}
@@ -175,40 +180,19 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
       {panel === "main" && step.kind === "answer" && <DateForm label="Answered on" initial={today} save="Save" pending={act.isPending} onSave={(day) => issue("answer", { on_date: day }, "Answered.")} />}
       {panel === "main" && step.kind === "outcome" && (
         <div className="next-actions" role="group" aria-label="What did they say?">
-          <button type="button" className="btn" aria-expanded={agreeing} onClick={() => setAgreeing(!agreeing)}>They agreed all or part of it</button>
-          {!step.disputed && <button type="button" className="btn" onClick={() => issue("dispute", { on_date: today })}>They rejected it, and we dispute that</button>}
-          <button type="button" className="btn" onClick={() => issue("settle", { outcome: "rejection_accepted" }, "Rejection accepted.")}>They rejected it, and we accept that</button>
+          <button type="button" className="btn" aria-expanded={reply === "agreed"} onClick={() => setReply("agreed")}>They agreed all or part of it</button>
+          <button type="button" className="btn" aria-expanded={reply === "rejected"} onClick={() => setReply("rejected")}>They rejected it</button>
           <button type="button" className="btn btn-quiet" onClick={() => issue("settle", { outcome: "dropped" }, "Claim dropped.")}>Drop the claim</button>
         </div>
       )}
-      {panel === "main" && step.kind === "outcome" && agreeing && (
-        <AgreedForm
-          pending={act.isPending} save="Accept that"
-          onSave={(agreed) => issue("settle", { outcome: "claim_agreed", ...agreed }, "Claim agreed.")}
-          onDispute={step.disputed ? undefined : (agreed) => issue("dispute", { on_date: today, ...agreed })}
-        />
+      {panel === "main" && step.kind === "outcome" && reply === "agreed" && (
+        <AgreedForm dated pending={act.isPending} save="That settles it" onSave={(agreed) => issue("settle", { outcome: "claim_agreed", ...agreed }, "Claim agreed.")} onReject={(agreed) => issue("reject", agreed)} />
+      )}
+      {panel === "main" && step.kind === "outcome" && reply === "rejected" && (
+        <DateForm label="They rejected it on" initial={today} save="Save" pending={act.isPending} onSave={(day) => issue("reject", { on_date: day })} />
       )}
       {(act.isError || start.isError) && <Failed error={act.error ?? start.error} />}
     </NextItem>
-  );
-}
-
-interface Agreed { agreed_days: string | null; agreed_amount: string | null }
-
-/** What the Engineer agreed: time, money or both. Money agreed is then asked for in the next monthly statement. */
-function AgreedForm({ start, save, pending, onSave, onDispute }: {
-  start?: { days: number | null; amount: number | null }; save: string; pending: boolean; onSave: (agreed: Agreed) => void; onDispute?: ((agreed: Agreed) => void) | undefined;
-}) {
-  const [days, setDays] = useState(start?.days ? String(start.days) : "");
-  const [amount, setAmount] = useState(start?.amount ? String(Number(start.amount)) : "");
-  const agreed = { agreed_days: days || null, agreed_amount: amount || null };
-  return (
-    <form className="next-form" aria-label="What they agreed" onSubmit={(event) => { event.preventDefault(); onSave(agreed); }}>
-      <label className="field">Extra days<input type="number" min="0" step="1" value={days} onChange={(event) => setDays(event.target.value)} /></label>
-      <label className="field">Amount<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-      <button type="submit" className="btn btn-primary" disabled={pending}>{save}</button>
-      {onDispute && <button type="button" className="btn" disabled={pending || (!days && !amount)} onClick={() => onDispute(agreed)}>Take this, and dispute the rest</button>}
-    </form>
   );
 }
 
@@ -238,6 +222,7 @@ export function EventNext({ eventId, onClose }: { eventId: string; onClose: () =
   const settled = found.data?.settled ?? [];
   return (
     <div className="stack">
+      {found.data?.dispute && <DisputeThread dispute={found.data.dispute} />}
       <NextBox empty={found.isPending ? "Checking what this event needs…" : NOTHING_NEXT}>
         {(found.data?.items ?? []).map((step) => <Step key={step.id} step={step} home={`events/${eventId}`} onClose={onClose} />)}
       </NextBox>
