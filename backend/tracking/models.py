@@ -406,6 +406,7 @@ class Issue(ProjectOwnedModel):
         NO_CLAIM_NEEDED = "no_claim_needed", "No claim needed"
         CLAIM_AGREED = "claim_agreed", "Claim agreed"
         REJECTION_ACCEPTED = "rejection_accepted", "Rejection accepted"
+        DISPUTE_ENDED = "dispute_ended", "Dispute ended"
         DROPPED = "dropped", "Dropped"
         ANSWERED = "answered", "Answered"
         FIXED = "fixed", "Fixed"
@@ -422,7 +423,8 @@ class Issue(ProjectOwnedModel):
     # While the effects continue, interim claims follow; once they end, the final claim.
     last_interim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     final_claim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # The Engineer rejected the claim and the contractor disputes it: the issue stays open.
+    # The Engineer rejected some or all of the claim and the contractor disputes it, so the issue stays open. How far
+    # that has got is on the trail (see tracking/disputes.py).
     rejection_disputed = models.BooleanField(default=False)
     # What the Engineer agreed, in full or in part. Money agreed still has to be asked for in a monthly statement.
     agreed_days = models.PositiveIntegerField(null=True, blank=True)

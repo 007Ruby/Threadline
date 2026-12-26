@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from projects.access import ProjectAPIView
 from records.models import Event
 from records.visibility import visible_items
-from tracking import issues
+from tracking import disputes, issues
 from tracking.models import Issue
 
 
@@ -33,16 +33,17 @@ def event_issues(event):
 
 
 class IssueActionView(ProjectAPIView):
-    """POST issues/<id>/<action>/: aware, claim, settle, reopen, dispute, agreed, answer.
+    """POST issues/<id>/<action>/: aware, claim, settle, reopen, agreed, answer, and for a rejected claim reject,
+    dispute, undispute and dispute-step.
 
-    settle, dispute and agreed can carry agreed_days and agreed_amount: what the Engineer agreed, in full or in part.
+    settle, reject, dispute and agreed can carry agreed_days and agreed_amount: what the Engineer agreed, in full or in part.
     """
 
     @transaction.atomic
     def post(self, request, project_id, issue_id, action):
         issue = get_object_or_404(Issue, pk=issue_id, project=self.project, event__binned_at__isnull=True)
         date = serializers.DateField(required=False, allow_null=True)
-        if action in ("settle", "dispute", "agreed") and ("agreed_days" in request.data or "agreed_amount" in request.data):
+        if action in ("settle", "reject", "dispute", "agreed") and ("agreed_days" in request.data or "agreed_amount" in request.data):
             issues.record_agreed(request.user, issue, request.data.get("agreed_days"), request.data.get("agreed_amount"))
         if action == "agreed":
             pass  # Only what was agreed changes.
@@ -57,7 +58,13 @@ class IssueActionView(ProjectAPIView):
         elif action == "reopen":
             issues.reopen(request.user, issue)
         elif action == "dispute":
-            issues.dispute_rejection(request.user, issue, serializers.DateField().run_validation(request.data.get("on_date")))
+            disputes.start(request.user, issue, date.run_validation(request.data.get("on_date")))
+        elif action == "reject":
+            disputes.reject(request.user, issue, serializers.DateField().run_validation(request.data.get("on_date")))
+        elif action == "undispute":
+            disputes.stop(request.user, issue)
+        elif action == "dispute-step":
+            disputes.record(request.user, issue, request.data.get("step"), serializers.DateField().run_validation(request.data.get("on_date")))
         elif action == "fixed":
             issues.fixed(request.user, issue)
         elif action == "not-fixed":

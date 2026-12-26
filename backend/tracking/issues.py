@@ -125,6 +125,9 @@ def ensure_due_dates(issue, actor=None):
                 _due(issue, "final_claim", "Send the final claim", "effects_ended", effects_ended(issue), actor)
             if current == "reply":
                 _due(issue, "engineer_reply", "Engineer's reply to the claim", "claim_received", claim.received_on or claim.sent_on, actor)
+        from tracking import disputes  # A dispute follows the claim, so it builds on this.
+
+        disputes.sync(issue, actor)
     elif issue.kind in WARNING_RULES:
         if issue.warning_id:
             warning = issue.warning
@@ -214,6 +217,7 @@ def reopen(actor, issue):
     issue.save(update_fields=["outcome", "settled_by", "settled_on", "wants_claim", "updated_at"])
     issue.deadlines.filter(status=Deadline.Status.NOT_APPLICABLE, status_reason__startswith="Issue settled").update(status=Deadline.Status.OPEN, status_reason="")
     milestones.add(actor, issue.event, "reopened", timezone.localdate())
+    ensure_due_dates(issue, actor)
     record_audit(actor, "issue.reopened", issue, was=was)
     return issue
 
@@ -240,19 +244,6 @@ def agreed_words(issue, currency):
     if issue.agreed_amount:
         parts.append(f"{currency} {issue.agreed_amount:,.2f}".removesuffix(".00"))
     return " and ".join(parts)
-
-
-@transaction.atomic
-def dispute_rejection(actor, issue, on_date):
-    """The Engineer rejected some or all of the claim and the contractor disputes it: the issue stays open."""
-    issue.rejection_disputed = True
-    issue.save(update_fields=["rejection_disputed", "updated_at"])
-    # They've replied, so nothing more is due from them on it.
-    issue.deadlines.filter(contract_rule="engineer_reply", status=Deadline.Status.OPEN).update(
-        status=Deadline.Status.DONE, status_reason=f"They replied on {on_date:%d %B %Y}.")
-    milestones.add(actor, issue.event, "claim_rejected", on_date)
-    record_audit(actor, "issue.rejection_disputed", issue)
-    return issue
 
 
 @transaction.atomic
