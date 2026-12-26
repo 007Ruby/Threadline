@@ -27,6 +27,14 @@ test("picking one shows what this contract allows, or that it has no such clause
   expect(screen.getByRole("link", { name: "Open Contract dates" })).toBeInTheDocument();
 });
 
+test("the ? only says what the notice is", async () => {
+  stubApi({ [`GET ${P}/contract-dates/`]: { dates: [date("suspension_notice", {})], can_edit: true } });
+  renderInProject(<WarningNotices paymentId="o1" />);
+  await userEvent.hover(screen.getByRole("button", { name: "What's a notice of suspension?" }));
+  expect(screen.getByRole("note")).toHaveTextContent("A warning that you'll stop or slow the work");
+  expect(screen.getByRole("note")).not.toHaveTextContent("21");
+});
+
 test("you pick the reason, and the draft starts with it", async () => {
   const api = stubApi({
     [`GET ${P}/contract-dates/`]: { dates: [], can_edit: true },
