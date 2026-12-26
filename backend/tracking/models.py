@@ -319,6 +319,10 @@ class Milestone(ProjectOwnedModel):
         INSTRUCTED = "instructed", "Told to make the change"
         VARIATION_AGREED = "variation_agreed", "Price and time agreed"
         VARIATION_LESS = "variation_less", "Not agreed"
+        DISPUTE_RAISED = "dispute_raised", "Dispute raised"
+        DISPUTE_DECIDED = "dispute_decided", "Dispute decided"
+        DISPUTE_OBJECTED = "dispute_objected", "Objection sent"
+        DISPUTE_FINAL = "dispute_final", "Went to the final decision"
 
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
     payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
@@ -333,6 +337,8 @@ EVENT_MILESTONES = [
     "became_aware", "effects_ended", "rfi_answered", "claim_agreed", "claim_rejected", "no_claim_needed", "settled",
     "reopened",
 ]
+# How far a dispute has got. They come from its own steps, and are corrected on the trail like any other.
+DISPUTE_MILESTONES = ["dispute_raised", "dispute_decided", "dispute_objected", "dispute_final"]
 # The ones a person adds to a payment. The others come from its own steps.
 PAYMENT_CHOICES = ["work_suspended", "work_resumed", "contract_terminated"]
 PAYMENT_MILESTONES = ["certified", "paid", "closed", "work_suspended", "work_resumed", "contract_terminated"]

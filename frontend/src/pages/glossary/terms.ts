@@ -20,6 +20,11 @@ export const TERMS = {
   verbal: { ask: "Why does it need to be in writing?", means: "Without a written instruction, it's hard to show you were told to make the change, and you may not be paid for it." },
   price: { ask: "What goes in this?", means: "What the change will cost and how many extra days it needs, with how you worked them out." },
   answer: { ask: "What can the Engineer answer?", means: "They can agree your price and time, give their own figures, or say it isn't a variation at all." },
+  dispute: { ask: "What's a dispute?", means: "A formal way to disagree when the Engineer rejects your claim. Each contract has its own steps, and someone else usually decides." },
+  dispute_decision: { ask: "Who decides a dispute?", means: "Whoever the contract names, such as a dispute board, an adjudicator or the Engineer. Some contracts skip this and go straight to talks." },
+  objection: { ask: "What does objecting do?", means: "It tells the other side you don't accept the decision, so it can go further. In many contracts, staying silent makes the decision final." },
+  talks: { ask: "What are settlement talks?", means: "Time for both sides to settle before anyone takes it further. Settling is usually quicker and cheaper." },
+  arbitration: { ask: "What's arbitration?", means: "A private process where an arbitrator, instead of a court, makes a final decision. It's slow and costly, so get legal advice first." },
   suspension: { ask: "What's a notice of suspension?", means: "A warning that you'll stop or slow the work if you still aren't paid when its notice period ends. Stopping without the right to can put you in breach, so get advice first." },
   termination: { ask: "What's a notice of termination?", means: "A warning that you'll end the contract if the problem isn't put right in time. It's the last step, so get legal advice before you send one." },
 } satisfies Record<string, { ask: string; means: string }>;
@@ -30,7 +35,7 @@ export type TermName = keyof typeof TERMS;
 export const TERM_FOR_RULE: Partial<Record<string, TermName>> = {
   notice: "notice", detailed_claim: "claim", interim_claims: "interim_claim", final_claim: "final_claim", engineer_reply: "reply",
   rfi_reply: "rfi", monthly_statement: "statement", ipc: "ipc", tax_invoice: "tax_invoice", payment: "payment",
-  verbal_confirmation: "verbal", variation_price: "price", variation_reply: "answer", suspension_notice: "suspension", termination_notice: "termination",
+  verbal_confirmation: "verbal", variation_price: "price", variation_reply: "answer", dispute_raise: "dispute", dispute_decision: "dispute_decision", dispute_objection: "objection", dispute_talks: "talks", suspension_notice: "suspension", termination_notice: "termination",
 };
 
 const FOR_DOCUMENT: Partial<Record<string, TermName>> = { notice: "notice", claim: "claim", interim_claim: "interim_claim", final_claim: "final_claim", rfi: "rfi", suspension: "suspension", termination: "termination" };

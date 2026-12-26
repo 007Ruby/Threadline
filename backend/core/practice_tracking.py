@@ -37,6 +37,7 @@ IPC_28 = "within 28 days after receiving a Statement"
 VERBAL_2 = "oral instructions shall be confirmed in writing within two (2) Business Days"
 VARIATION_PROPOSAL = "the Contractor shall respond with a description of the proposed work and a programme"
 VARIATION_REPLY = "The Engineer shall respond with approval, disapproval or comments"
+TALKS_30 = "cannot be settled amicably within thirty (30) days of a Party's written notice of dispute"
 SUSPEND_21 = "after giving not less than 21 days' notice, suspend work"
 TERMINATE_14 = "The Contractor may terminate the Contract, after giving 14 days' notice"
 
@@ -56,6 +57,10 @@ CONTRACT_DATES = [
     ("verbal_confirmation", "period", 2, "instructed", VERBAL_2, True),
     ("variation_price", "no_fixed_period", None, "instructed", VARIATION_PROPOSAL, True),
     ("variation_reply", "no_fixed_period", None, "price_sent", VARIATION_REPLY, False),
+    ("dispute_raise", "not_found", None, "claim_rejected", "", True),
+    ("dispute_decision", "not_found", None, "dispute_raised", "", True),
+    ("dispute_objection", "not_found", None, "dispute_decided", "", True),
+    ("dispute_talks", "period", 30, "dispute_raised", TALKS_30, True),
     ("suspension_notice", "period", 21, "notice_sent", SUSPEND_21, True),
     ("termination_notice", "period", 14, "notice_sent", TERMINATE_14, False),
 ]

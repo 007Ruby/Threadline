@@ -24,7 +24,7 @@ from tracking.rules import BY_KEY, RULES, STARTS
 
 logger = logging.getLogger(__name__)
 
-MAX_PASSAGES = 60
+MAX_PASSAGES = 80
 STALLED_AFTER = timedelta(minutes=3)  # Reading takes under a minute, so this long means the work was lost.
 
 INSTRUCTIONS = """You read a construction contract for a contractor's contracts team, to find its time limits.
