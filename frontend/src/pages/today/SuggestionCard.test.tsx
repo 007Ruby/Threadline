@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 const card = (overrides: Partial<Card> = {}): Card => ({
   id: "s1", type: "notice_needed", title: "Give notice", action: "Start the notice", small: false,
   reason: "The breakdown delays lifting.", new_evidence: "", event: { id: "e1", title: "Crane breakdown" }, issue_id: null,
-  sources: [{ item_id: "i1", title: "TC-1 gearbox failed", date: "2026-12-09", quote: "slewing gearbox failed" }],
+  sources: [{ item_id: "i1", title: "TC-1 gearbox failed", date: "2026-12-09", quote: "slewing gearbox failed", link: "/events/e1?item=i1" }],
   clause: { chunk_id: "c1", label: "General Conditions, 20.1", quote: "not later than 28 days" }, changes: [],
   edits: [{ key: "aware_on", label: "When you became aware", kind: "date", value: null, ai_value: "2026-12-09" }],
   edited: false, due_date: null, can_remind: true, remind_at: null,
@@ -21,13 +21,12 @@ const card = (overrides: Partial<Card> = {}): Card => ({
   ...overrides,
 });
 
-test("Why? shows the exact clause and the email", async () => {
+test("Why? shows the exact clause", async () => {
   stubApi({});
   renderInProject(<SuggestionCard card={card()} />);
   await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
   const why = screen.getByRole("group", { name: "Why Threadline suggests this" });
   expect(why).toHaveTextContent("“not later than 28 days”");
-  expect(screen.getByRole("link", { name: "TC-1 gearbox failed" })).toHaveAttribute("href", "/?item=i1");
 });
 
 test("Change date offers only a date picker, and is saved as chosen", async () => {
@@ -89,4 +88,21 @@ test("Start the notice opens the draft straight away", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Start the notice" }));
   expect(await screen.findByText("Draft page")).toBeInTheDocument();
   expect(api.sent(`POST ${P}/events/e1/drafts/`)).toEqual([{ kind: "notice" }]);
+});
+
+test("the email it's about is in view, linked to where it's filed, with its words", async () => {
+  stubApi({});
+  renderInProject(<SuggestionCard card={card({ clause: null })} />);
+  expect(await screen.findByRole("link", { name: "TC-1 gearbox failed" })).toHaveAttribute("href", "/events/e1?item=i1");
+  expect(screen.getByText("slewing gearbox failed")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Why?" })).not.toBeInTheDocument(); // Nothing more to say.
+});
+
+test("other emails behind a card are under Why?", async () => {
+  stubApi({});
+  const second = { item_id: "i2", title: "TC-1 still down", date: "2026-12-12", quote: "still out of service", link: "/?item=i2" };
+  renderInProject(<SuggestionCard card={card({ sources: [...card().sources, second] })} />);
+  expect(screen.queryByRole("link", { name: "TC-1 still down" })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
+  expect(screen.getByRole("link", { name: "TC-1 still down" })).toHaveAttribute("href", "/?item=i2");
 });

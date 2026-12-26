@@ -62,7 +62,8 @@ def test_a_crane_email_suggests_one_notice_with_its_clause_and_email(site, user)
     made = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")
     card = suggestions.card(made[0], user)
     assert card["title"] == "Give notice" and "20.1" in card["clause"]["label"] and card["clause"]["quote"] == CLAUSE_QUOTE
-    assert card["sources"] == [{"item_id": str(first.pk), "title": "TC-1 gearbox failed", "date": date(2026, 12, 9), "quote": "slewing gearbox failed on 9 December"}]
+    assert card["sources"] == [{"item_id": str(first.pk), "title": "TC-1 gearbox failed", "date": date(2026, 12, 9), "quote": "slewing gearbox failed on 9 December",
+                                "link": f"/events/{event.pk}?item={first.pk}"}]
 
 
 def test_a_second_crane_email_adds_a_source_not_a_card(site, user, project):
