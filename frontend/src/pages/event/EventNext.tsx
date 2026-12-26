@@ -63,7 +63,7 @@ function IsPayment({ step, home }: { step: NextStep; home: string }) {
 
 type Panel = "" | ChasePanel | "why" | "date" | "main" | "end" | "aware";
 
-/** One step. home is where it belongs: "events/<id>" or "payments/<id>". */
+/** One step. home is where it belongs, such as "events/<id>". */
 export function Step({ step, home, onClose }: { step: NextStep; home: string; onClose?: () => void }) {
   const project = useProject();
   const toast = useToast();
@@ -194,7 +194,7 @@ function AgreedForm({ start, save, pending, onSave, onDispute }: {
 }
 
 /** Something settled on this event: how it ended, what was won and where that money went. */
-function SettledLine({ row }: { row: SettledRow }) {
+export function SettledLine({ row }: { row: SettledRow }) {
   const project = useProject();
   const [changing, setChanging] = useState(false);
   const act = useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) => sendJson(projectPath(project.id, `issues/${row.issue_id}/${action}/`), "POST", body ?? {}));

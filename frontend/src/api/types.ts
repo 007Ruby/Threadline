@@ -283,8 +283,9 @@ export interface Suggestion {
 export interface EventRef {
   id: string;
   title: string;
-  // Set when it's a payment rather than an event.
+  // Set when it's a payment or a variation rather than an event.
   payment_id?: string;
+  variation_id?: string;
 }
 
 export interface EmailInfo {
@@ -475,7 +476,7 @@ export interface StrongerSuggestion {
 
 export interface Draft {
   id: string;
-  kind: "notice" | "claim" | "rfi" | "response" | "suspension" | "termination";
+  kind: "notice" | "claim" | "rfi" | "response" | "suspension" | "termination" | "price" | "confirmation";
   title: string;
   status: "writing" | "ready" | "failed";
   error: string;

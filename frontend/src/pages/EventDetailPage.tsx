@@ -80,7 +80,7 @@ export function EventDetailPage() {
         <References references={event.references} />
       </header>
       {!binned && <EventNext eventId={event.id} onClose={close} />}
-      {!binned && <WriteButtons eventId={event.id} />}
+      {!binned && <WriteButtons home={home} />}
       <Documents home={home} readOnly={binned} />
       <section className="happened" aria-label="What's happened">
         {binned ? <h2>What's happened</h2> : (

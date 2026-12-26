@@ -8,18 +8,19 @@ import { Failed } from "../../app/Status";
 import { dayLabel } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { KIND_LABEL, KIND_NOUN } from "../drafting/DraftPage";
+import type { TermName } from "../glossary/terms";
 import { useStartDraft } from "./EventNext";
 
 const STATUS = { writing: "being written", ready: "draft", failed: "couldn't be written" } as const;
 const KINDS = [{ id: "notice", label: "Notice" }, { id: "claim", label: "Claim" }, { id: "rfi", label: "RFI" }] as const;
 
-/** Write a notice, claim or RFI whenever you like, whatever What's next says. */
-export function WriteButtons({ eventId }: { eventId: string }) {
-  const { start, write } = useStartDraft(`events/${eventId}`);
+/** Write a document whenever you like, whatever What's next says. An event offers a notice, claim or RFI. */
+export function WriteButtons({ home, kinds = KINDS }: { home: string; kinds?: readonly { id: TermName & keyof typeof KIND_LABEL; label: string }[] }) {
+  const { start, write } = useStartDraft(home);
   return (
     <section className="write-row" aria-label="Write your own">
       <span className="quiet">Or write your own</span>
-      {KINDS.map((kind) => (
+      {kinds.map((kind) => (
         <span key={kind.id} className="with-help"><LoadingButton type="button" className="btn" pending={start.isPending && start.variables === kind.id} onClick={() => write(kind.id)}>{kind.label}</LoadingButton><Term name={kind.id} /></span>
       ))}
       {start.isError && <Failed error={start.error} />}

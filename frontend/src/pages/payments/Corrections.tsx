@@ -5,6 +5,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
+import { Change } from "../trail/Change";
 import { useMoney } from "./money";
 import { InvoiceForm, IpcForm, MoneyInForm } from "./PaymentForms";
 import { recorded, usePaymentAction } from "./PaymentNext";
@@ -86,18 +87,6 @@ function InvoiceFigures({ payment }: { payment: PaymentDetail }) {
   if (total === null) return <p className="quiet">Its total isn't recorded.</p>;
   const vat = payment.certified === null ? 0 : total - payment.certified;
   return <p>{payment.invoice?.number && `No. ${payment.invoice.number}, for `}{money(total)}{vat > 0 && `, including ${money(vat)} VAT`}.</p>;
-}
-
-/** One button that opens the form for whatever this row recorded. */
-function Change({ name, figures, form }: { name: string; figures?: ReactNode; form: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="stack">
-      {figures}
-      <div><button type="button" className="btn" aria-expanded={open} aria-label={`Change ${name}`} onClick={() => setOpen(!open)}>{open ? "Close" : "Change"}</button></div>
-      {open && form(() => setOpen(false))}
-    </div>
-  );
 }
 
 /**
