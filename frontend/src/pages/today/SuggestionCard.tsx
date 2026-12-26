@@ -4,7 +4,7 @@ import { projectPath, useProjectMutation } from "../../api/queries";
 import type { Draft, SuggestionCard as Card } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
-import { dueWords, formatDate, toIso } from "../../data/dates";
+import { dayLabel, dueWords, formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { clauseLink } from "../sources/SourceDetails";
 
@@ -23,7 +23,17 @@ function useAct(card: Card) {
   );
 }
 
-/** Why? The exact clause and the emails behind the card, each a link. */
+/** The record a card is about, always in view, so "this" is never left to guess. */
+export function CardSource({ source }: { source: Card["sources"][number] }) {
+  return (
+    <p className="card-source">
+      <Link to={source.link}>{source.title}</Link>, {dayLabel(source.date)}
+      {source.quote && <>: <q>{source.quote}</q></>}
+    </p>
+  );
+}
+
+/** Why? The exact clause, and any other emails behind the card, each a link. The first email is already in view. */
 function Why({ card }: { card: Card }) {
   return (
     <div className="why-panel" role="group" aria-label="Why Threadline suggests this">
@@ -33,12 +43,7 @@ function Why({ card }: { card: Card }) {
           <br />“{card.clause.quote}”
         </p>
       )}
-      {card.sources.map((source) => (
-        <p key={source.item_id}>
-          <strong>{formatDate(source.date)}:</strong> <Link to={`/?item=${source.item_id}`}>{source.title}</Link>
-          {source.quote && <><br />“{source.quote}”</>}
-        </p>
-      ))}
+      {card.sources.slice(1).map((source) => <CardSource key={source.item_id} source={source} />)}
       {card.due_date && <p className="small">Due {formatDate(card.due_date)}, worked out from the confirmed contract date.</p>}
     </div>
   );
@@ -137,6 +142,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
       {!here && card.event && <p><Link to={`/events/${card.event.id}`}>{card.event.title}</Link></p>}
       {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
       <p>{card.reason}</p>
+      {card.sources[0] && <CardSource source={card.sources[0]} />}
       {card.new_evidence && <p className="small tag-suggested">{card.new_evidence}</p>}
       {card.changes.length > 0 && (
         <ul className="changes">
@@ -160,7 +166,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
       {mode === "" && (
         <div className="next-actions">
           <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={() => void accept()}>{card.action}</button>
-          {(card.sources.length > 0 || card.clause) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
+          {(card.sources.length > 1 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
           {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
           <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document ? "No" : "Not needed"}</button>
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}

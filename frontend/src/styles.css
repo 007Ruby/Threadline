@@ -569,6 +569,8 @@ a.bin-title:hover { color: var(--line); }
 .next-item > p { max-width: 38em; color: var(--ink-soft); }
 .next-list > :first-child > h3 { font-size: 1.6875rem; line-height: 1.2; letter-spacing: -0.02em; }
 .next-list > * + * { margin-top: 1.75rem; padding-top: 1.75rem; border-top: 1px solid var(--sky); }
+.next-item > .card-source { padding-left: 0.9rem; border-left: 3px solid var(--sky); color: var(--ink); }
+.card-source q { color: var(--ink-soft); }
 .next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .next-item > .next-actions { margin-top: 0.6rem; }
 .whats-next .btn-quiet:hover { background: var(--sky); }

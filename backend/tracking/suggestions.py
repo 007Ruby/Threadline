@@ -84,6 +84,21 @@ def visible_sources(suggestion, user):
     return [(s, seen[s["item_id"]]) for s in suggestion.sources if s["item_id"] in seen]
 
 
+def link_to(item, suggestion):
+    """Where this person can open the record: on the event or payment it's filed under, otherwise their own inbox.
+
+    A colleague's email is never in your inbox, so its link goes to the trail everyone shares.
+    """
+    here = {suggestion.event_id, suggestion.payment.file_id if suggestion.payment_id else None}
+    links = list(item.event_links.filter(unlinked_at__isnull=True, event__binned_at__isnull=True).select_related("event", "event__payment").order_by("linked_at"))
+    link = next((link for link in links if link.event_id in here), links[0] if links else None)
+    if link is None:
+        return f"/?item={item.pk}"
+    if link.event.is_payment:
+        return f"/payments?payment={link.event.payment.pk}&item={item.pk}"
+    return f"/events/{link.event_id}?item={item.pk}"
+
+
 def due_date(suggestion):
     """The contract deadline a card is about, for ordering and for "never hidden"."""
     if suggestion.issue_id is None:
@@ -114,7 +129,8 @@ def card(suggestion, user):
         "event": {"id": str(suggestion.event_id), "title": suggestion.event.title} if suggestion.event_id else None,
         "issue_id": str(suggestion.issue_id) if suggestion.issue_id else None,
         "payment": {"id": str(suggestion.payment_id), "month": f"{suggestion.payment.month:%B %Y}"} if suggestion.payment_id else None,
-        "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.occurred_at.date(), "quote": s.get("quote", "")} for s, item in sources],
+        "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.occurred_at.date(), "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
+                    for s, item in sources],
         "clause": suggestion.clause or None, "changes": suggestion.changes, "edits": edits,
         "edited": bool(suggestion.chosen_values), "due_date": due, "can_remind": not kind.deadline,
         "remind_at": suggestion.remind_at, "dismiss_reasons": [{"id": k, "label": v} for k, v in DISMISS_REASONS.items()],
