@@ -36,3 +36,8 @@ def test_guide_explains_due_date_sources_and_reports():
 def test_guide_covers_drafting_and_publishing():
     for phrase in ["Write the claim", "Or write your own", "Draft response", "Redraft", "stayed inside your company", "Keep private", "Publish anyway", "Add the sent version", "never sends anything", "Download claim", "Word file"]:
         assert phrase in APP_GUIDE
+
+
+def test_guide_covers_variations_and_disputes():
+    for phrase in ["Get this instruction in writing", "Protect your right to", "It's in this statement", "Dispute it", "How a dispute is settled", "get legal advice before each step"]:
+        assert phrase in APP_GUIDE
