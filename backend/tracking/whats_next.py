@@ -192,6 +192,9 @@ def for_event(event, user):
         steps += _notice_steps(issue, user) if issue.kind == Issue.Kind.NOTICE else _question_steps(issue, user)
     # "Is this your notice?" answers "Send a notice", so only the question shows.
     steps = [s for s in steps if not (s["kind"] == "write" and s["document"] in says_sent)]
+    # "Did the Engineer reject this claim?" answers "Waiting for the Engineer's reply" too.
+    rejected = {s["issue_id"] for s in cards if s["type"] == T.CLAIM_REJECTED}
+    steps = [s for s in steps if not (s["kind"] == "outcome" and s["issue_id"] in rejected)]
     asked = {s.get("document") for s in steps}
     # Once a notice or RFI is under way, the card that suggested it has done its job.
     cards = [c for c in cards if not (c["type"] in ("notice_needed", "late_answer_notice") and "notice" in asked)]

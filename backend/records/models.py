@@ -281,6 +281,7 @@ class AISuggestion(ProjectOwnedModel):
         # Variation cards, worked out by code.
         VARIATION_PRICED = "variation_priced", "Price for a variation sent"
         VARIATION_ANSWERED = "variation_answered", "Variation answered"
+        CLAIM_REJECTED = "claim_rejected", "Claim rejected"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

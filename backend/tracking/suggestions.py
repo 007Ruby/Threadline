@@ -49,6 +49,8 @@ KINDS = {
     # The same for a variation: the price you sent, and the Engineer's answer to it.
     T.VARIATION_PRICED: Kind("Is this your price for this change?", "Check and record it", ai=False),
     T.VARIATION_ANSWERED: Kind("Is this the Engineer's answer on your price?", "Check and record it", ai=False),
+    # The Engineer's reply to a claim. Saying yes only records it: what to do about it is asked next.
+    T.CLAIM_REJECTED: Kind("Did the Engineer reject this claim?", "Yes, record it", edits=("rejected_on",), ai=False),
 }
 CARD_TYPES = list(KINDS)
 # The payment step each card is about, as tracking/reading.py names it, and the date its form asks for.
@@ -72,6 +74,7 @@ EDITS = {
     "answered_on": ("Answered on", "date"),
     "sent_on": ("Date sent", "date"),
     "ended_on": ("When the effects ended", "date"),
+    "rejected_on": ("Rejected on", "date"),
     "outcome": ("How it ended", "choice"),
 }
 
@@ -321,6 +324,10 @@ def accept(actor, suggestion, ticked=None, given=None):
             milestones.correct(actor, existing, ended)
         else:
             milestones.add(actor, event, "effects_ended", ended)
+    elif t == T.CLAIM_REJECTED:
+        from tracking import disputes
+
+        disputes.reject(actor, issue, _day(chosen.get("rejected_on"), first.occurred_at.date() if first else today))
     elif t in FORM_ACTIONS:
         FORM_ACTIONS[t](actor, suggestion, first, given)
     elif t == T.REOPEN_EVENT:
