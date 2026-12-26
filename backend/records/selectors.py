@@ -282,6 +282,8 @@ def _payment_dates(project, first, last):
 
 def calendar_month(project, year, month, user):
     """Group a month's activity by date. Due dates come first, as they matter most."""
+    from tracking import payments, why  # Imported here: tracking builds on records.
+
     first = date(year, month, 1)
     last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     days = {}
@@ -299,7 +301,7 @@ def calendar_month(project, year, month, user):
     for payment, key, due in _payment_dates(project, first, last):
         day(due)["entries"].append(
             {"id": f"{payment.pk}-{key}", "kind": "due", "label": f"Due: {PAYMENT_DUE[key]}, {payment.month:%B}", "event_id": None,
-             "payment_id": str(payment.pk)}
+             "payment_id": str(payment.pk), "why": why.of_payment(payment, payments.RULE_FOR_DUE[key])}
         )
     for event in Event.objects.filter(project=project, binned_at__isnull=True, occurred_on__range=(first, last)):
         day(event.occurred_on)["entries"].append(

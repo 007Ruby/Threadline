@@ -8,7 +8,7 @@ import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
 import { periodWords } from "../contractDates/words";
 import { SERIOUS } from "../drafting/DraftPage";
-import { clauseLink } from "../sources/SourceDetails";
+import { clauseLink } from "../sources/links";
 
 type Kind = "suspension" | "termination";
 

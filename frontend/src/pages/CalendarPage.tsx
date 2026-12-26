@@ -97,7 +97,7 @@ export function CalendarPage() {
               {selectedDay.entries.map((entry) => (
                 <li key={entry.id}>
                   <Link to={entryLink(entry)} className={entry.kind === "due" ? "due-text" : ""}>{entry.label}</Link>{" "}
-                  {entry.kind === "due" && !entry.payment_id && <WhyButton deadlineId={entry.id} />}
+                  {entry.kind === "due" && (entry.payment_id ? entry.why && <WhyButton why={entry.why} /> : <WhyButton deadlineId={entry.id} />)}
                 </li>
               ))}
             </ul>

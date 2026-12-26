@@ -109,7 +109,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
     >
       <OwnDates step={step} />
       <ChasePanels step={step} panel={panel} onDone={close} />
-      {panel === "why" && step.why && <WhyDue why={{ ...step.why, record: step.why.record && { ...step.why.record, link: `/payments?payment=${payment.id}&item=${step.why.record.item_id}` } }} />}
+      {panel === "why" && step.why && <WhyDue why={step.why} />}
       {panel === "received" && (
         <DateForm label="The Engineer received the statement on" initial={payment.dates.statement_received ?? payment.dates.statement!} save="Save" pending={act.isPending}
           onSave={(day) => act.mutate({ action: "statement-received", body: { received_on: day } }, { onSuccess: close })} />

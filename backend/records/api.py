@@ -183,7 +183,9 @@ class DeadlineSourceView(ProjectAPIView):
             Deadline.objects.select_related("event", "confirmed_by", "suggestion", "source_item"),
             pk=deadline_id, event__project=self.project,
         )
-        return Response(selectors.deadline_source(deadline, request.user))
+        from tracking import why  # Imported here: tracking builds on records.
+
+        return Response({**selectors.deadline_source(deadline, request.user), "why": why.of_deadline(deadline, request.user)})
 
 
 class DeadlineDetailView(ProjectAPIView):

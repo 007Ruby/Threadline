@@ -3,7 +3,7 @@ import { useContractDates } from "../../api/queries";
 import { HelpTip } from "../../app/HelpTip";
 import { useProject } from "../../app/ProjectContext";
 import { periodWords } from "../contractDates/words";
-import { clauseLink } from "../sources/SourceDetails";
+import { clauseLink } from "../sources/links";
 import { TERMS, type TermName } from "./terms";
 
 /** What this project's own contract says about it. Quiet until someone has accepted the date. */

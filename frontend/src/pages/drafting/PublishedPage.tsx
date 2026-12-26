@@ -8,7 +8,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { formatDate } from "../../data/dates";
 import { api } from "../../lib/api";
-import { clauseLink, recordLink } from "../sources/SourceDetails";
+import { clauseLink, recordLink } from "../sources/links";
 import { KIND_LABEL, homeOf } from "./DraftPage";
 import { DownloadClaim } from "./DownloadClaim";
 

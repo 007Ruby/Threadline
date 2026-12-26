@@ -52,6 +52,7 @@ export interface SourceRecord {
 
 /** Where a due date comes from: the clause, the record that started the clock, and who added it. */
 export interface DueDateSource {
+  why?: DueWhy;
   id: string;
   action: string;
   due_date: string | null;
@@ -80,13 +81,25 @@ export interface SentAs {
 /** Everything behind a due date: the clause, the record that started the clock, and the count. */
 export interface DueWhy {
   clause: { chunk_id: string | null; label: string; quote: string } | null;
-  record: { item_id: string; title: string; date: string; link?: string } | null;
+  record: { item_id: string; title: string; date: string; link: string } | null;
+  // What started the clock, in words, for when there's no record to open.
+  started: string;
   start: string | null;
   start_label: string;
   days: number | null;
   basis: string;
   due: string | null;
-  origin: "ai" | "manual" | "contract";
+  origin: "ai" | "manual" | "contract" | "target";
+  // Who typed the period, when it isn't the contract's own words, or set it as their own target.
+  entered_by: string | null;
+  target_by: string | null;
+  // Changed by hand: due above is still the counted date.
+  changed: { to: string; reason: string } | null;
+  // For a date the AI suggested: who accepted it, and the AI's reason.
+  accepted_by: string | null;
+  reason: string;
+  // The event or payment the date is on, so there's always somewhere to check it.
+  place: { title: string; link: string };
 }
 
 /** One thing in What's next. A card is a suggestion from an email; the rest are steps worked out by code. */
@@ -338,7 +351,7 @@ export interface Brief {
 
 export interface CalendarDay {
   // A payment's due date has payment_id; everything else belongs to an event.
-  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string }[];
+  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string; why?: DueWhy | null }[];
   items: { id: string; title: string; event_id: string | null }[];
 }
 

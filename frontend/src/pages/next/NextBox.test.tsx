@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { dayLabel, dueWords } from "../../data/dates";
 import { renderInProject } from "../../test/project";
+import { AI_WHY } from "../../test/sources";
 import { NextBox, NextItem, WhyDue } from "./NextBox";
 
 const NOW = new Date(2026, 11, 26, 9);
@@ -18,11 +19,24 @@ test("an empty box says so in its own words", () => {
   expect(screen.getByRole("region", { name: "What's next" })).toHaveTextContent("Every payment is up to date.");
 });
 
-test("a date entered by hand doesn't pretend to have a clause or a count", () => {
-  renderInProject(<WhyDue why={{ clause: null, record: null, start: null, start_label: "", days: null, basis: "calendar", due: null, origin: "manual" }} />);
-  expect(screen.getByText("No clause was recorded for this date.")).toBeInTheDocument();
-  expect(screen.getByText("It was entered by hand.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "This source is wrong" })).not.toBeInTheDocument();
+test("Why? always has somewhere to go, even with no clause and no record", () => {
+  const bare = { ...AI_WHY, clause: null, record: null, accepted_by: null, reason: "" };
+  const links = () => screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+  const first = renderInProject(<WhyDue why={{ ...bare, origin: "manual", entered_by: "Ruby" }} />);
+  expect(screen.getByText(/^Ruby added this date by hand/)).toHaveTextContent("It isn't linked to a clause.");
+  expect(links()).toEqual([["Open the contract", "/contract"], ["Open Late drawings", "/events/e1"]]);
+  first.unmount();
+  const second = renderInProject(<WhyDue why={{ ...bare, origin: "contract", entered_by: "Ruby" }} />);
+  expect(links()).toEqual([["Open Contract dates", "/settings?tab=contract-dates"], ["Open Late drawings", "/events/e1"]]);
+  expect(screen.queryByText("Your contract")).not.toBeInTheDocument();
+  second.unmount();
+  renderInProject(<WhyDue why={{ ...bare, origin: "target", target_by: "Ruby" }} />);
+  expect(screen.getByText(/^Ruby set this target/)).toHaveTextContent("The contract gives no number of days.");
+});
+
+test("a period typed over a clause offers the clause to compare", () => {
+  renderInProject(<WhyDue why={{ ...AI_WHY, origin: "contract", accepted_by: null, entered_by: "Ruby", days: 14 }} />);
+  expect(screen.getByText(/^Ruby entered it by hand/)).toHaveTextContent("Compare it with the clause: “not later than 28 days” Open Part I, 20.1 Contractor's Claims");
 });
 
 test("a step in someone else's hands says whose", () => {

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { DraftFact } from "../../api/types";
-import { clauseLink, recordLink } from "../sources/SourceDetails";
+import { clauseLink, recordLink } from "../sources/links";
 
 function SourceLink({ fact }: { fact: DraftFact }) {
   if (fact.record) {
