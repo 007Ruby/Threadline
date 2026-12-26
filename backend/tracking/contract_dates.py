@@ -209,6 +209,26 @@ def for_due_date(project, rule):
     return date.usable_period if date else None
 
 
+def count(project, rule, starts, usual_start):
+    """How a due date is worked out from a confirmed rule: the date, what it counts from and the contract's words.
+
+    starts holds the day each starting point happened. None when nobody confirmed a period, or its clock hasn't started.
+    """
+    from records.dates import calculate_due_date
+
+    date = ContractDate.objects.filter(project=project, rule=rule).select_related("confirmed_by").first()
+    period = date.usable_period if date else None
+    counted_from = (date.counted_from if date else "") or usual_start
+    start = starts.get(counted_from)
+    if period is None or start is None:
+        return None
+    days, basis = period
+    return {
+        "due": calculate_due_date(start, days, basis), "start": start, "counted_from": counted_from, "counted_from_label": STARTS[counted_from],
+        "days": days, "basis": basis, "entered_by": date.entered_by, "clause": date.clause,
+    }
+
+
 def target_for(project, rule, start):
     """A person's own target for something the contract sets no time for: {"on", "days", "basis", "by"}, or None."""
     date = ContractDate.objects.filter(project=project, rule=rule).select_related("confirmed_by").first()

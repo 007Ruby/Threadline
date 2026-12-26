@@ -269,6 +269,10 @@ def on_sent(actor, sent):
     """Marking a document sent moves its issue on, starting the issue when there isn't one yet."""
     if sent.event is None:
         return
+    if sent.event.is_variation and sent.kind != SentRecord.Kind.RFI:
+        from tracking.variations import on_sent as variation_sent
+
+        return variation_sent(actor, sent)  # Only a question is followed on a variation. Its claim is on an event.
     if sent.event.is_payment and sent.kind not in WARNING_RULES:
         return  # A payment follows its own steps. Only suspension and termination notices are tracked on one.
     if sent.kind == SentRecord.Kind.NOTICE:

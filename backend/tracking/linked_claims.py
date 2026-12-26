@@ -1,12 +1,13 @@
-"""A claim that starts somewhere else: an event opened from a payment, and the way back to it.
+"""A claim that starts somewhere else: an event opened from a payment or a variation, and the way back.
 
-Notices and claims are only ever on events. A payment links to the event that claims what it couldn't settle, and the
-event says where it came from, so either can be reached from the other.
+Notices and claims are only ever on events. A payment or variation links to the event that claims what it couldn't
+settle, and the event says where it came from, so either can be reached from the other.
 """
 from records.models import ItemEventLink
 from records.visibility import link_shared
 from tracking import issues
-from tracking.models import Issue, Payment
+from tracking.homes import home_of
+from tracking.models import Issue, Payment, Variation
 
 
 def open_claim(actor, project, file, *, title, aware_on, description=""):
@@ -22,21 +23,26 @@ def open_claim(actor, project, file, *, title, aware_on, description=""):
 
 
 def source_of(event):
-    """The payment an event claims for, or None when it started on its own."""
-    return Payment.objects.filter(event=event).select_related("file").first()
+    """The payment or variation an event claims for, or None when it started on its own."""
+    return Payment.objects.filter(event=event).select_related("file").first() or Variation.objects.filter(event=event).select_related("file").first()
 
 
 def came_from(event):
     """Where an event came from, for the link at the top of its page."""
-    payment = source_of(event)
-    if payment is None:
+    source = source_of(event)
+    if source is None:
         return None
-    return {"kind": "payment", "title": payment.title, "link": f"/payments?payment={payment.pk}"}
+    home = home_of(source.file)
+    return {key: home[key] for key in ("kind", "title", "link")}
 
 
 def aware_words(event, aware_on):
     """What the starting guess for "became aware" is based on, when it isn't the event's first record."""
-    payment = source_of(event)
-    if payment is not None and payment.certified_on == aware_on:
+    source = source_of(event)
+    if isinstance(source, Payment) and source.certified_on == aware_on:
         return "That's the day the Engineer certified less than you asked for."
+    if isinstance(source, Variation) and source.answered_on == aware_on:
+        return "That's the day the Engineer agreed less than you asked for. If the change had already delayed you or cost you more, use the earlier date."
+    if isinstance(source, Variation) and source.instructed_on == aware_on:
+        return "That's the day you were told to make the change."
     return ""
