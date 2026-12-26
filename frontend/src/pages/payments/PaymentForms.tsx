@@ -4,7 +4,7 @@ import { toIso } from "../../data/dates";
 import { useMoney } from "./money";
 
 /** What a form starts with, such as the figures read from an email. An amount of null wasn't clear in it. */
-export interface Figures { on: string | null; amount: string | null; lines: { kind: string; amount: string }[] }
+export interface Figures { on: string | null; amount: string | null; quote?: string; lines: { kind: string; amount: string; quote?: string }[] }
 export interface Checked { on: string; amount: string; lines: { kind: string; amount: string }[] }
 interface FormProps { start?: Figures | null; pending?: boolean; error?: unknown; onSave: (checked: Checked) => void }
 
@@ -27,12 +27,12 @@ export function IpcForm({ start, asked, save = "Save the IPC", pending, error, o
   const money = useMoney();
   const [on, setOn] = useState(start?.on ?? today());
   const [certified, setCertified] = useState(tidy(start?.amount));
-  const [lines, setLines] = useState((start?.lines ?? []).map(({ kind, amount }) => ({ kind, amount: tidy(amount) })));
+  const [lines, setLines] = useState((start?.lines ?? []).map(({ kind, amount, quote }) => ({ kind, amount: tidy(amount), quote })));
   const set = (index: number, change: Partial<Checked["lines"][number]>) => setLines(lines.map((line, i) => (i === index ? { ...line, ...change } : line)));
-  const add = (kind: string, amount = "") => setLines([...lines, { kind, amount }]);
+  const add = (kind: string, amount = "") => setLines([...lines, { kind, amount, quote: undefined }]);
   const left = asked === null || !certified ? null : Math.round((asked - Number(certified) - lines.reduce((sum, line) => sum + Number(line.amount), 0)) * 100) / 100;
   return (
-    <form className="stack" aria-label="Record the IPC" onSubmit={(event) => { event.preventDefault(); onSave({ on, amount: certified, lines: lines.filter((line) => Number(line.amount) > 0) }); }}>
+    <form className="stack" aria-label="Record the IPC" onSubmit={(event) => { event.preventDefault(); onSave({ on, amount: certified, lines: lines.filter((line) => Number(line.amount) > 0).map(({ kind, amount }) => ({ kind, amount })) }); }}>
       <Unclear start={start} what="how much was certified" />
       <div className="next-form">
         <label className="field">IPC dated<input type="date" value={on} onChange={(event) => setOn(event.target.value)} /></label>
@@ -48,6 +48,7 @@ export function IpcForm({ start, asked, save = "Save the IPC", pending, error, o
           </label>
           <label className="field">{line.kind === "refused" ? "Amount refused" : "Amount deducted"}<input type="number" min="0" step="0.01" value={line.amount} onChange={(event) => set(index, { amount: event.target.value })} /></label>
           <button type="button" className="btn btn-quiet" onClick={() => setLines(lines.filter((_, i) => i !== index))}>Remove</button>
+          {line.quote && line.quote !== start?.quote && <p className="small quiet line-quote">The email says: <q>{line.quote}</q></p>}
         </div>
       ))}
       <p className="small" role="status">

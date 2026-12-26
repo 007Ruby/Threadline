@@ -90,7 +90,7 @@ function PaymentList() {
               <tbody>
                 {payments.map((row) => (
                   <tr key={row.id}>
-                    <th scope="row"><Link to={`/payments?payment=${row.id}`}>{monthName(row.month)}</Link></th>
+                    <th scope="row"><Link to={`/payments?payment=${row.id}`}>{monthName(row.month)}</Link>{row.number && <span className="small quiet"> IPC {row.number}</span>}</th>
                     <td className={row.asked === null ? "quiet" : undefined}>{figure(row.asked)}</td>
                     <td className={row.certified === null ? "quiet" : undefined}>{figure(row.certified)}</td>
                     <td className={row.certified === null ? "quiet" : undefined}>{row.certified === null && !row.paid ? "Not yet" : figure(row.paid)}</td>

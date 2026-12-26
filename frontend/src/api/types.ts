@@ -661,6 +661,8 @@ export interface PaymentRow {
   id: string;
   month: string;
   month_label: string;
+  // What people call it: the 7 in "IPC 7". Null when no record says.
+  number?: number | null;
   asked: number | null;
   certified: number | null;
   paid: number;

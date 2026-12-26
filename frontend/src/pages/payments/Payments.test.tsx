@@ -196,3 +196,8 @@ test("money agreed on a claim is marked as in the statement, with undo", async (
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/payments/o1/agreed/`)).toEqual([{ issue_id: "i9", included: true }, { issue_id: "i9", included: false }]);
 });
+
+test("a payment goes by its month and its IPC number", async () => {
+  open(detail({ number: 7 }));
+  expect(await screen.findByText("Statement and IPC No. 7")).toBeInTheDocument();
+});
