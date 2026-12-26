@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { projectPath, useProjectMutation } from "../../api/queries";
+import { projectPath, useProjectMutation, useVariation } from "../../api/queries";
 import type { Draft, SuggestionCard as Card } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
@@ -9,7 +9,8 @@ import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { termForCard } from "../glossary/terms";
 import { IpcForm, MoneyInForm, StatementSentForm, type Checked } from "../payments/PaymentForms";
-import { clauseLink } from "../sources/links";
+import { AnswerForm, PriceForm, type PriceSent } from "../variations/VariationForms";
+import { clauseLink, homeLink } from "../sources/links";
 
 const REMIND = [
   { id: "tomorrow", label: "Tomorrow" },
@@ -125,6 +126,21 @@ function PaymentForm({ card }: { card: Card }) {
   return card.type === "statement_sent" ? <StatementSentForm {...props} /> : <MoneyInForm {...props} />;
 }
 
+/** The same for a variation: your price, or what the Engineer said about it. */
+function VariationForm({ card }: { card: Card }) {
+  const project = useProject();
+  const act = useAct(card);
+  const variationId = card.event?.variation_id ?? "";
+  // Agreeing starts from what was asked for, which is on the variation.
+  const asked = useVariation(project.id, variationId, card.type === "variation_answered").data?.asked;
+  const start = { ...card.form!, unclear: card.form!.amount === null && (card.form!.days ?? null) === null };
+  const props = { start, pending: act.isPending, error: act.error, onSave: (form: PriceSent) => act.mutate({ action: "accept", body: { form } }) };
+  if (card.type === "variation_priced") return <PriceForm {...props} />;
+  return asked ? <AnswerForm {...props} asked={asked} /> : <p className="quiet">Opening the variation…</p>;
+}
+
+const FOR_VARIATIONS = ["variation_priced", "variation_answered"];
+
 /** One suggestion: what, why in a line, the main action, then Why?, changes and Not needed. On its own page (here), it doesn't name it. */
 export function SuggestionCard({ card, here = false }: { card: Card; here?: boolean }) {
   const project = useProject();
@@ -155,7 +171,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
   return (
     <article className="next-item" aria-label={card.title} id={`suggestion-${card.id}`}>
       <div className="next-title"><h3>{card.due_date ? `${card.title}, ${dueWords(card.due_date)}` : card.title}</h3>{term && <Term name={term} />}</div>
-      {!here && card.event && <p><Link to={`/events/${card.event.id}`}>{card.event.title}</Link></p>}
+      {!here && card.event && <p><Link to={homeLink(card.event)}>{card.event.title}</Link></p>}
       {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
       <p>{card.reason}</p>
       {card.sources[0] && <CardSource source={card.form?.quote ? { ...card.sources[0], quote: card.form.quote } : card.sources[0]} />}
@@ -192,7 +208,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}
         </div>
       )}
-      {mode === "form" && <PaymentForm card={card} />}
+      {mode === "form" && (FOR_VARIATIONS.includes(card.type) ? <VariationForm card={card} /> : <PaymentForm card={card} />)}
       {mode === "edit" && <Edits card={card} onDone={() => setMode("")} />}
       {mode === "dismiss" && <Dismiss card={card} onDone={() => setMode("")} />}
       {mode === "remind" && (

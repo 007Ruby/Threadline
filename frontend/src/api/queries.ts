@@ -111,7 +111,7 @@ export function usePayment(projectId: string, paymentId: string | null) {
 }
 
 export const useVariations = (projectId: string) => useProjectQuery<Variations>(projectId, "variations/");
-export const useVariation = (projectId: string, variationId: string) => useProjectQuery<VariationDetail>(projectId, `variations/${variationId}/`);
+export const useVariation = (projectId: string, variationId: string, enabled = true) => useProjectQuery<VariationDetail>(projectId, `variations/${variationId}/`, enabled);
 
 // home is where they belong: "events/<id>", "payments/<id>" or "variations/<id>".
 export const useDrafts = (projectId: string, home: string) => useProjectQuery<DraftSummary[]>(projectId, `${home}/drafts/`);

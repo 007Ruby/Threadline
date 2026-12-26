@@ -109,7 +109,7 @@ export interface Target { on: string; days: number; basis: string; by: string }
 export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment";
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation";
   title: string;
   subject?: string;
   text: string;
@@ -143,11 +143,13 @@ export interface NextStep {
 
 /** The same, on a payment. short names the month too, for a list of several. */
 export interface PaymentStep extends Omit<NextStep, "kind"> {
-  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "fixed";
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "variation" | "fixed";
   // Money agreed on a claim, to ask for in this month's statement: where it came from.
   event_id?: string;
   short: string;
   payment: { id: string; title: string; month: string };
+  // A variation the Engineer agreed, whose money this month's statement can ask for.
+  variation?: { id: string; title: string };
   line_id?: string;
   // A notice of suspension or termination whose notice period is over.
   ended?: boolean;
@@ -644,8 +646,9 @@ export interface SuggestionCard {
   event: EventRef | null;
   issue_id: string | null;
   payment?: { id: string; month: string; asked: number | null } | null;
-  // A payment card's form, filled in from the email. quote is where the amount was found.
-  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[] } | null;
+  // A payment or variation card's form, filled in from the email. quote is where the amount was found. days and answer
+  // are only on a variation's.
+  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[]; days?: number | null; answer?: string } | null;
   // link opens the record where this person can see it: on its event or payment, or in their own inbox.
   sources: { item_id: string; title: string; date: string; quote: string; link: string }[];
   clause: { chunk_id: string; label: string; quote: string } | null;
