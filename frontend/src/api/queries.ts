@@ -24,6 +24,7 @@ import type {
   Note,
   PaymentDetail,
   VariationDetail,
+  DisputeRoute,
   Variations,
   Payments,
   Publication,
@@ -110,6 +111,7 @@ export function usePayment(projectId: string, paymentId: string | null) {
   });
 }
 
+export const useDisputeRoute = (projectId: string) => useProjectQuery<DisputeRoute>(projectId, "dispute-route/");
 export const useVariations = (projectId: string) => useProjectQuery<Variations>(projectId, "variations/");
 export const useVariation = (projectId: string, variationId: string, enabled = true) => useProjectQuery<VariationDetail>(projectId, `variations/${variationId}/`, enabled);
 

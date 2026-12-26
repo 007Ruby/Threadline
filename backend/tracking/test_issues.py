@@ -8,7 +8,7 @@ from conftest import api_client
 from projects.models import ProjectMembership
 from records import services
 from records.models import Deadline
-from tracking import issues
+from tracking import issues, sending
 from tracking.models import ContractDate, Issue
 
 
@@ -106,6 +106,7 @@ def test_a_question_waits_for_its_answer(event, project, user):
 
 
 def test_a_disputed_rejection_stays_open(event, project, user):
+    sending.mark_sent(user, project, kind="claim", title="Claim", sent_on=date(2026, 12, 1), event=event)
     issue = issues.start(user, event, Issue.Kind.NOTICE)
     data = api_client(user).post(url(project, f"issues/{issue.pk}/dispute/"), {"on_date": "2026-12-30"}, format="json").json()
     assert data["outcome"] is None and data["rejection_disputed"] is True

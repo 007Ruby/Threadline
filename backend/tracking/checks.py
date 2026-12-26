@@ -66,6 +66,29 @@ def check_variation(file):
             suggestions.propose(file, T.VARIATION_ANSWERED, sources=source, reason="It arrived after your price went out, and says something about agreeing it.")
 
 
+REJECTS = re.compile(r"\b(?:reject\w*|not\s+(?:accept\w*|agree\w*|entitled)|no\s+entitlement|disallow\w*|disapprove\w*|cannot\s+(?:accept|agree))\b", re.I)
+ABOUT_CLAIM = re.compile(r"\b(?:claim\w*|extension\s+of\s+time|EOT|entitle\w*|additional\s+(?:cost|payment|time))\b", re.I)
+
+
+def check_rejection(event):
+    """A received email, after the claim went out, with a sentence that turns the claim down. It's asked, never assumed."""
+    from records.attachments import item_text
+    from tracking import disputes, issues
+    from tracking.reading import _sentences
+
+    for issue in event.issues.filter(kind="notice", outcome="").select_related("event", "project", "detailed_claim", "final_claim"):
+        claim = issue.final_claim or issue.detailed_claim
+        if claim is None or disputes.dates(issue)["rejected"] or issues.stage(issue) not in ("reply", "interim", "final_claim"):
+            continue
+        links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True, item__email__direction=EmailDetail.Direction.RECEIVED, item__occurred_at__date__gte=claim.sent_on)
+        for link in links.filter(link_shared()).select_related("item", "item__email").order_by("item__occurred_at"):
+            quote = next((s for s in _sentences(item_text(link.item)) if REJECTS.search(s) and ABOUT_CLAIM.search(s)), "")
+            if quote:
+                suggestions.propose(event, T.CLAIM_REJECTED, issue=issue, sources=[{"item_id": str(link.item_id), "quote": quote[:300]}],
+                                    ai_values={"rejected_on": link.item.occurred_at.date().isoformat()}, reason="It arrived after your claim went out, and says it's turned down.")
+                return
+
+
 def check_event(event):
     """What code can notice on one event."""
     if event.status == Event.Status.OPEN:
@@ -74,6 +97,7 @@ def check_event(event):
             check_variation(event)
         elif not event.is_payment:  # Notices are only on events.
             check_notice(event)
+            check_rejection(event)
 
 
 def run_checks(project):

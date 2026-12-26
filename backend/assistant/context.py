@@ -107,6 +107,8 @@ class ContextBuilder:
         return "<contract_passages>\n" + "\n\n".join(blocks) + "\n</contract_passages>"
 
     def _events_overview(self):
+        from tracking import disputes
+
         events = events_with_summary(self.project, self.user).order_by("-created_at")[:MAX_EVENTS_LISTED]
         if not events:
             return "<events>\nNo events yet.\n</events>"
@@ -116,7 +118,8 @@ class ContextBuilder:
             key = self._add("E", kind="event", label=event.title, event_id=str(event.pk))
             self.event_keys[event.pk] = key
             due = f", next due {event.next_due}" if event.next_due else ""
-            lines.append(f"[{key}] {event.title} ({event.get_status_display().lower()}, {event.item_count} records{due})")
+            dispute = "".join(f" {said}" for said in map(disputes.words, event.issues.filter(kind="notice", outcome="")) if said)
+            lines.append(f"[{key}] {event.title} ({event.get_status_display().lower()}, {event.item_count} records{due}){dispute}")
         return "<events>\n" + "\n".join(lines) + "\n</events>"
 
     def _payments(self):

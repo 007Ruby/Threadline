@@ -35,7 +35,7 @@ def items(event, user):
 
 
 def test_an_event_that_needs_nothing_has_an_empty_list(event, user):
-    assert api_client(user).get(f"/api/projects/{event.project_id}/events/{event.pk}/next/").json() == {"items": [], "settled": []}
+    assert api_client(user).get(f"/api/projects/{event.project_id}/events/{event.pk}/next/").json() == {"items": [], "settled": [], "dispute": None}
 
 
 def test_a_notice_shows_its_due_date_and_everything_behind_it(event, user, today):

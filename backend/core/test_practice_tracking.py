@@ -82,7 +82,7 @@ def test_every_practice_period_is_in_the_contract(seeded):
             assert date.source_chunk and quote_in(date.source_chunk.text, date.source_quote), date.rule
         if date.state == "period":
             assert states_period(date.source_quote, date.period_days), date.rule
-    assert {date.rule for date in rows if date.state == "period"} == {"notice", "detailed_claim", "ipc", "payment", "suspension_notice", "verbal_confirmation"}
+    assert {date.rule for date in rows if date.state == "period"} == {"notice", "detailed_claim", "ipc", "payment", "suspension_notice", "verbal_confirmation", "dispute_talks"}
 
 
 def test_an_unanswered_question_is_ready_to_chase_but_not_late(seeded):

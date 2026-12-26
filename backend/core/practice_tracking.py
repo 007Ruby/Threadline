@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from contracts.search import current_chunks
-from core import practice_variations
+from core import practice_disputes, practice_variations
 from core.demo_data import DETAILED_42, NOTICE_28, PAYMENT_56
 from records import services
 from records.quotes import quote_in
@@ -28,6 +28,8 @@ T = AISuggestion.Type
 EXTRA_EVENTS = [
     "Hoarding damage on Al Reem Street (practice cards)", "Site access road closure (practice, closed)", "Level 3 slab pour delay (practice)",
     "South laydown area not handed over (practice)", "Gate 4 detour, claim agreed (practice)",
+    "Crane exclusion zone near the school, in dispute (practice)",
+    "Road closed for utility works, claim rejected (practice)",
     "Balcony screens: claim",  # Opened from its variation, in practice_variations.py.
 ]
 
@@ -37,6 +39,7 @@ IPC_28 = "within 28 days after receiving a Statement"
 VERBAL_2 = "oral instructions shall be confirmed in writing within two (2) Business Days"
 VARIATION_PROPOSAL = "the Contractor shall respond with a description of the proposed work and a programme"
 VARIATION_REPLY = "The Engineer shall respond with approval, disapproval or comments"
+TALKS_30 = "cannot be settled amicably within thirty (30) days of a Party's written notice of dispute"
 SUSPEND_21 = "after giving not less than 21 days' notice, suspend work"
 TERMINATE_14 = "The Contractor may terminate the Contract, after giving 14 days' notice"
 
@@ -56,6 +59,10 @@ CONTRACT_DATES = [
     ("verbal_confirmation", "period", 2, "instructed", VERBAL_2, True),
     ("variation_price", "no_fixed_period", None, "instructed", VARIATION_PROPOSAL, True),
     ("variation_reply", "no_fixed_period", None, "price_sent", VARIATION_REPLY, False),
+    ("dispute_raise", "not_found", None, "claim_rejected", "", True),
+    ("dispute_decision", "not_found", None, "dispute_raised", "", True),
+    ("dispute_objection", "not_found", None, "dispute_decided", "", True),
+    ("dispute_talks", "period", 30, "dispute_raised", TALKS_30, True),
     ("suspension_notice", "period", 21, "notice_sent", SUSPEND_21, True),
     ("termination_notice", "period", 14, "notice_sent", TERMINATE_14, False),
 ]
@@ -228,6 +235,7 @@ def seed(user, project, events, noor):
                                             chase_on=today, marked_by=user)
     waiting.save()
     practice_variations.seed(user, project, events)
+    practice_disputes.seed(user, project, _clause)
     # Payments. IPC 7: certified short, with refused work and no tax invoice yet.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")
     _sent(noor, statement7, SentRecord.Kind.STATEMENT, payment=seven, title="Interim Statement No. 7")

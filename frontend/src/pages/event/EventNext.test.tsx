@@ -123,12 +123,13 @@ test("becoming aware is confirmed in one click, or changed", async () => {
 test("a late reply leads with a follow-up, and still takes their answer", async () => {
   const reply = step({ kind: "outcome", subject: "The Engineer's reply", due_date: "2026-12-20", follow_up_item_id: "s1", chase: { sent_id: "s1", title: "Claim", sent_on: "2026-11-03", remind_on: null, target: null } });
   delete reply.decline;
-  const { api } = show([reply], { [`POST ${P}/issues/i1/dispute/`]: {} });
+  const { api } = show([reply], { [`POST ${P}/issues/i1/reject/`]: {} });
   expect(await screen.findByRole("heading", { name: "The Engineer's reply 6 days late" })).toHaveClass("due-text");
   expect(screen.getByRole("link", { name: "Write a follow-up" })).toHaveAttribute("href", "/?item=s1");
   await userEvent.click(screen.getByRole("button", { name: "They've replied" }));
-  await userEvent.click(screen.getByRole("button", { name: "They rejected it, and we dispute that" }));
-  expect(api.sent(`POST ${P}/issues/i1/dispute/`)).toEqual([{ on_date: "2026-12-26" }]);
+  await userEvent.click(screen.getByRole("button", { name: "They rejected it" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/issues/i1/reject/`)).toEqual([{ on_date: "2026-12-26" }]);
 });
 
 test("while the effects continue, the day they end can be recorded", async () => {
@@ -181,16 +182,16 @@ test("Undo is still offered once the step has left the page", async () => {
   expect(api.sent(`POST ${P}/issues/i1/reopen/`)).toHaveLength(1);
 });
 
-test("what they agreed is kept, in full or with the rest disputed", async () => {
+test("what they agreed is kept, in full or with the rest rejected", async () => {
   const reply = step({ kind: "outcome", subject: "The Engineer's reply", due_date: "2027-01-20" });
   delete reply.decline;
-  const { api } = show([reply], { [`POST ${P}/issues/i1/settle/`]: {}, [`POST ${P}/issues/i1/dispute/`]: {} });
+  const { api } = show([reply], { [`POST ${P}/issues/i1/settle/`]: {}, [`POST ${P}/issues/i1/reject/`]: {} });
   await userEvent.click(await screen.findByRole("button", { name: "They've replied" }));
   await userEvent.click(screen.getByRole("button", { name: "They agreed all or part of it" }));
   await userEvent.type(screen.getByLabelText("Extra days"), "6");
   await userEvent.type(screen.getByLabelText("Amount"), "100000");
-  await userEvent.click(screen.getByRole("button", { name: "Take this, and dispute the rest" }));
-  expect(api.sent(`POST ${P}/issues/i1/dispute/`)).toEqual([{ on_date: "2026-12-26", agreed_days: "6", agreed_amount: "100000" }]);
+  await userEvent.click(screen.getByRole("button", { name: "They rejected the rest" }));
+  expect(api.sent(`POST ${P}/issues/i1/reject/`)).toEqual([{ on_date: "2026-12-26", agreed_days: "6", agreed_amount: "100000" }]);
 });
 
 test("a settled claim says what was won and which statement asked for it, and can be changed", async () => {

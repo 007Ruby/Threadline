@@ -5,7 +5,7 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records.models import Deadline
-from tracking.models import EVENT_MILESTONES, PAYMENT_CHOICES, Milestone
+from tracking.models import DISPUTE_MILESTONES, EVENT_MILESTONES, PAYMENT_CHOICES, Milestone
 
 # A milestone that starts a period, and the starting point it sets (see tracking/rules.py STARTS).
 STARTS_FROM = {"became_aware": "aware", "effects_ended": "effects_ended"}
@@ -33,7 +33,7 @@ def recalculate(actor, event, kind):
 
 @transaction.atomic
 def add(actor, event, kind, on_date):
-    if kind not in EVENT_MILESTONES + (PAYMENT_CHOICES if event.is_payment else []):
+    if kind not in EVENT_MILESTONES + DISPUTE_MILESTONES + (PAYMENT_CHOICES if event.is_payment else []):
         raise ValidationError({"kind": "Choose a milestone from the list."})
     milestone = Milestone.objects.create(project=event.project, event=event, kind=kind, on_date=on_date, added_by=actor)
     record_audit(actor, "milestone.added", milestone, company=event.project.company, kind=kind, on_date=str(on_date))
@@ -44,6 +44,10 @@ def add(actor, event, kind, on_date):
 
 def _issues_follow(actor, event, kind):
     """"Effects ended" moves notice issues to their final claim, which brings its due date. The issue stays open."""
+    if kind in [*DISPUTE_MILESTONES, "claim_rejected"]:
+        from tracking import disputes
+
+        return disputes.follow(actor, event)
     if kind != "effects_ended":
         return
     from tracking.issues import ensure_due_dates
@@ -60,6 +64,8 @@ def correct(actor, milestone, on_date):
     milestone.save(update_fields=["on_date", "updated_at"])
     record_audit(actor, "milestone.corrected", milestone, on_date={"from": str(before), "to": str(on_date)})
     recalculate(actor, milestone.event, milestone.kind)
+    if milestone.kind != "effects_ended":
+        _issues_follow(actor, milestone.event, milestone.kind)
     return milestone
 
 
@@ -69,4 +75,6 @@ def undo(actor, milestone):
     milestone.save(update_fields=["undone_at", "updated_at"])
     record_audit(actor, "milestone.undone", milestone, kind=milestone.kind)
     recalculate(actor, milestone.event, milestone.kind)  # An earlier one of the same kind applies again.
+    if milestone.kind != "effects_ended":
+        _issues_follow(actor, milestone.event, milestone.kind)
     return milestone

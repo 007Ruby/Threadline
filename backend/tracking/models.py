@@ -86,6 +86,50 @@ class ContractDate(ProjectOwnedModel):
         return None
 
 
+class DisputeRoute(ProjectOwnedModel):
+    """What a dispute goes through under this project's contract, in order. Contracts differ, so nothing is assumed.
+
+    "suggested" holds the AI's reading, with the clause it comes from. The other fields are set once a person accepts
+    it or a manager enters the steps by hand.
+    """
+
+    class Step(models.TextChoices):
+        NOTICE = "notice", "A written notice of dispute"
+        DECISION = "decision", "Someone decides it"
+        TALKS = "talks", "Talks to settle it"
+        FINAL = "final", "A final decision"
+
+    class Decider(models.TextChoices):
+        BOARD = "board", "A dispute board"
+        ADJUDICATOR = "adjudicator", "An adjudicator"
+        ENGINEER = "engineer", "The Engineer"
+        OTHER = "other", "Someone else"
+
+    class Final(models.TextChoices):
+        ARBITRATION = "arbitration", "Arbitration"
+        COURT = "court", "Court"
+
+    steps = models.JSONField(default=list, blank=True)
+    decider = models.CharField(max_length=20, choices=Decider.choices, blank=True)  # Only with a decision step.
+    final = models.CharField(max_length=20, choices=Final.choices, blank=True)  # Only with a final step.
+    # A copy, as on a contract date, so it survives a new contract version.
+    source_chunk = models.ForeignKey("contracts.ContractChunk", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    source_label = models.CharField(max_length=300, blank=True)
+    source_quote = models.TextField(blank=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    entered_by_hand = models.BooleanField(default=False)
+    # {"steps", "decider", "final", "chunk_id", "label", "quote", "reason"}
+    suggested = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project"], name="one_dispute_route_per_project")]
+
+    @property
+    def confirmed(self):
+        return self.confirmed_by_id is not None and bool(self.steps)
+
+
 class ContractReading(ProjectOwnedModel):
     """The latest time Threadline read the contract for its dates, so it's read once by itself and people can see how it went."""
 
@@ -319,6 +363,10 @@ class Milestone(ProjectOwnedModel):
         INSTRUCTED = "instructed", "Told to make the change"
         VARIATION_AGREED = "variation_agreed", "Price and time agreed"
         VARIATION_LESS = "variation_less", "Not agreed"
+        DISPUTE_RAISED = "dispute_raised", "Dispute raised"
+        DISPUTE_DECIDED = "dispute_decided", "Dispute decided"
+        DISPUTE_OBJECTED = "dispute_objected", "Objection sent"
+        DISPUTE_FINAL = "dispute_final", "Went to the final decision"
 
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
     payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")
@@ -333,6 +381,8 @@ EVENT_MILESTONES = [
     "became_aware", "effects_ended", "rfi_answered", "claim_agreed", "claim_rejected", "no_claim_needed", "settled",
     "reopened",
 ]
+# How far a dispute has got. They come from its own steps, and are corrected on the trail like any other.
+DISPUTE_MILESTONES = ["dispute_raised", "dispute_decided", "dispute_objected", "dispute_final"]
 # The ones a person adds to a payment. The others come from its own steps.
 PAYMENT_CHOICES = ["work_suspended", "work_resumed", "contract_terminated"]
 PAYMENT_MILESTONES = ["certified", "paid", "closed", "work_suspended", "work_resumed", "contract_terminated"]
@@ -356,6 +406,7 @@ class Issue(ProjectOwnedModel):
         NO_CLAIM_NEEDED = "no_claim_needed", "No claim needed"
         CLAIM_AGREED = "claim_agreed", "Claim agreed"
         REJECTION_ACCEPTED = "rejection_accepted", "Rejection accepted"
+        DISPUTE_ENDED = "dispute_ended", "Dispute ended"
         DROPPED = "dropped", "Dropped"
         ANSWERED = "answered", "Answered"
         FIXED = "fixed", "Fixed"
@@ -372,7 +423,8 @@ class Issue(ProjectOwnedModel):
     # While the effects continue, interim claims follow; once they end, the final claim.
     last_interim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     final_claim = models.ForeignKey(SentRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # The Engineer rejected the claim and the contractor disputes it: the issue stays open.
+    # The Engineer rejected some or all of the claim and the contractor disputes it, so the issue stays open. How far
+    # that has got is on the trail (see tracking/disputes.py).
     rejection_disputed = models.BooleanField(default=False)
     # What the Engineer agreed, in full or in part. Money agreed still has to be asked for in a monthly statement.
     agreed_days = models.PositiveIntegerField(null=True, blank=True)

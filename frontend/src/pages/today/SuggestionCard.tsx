@@ -204,7 +204,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
           )}
           {(card.sources.length > 0 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
           {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
-          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form ? "No" : "Not needed"}</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form || card.type === "claim_rejected" ? "No" : "Not needed"}</button>
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}
         </div>
       )}

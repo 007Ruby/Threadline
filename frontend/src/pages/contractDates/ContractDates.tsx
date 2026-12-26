@@ -8,6 +8,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { formatDate } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { DisputeRouteSection } from "../disputes/DisputeRoute";
 import { clauseLink } from "../sources/links";
 import { EditContractDate, MovesList } from "./EditContractDate";
 import { periodWords } from "./words";
@@ -154,6 +155,8 @@ export function ContractDates() {
         </section>
       )}
       {rest.length > 0 && list(rest)}
+      {/* Read together with the dates, so it's looked up again once a reading ends. */}
+      <DisputeRouteSection key={reading?.state ?? ""} />
     </section>
   );
 }
