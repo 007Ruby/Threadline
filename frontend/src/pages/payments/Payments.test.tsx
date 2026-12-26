@@ -77,7 +77,7 @@ test("an earlier month can be added", async () => {
   expect(api.sent(`POST ${P}/payments/`)).toEqual([{ month: "2026-03-01" }]);
 });
 
-test("a payment shows how far it's got and where the money went", async () => {
+test("a payment shows how far it's got, in a sentence and four steps", async () => {
   open(detail({ deductions: [{ id: "d1", kind: "retention", label: "Retention", amount: 100000 }], refused_lines: [{ id: "l1", amount: 830000, decision: "event", decision_label: "Event opened" }], event_id: "e9", event_title: "Refused work: October 2026 payment" }));
   expect(await screen.findByRole("heading", { name: "October payment" })).toBeInTheDocument();
   expect(screen.getByText("You asked for AED 4,850,000. The Engineer certified AED 3,920,000.")).toBeInTheDocument();
@@ -85,9 +85,6 @@ test("a payment shows how far it's got and where the money went", async () => {
   expect(within(steps).getAllByRole("listitem").map((step) => step.textContent)).toEqual([
     "Statement sent ?14 November Done.", "Certified ?10 December Done.", "Tax invoice ?Not sent yet Not done.", "Paid ?Due 9 January 2027 Not done.",
   ]);
-  const money = screen.getByRole("region", { name: "The money" });
-  expect(within(money).getByRole("row", { name: /^Retention .*− AED 100,000/ })).toBeInTheDocument();
-  expect(within(money).getByRole("link", { name: "Refused work: October 2026 payment" })).toHaveAttribute("href", "/events/e9");
 });
 
 test("the tax invoice is marked sent, or not needed with undo", async () => {
@@ -146,9 +143,9 @@ test("the date moves when the Engineer received the statement later", async () =
   expect(api.sent(`POST ${P}/payments/o1/statement-received/`)).toEqual([{ received_on: "2026-11-16" }]);
 });
 
-test("refused work is asked again, disputed or accepted, and can be undone", async () => {
+test("refused work is asked again, claimed or accepted, and can be undone", async () => {
   const api = open(detail({ next: [next({ kind: "refused", title: "What do you want to do about the AED 930,000 refused?", line_id: "l1" })] }), { [`POST ${P}/payments/o1/refused/`]: {} });
-  expect(await screen.findByRole("button", { name: "Dispute it as an event" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Claim it" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Accept it" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/payments/o1/refused/`)).toEqual([{ line_id: "l1", decision: "accepted" }, { line_id: "l1", decision: "open" }]);
@@ -164,7 +161,7 @@ test("both serious notices are always there, with nothing due and nothing late",
 test("its emails and notes are on the thread, and can be marked as payment documents", async () => {
   open(detail({ timeline: [{ id: "m1", kind: "email", direction: "sent", party: "Layla Nasser <l@engineer.example>", date: "2026-11-14", title: "Interim Statement No. 7", body: "Attached.", responds_to_id: null, status: null, files: [] }] }));
   await userEvent.click(await screen.findByRole("button", { name: /14 November · Sent to Layla Nasser Interim Statement No. 7/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Mark as a statement, invoice or notice" }));
+  await userEvent.click(screen.getByRole("button", { name: "Mark as a statement or invoice" }));
   expect(within(screen.getByLabelText("What it was")).getAllByRole("option").map((option) => option.textContent)).toContain("Tax invoice");
 });
 

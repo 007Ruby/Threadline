@@ -1,19 +1,17 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { usePayment } from "../../api/queries";
 import type { PaymentDetail } from "../../api/types";
-import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
-import { Failed, Loading } from "../../app/Status";
+import { Loading } from "../../app/Status";
 import { ThreadSteps, type ThreadStep } from "../../app/Thread";
 import { dayLabel, daysUntil, dueWords, monthName } from "../../data/dates";
-import { useStartDraft } from "../event/EventNext";
 import { Documents } from "../event/EventDrafts";
 import { AddDueDateForm, AddMilestoneForm, AddNoteForm, MarkSentForm, PAYMENT_DOCUMENTS, PAYMENT_MILESTONES } from "../event/TrailActions";
 import { Term } from "../glossary/Term";
 import { AddPanel } from "../trail/AddPanel";
 import { Trail } from "../trail/Trail";
 import { useMoney } from "./money";
-import { MoneyTable } from "./MoneyTable";
+import { correctionFor } from "./Corrections";
 import { PaymentNext, ReceivedForm, usePaymentAction } from "./PaymentNext";
 import { WarningNotices } from "./WarningNotices";
 
@@ -45,22 +43,22 @@ function standing(payment: PaymentDetail) {
   return daysUntil(due) < 0 ? `${what}${month} is ${dueWords(due)}.` : `${what}${month} isn't late: it's due by ${dayLabel(due)}.`;
 }
 
+/** A follow-up, and the two notices about not being paid. Any other notice is on the event that claims for it. */
 function Write({ payment }: { payment: PaymentDetail }) {
-  const { start, write } = useStartDraft(`payments/${payment.id}`);
   return (
     <section aria-label="Write your own">
-      <div className="write-row">
-        <span className="quiet">Or write your own</span>
-        {payment.follow_up_item_id && <Link className="btn" to={`/?item=${payment.follow_up_item_id}`}>Follow-up</Link>}
-        <span className="with-help"><LoadingButton type="button" className="btn" pending={start.isPending} onClick={() => write("notice")}>Notice</LoadingButton><Term name="notice" /></span>
-        {start.isError && <Failed error={start.error} />}
-      </div>
+      {payment.follow_up_item_id && (
+        <div className="write-row">
+          <span className="quiet">Or write your own</span>
+          <Link className="btn" to={`/?item=${payment.follow_up_item_id}`}>Follow-up</Link>
+        </div>
+      )}
       <WarningNotices paymentId={payment.id} standing={standing(payment)} />
     </section>
   );
 }
 
-/** One payment: how far it's got, what it needs next, the money, and what's happened. */
+/** One payment: how far it's got, what it needs next, and what's happened. Each figure is with what recorded it. */
 export function PaymentPage({ paymentId }: { paymentId: string }) {
   const project = useProject();
   const [params] = useSearchParams();
@@ -84,12 +82,12 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
         <h1>{title}</h1>
         {payment.number && <p className="quiet">Statement and IPC No. {payment.number}</p>}
         {said && <p className="lede">{said}</p>}
+        {payment.event_id && <p>Refused work is claimed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></p>}
       </header>
       <div className="payment-steps"><ThreadSteps label="How far this payment has got" steps={steps(payment)} /></div>
       <PaymentNext payment={payment} />
       <Write payment={payment} />
       <Documents home={home} />
-      <MoneyTable payment={payment} />
       <section className="happened" aria-label="What's happened">
         <AddPanel
           choices={[
@@ -101,7 +99,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
           ]}
         />
         {payment.timeline.length === 0 && <p className="quiet">Nothing yet. File an email here from the Inbox, or add something yourself.</p>}
-        <Trail entries={payment.timeline} home={home} documents={PAYMENT_DOCUMENTS} markLabel="Mark as a statement, invoice or notice" target={params.get("item")} />
+        <Trail entries={payment.timeline} home={home} documents={PAYMENT_DOCUMENTS} markLabel="Mark as a statement or invoice" target={params.get("item")} change={(entry) => correctionFor(payment, entry)} />
       </section>
     </div>
   );

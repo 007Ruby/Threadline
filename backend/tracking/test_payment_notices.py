@@ -6,7 +6,7 @@ import pytest
 from conftest import api_client
 from projects.models import ProjectMembership
 from records import services
-from tracking.models import ContractDate, Issue, Payment
+from tracking.models import ContractDate, Payment
 
 
 @pytest.fixture
@@ -42,12 +42,6 @@ def test_the_payment_shows_its_countdown_and_its_trail(payment, user):
     data = api_client(user).get(f"/api/projects/{payment.project_id}/payments/{payment.pk}/").json()
     assert next(e for e in data["next"] if e["kind"] == "fixed")["title"].startswith("Notice of suspension")
     assert [row["title"] for row in data["timeline"] if row["kind"] == "sent"] == ["suspension"]
-
-
-def test_a_notice_on_a_payment_starts_no_claim(payment, user, monkeypatch):
-    monkeypatch.setattr("drafting.services._start_writing", lambda draft: None)
-    data = api_client(user).post(f"/api/projects/{payment.project_id}/payments/{payment.pk}/drafts/", {"kind": "notice"}, format="json").json()
-    assert data["event"]["payment_id"] == str(payment.pk) and not Issue.objects.exists()
 
 
 def test_work_suspended_is_recorded_on_the_payment(payment, user):

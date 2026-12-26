@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { projectPath } from "../../api/queries";
 import type { TimelineEntry } from "../../api/types";
@@ -46,8 +46,10 @@ function Files({ entry }: { entry: TimelineEntry }) {
  * What's happened, newest first, tied together by the thread. Only things that happened: what's due is in What's next.
  * Used by events and payments, which differ only in what a document can be marked as.
  */
-export function Trail({ entries, home, documents, markLabel, readOnly = false, target }: {
+export function Trail({ entries, home, documents, markLabel, readOnly = false, target, change }: {
   entries: TimelineEntry[]; home: string; documents: Record<string, string>; markLabel: string; readOnly?: boolean; target: string | null;
+  // What a row recorded, and how to correct it. Used by payments, whose figures belong to these rows.
+  change?: (entry: TimelineEntry) => ReactNode;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(target ? [target] : []));
   const [highlighted, setHighlighted] = useState(target);
@@ -79,6 +81,7 @@ export function Trail({ entries, home, documents, markLabel, readOnly = false, t
       {entries.map((entry) => {
         const isOpen = expanded.has(entry.id);
         const original = entries.find((candidate) => candidate.id === entry.responds_to_id);
+        const correction = isOpen && !readOnly ? change?.(entry) ?? null : null;
         const isRecord = !["milestone", "sent", "published", "receipt"].includes(entry.kind);
         return (
           <li key={entry.id} id={`item-${entry.id}`} className={highlighted === entry.id ? "trail-row highlighted" : "trail-row"}>
@@ -107,8 +110,9 @@ export function Trail({ entries, home, documents, markLabel, readOnly = false, t
                   <Files entry={entry} />
                   {/* Your own email opens in the Inbox, where it can be answered with Draft response. */}
                   {entry.kind === "email" && entry.mine && <p><Link to={`/?item=${entry.id}`}>Open in Inbox</Link></p>}
+                  {correction}
                   {entry.sent_as && <SentDetails entry={entry} />}
-                  {entry.kind === "milestone" && !readOnly && <MilestoneActions entry={entry} />}
+                  {entry.kind === "milestone" && !readOnly && correction === null && <MilestoneActions entry={entry} />}
                   {entry.kind === "published" && !readOnly && <PublishedRowActions entry={entry} home={home} />}
                   {entry.kind === "email" && entry.direction === "sent" && !readOnly && <MarkAsDocument entry={entry} home={home} kinds={documents} label={markLabel} />}
                   {isRecord && <RecordPrivacy entry={entry} readOnly={readOnly} />}

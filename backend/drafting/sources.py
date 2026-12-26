@@ -107,6 +107,11 @@ def event_sources(draft, provider):
     add_clauses(sources, draft.project, provider, f"{draft.get_kind_display()} {event.title} {event.description}")
     add_comments(sources, draft)
     sources.preface = _payment(event) if event.is_payment else f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
+    from tracking.linked_claims import source_of  # Imported here: tracking builds on records.
+
+    payment = None if event.is_payment else source_of(event)
+    if payment is not None:
+        sources.preface += f"\n\nThis event was opened from a payment:\n{_payment(payment.file)}"
     chosen = [key for key, item in sources.records.items() if str(item.pk) in required]
     if chosen:
         sources.preface += f"\n\n<must_include>\n{', '.join(chosen)}\n</must_include>"

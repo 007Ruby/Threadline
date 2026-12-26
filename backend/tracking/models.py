@@ -121,7 +121,7 @@ class Payment(ProjectOwnedModel):
     invoice_not_needed = models.BooleanField(default=False)
     # Where its emails, notices and drafts live. Made with the payment, and never listed as an event.
     file = models.OneToOneField("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="payment")
-    # An event opened from this payment to dispute refused work.
+    # The event that claims this payment's refused work, when there is one. See tracking/linked_claims.py.
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     closed_on = models.DateField(null=True, blank=True)

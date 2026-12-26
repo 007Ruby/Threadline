@@ -43,15 +43,14 @@ class StartSerializer(serializers.Serializer):
 
 
 class PaymentStartSerializer(serializers.Serializer):
-    """What can be written on a payment. Suspension and termination are only ever about not being paid, so only here."""
+    """What can be written on a payment. Other notices and claims are on the event that claims for it."""
 
-    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION])
-    # Suspension and termination only: the reason, from a fixed list.
-    reason = serializers.CharField(required=False, allow_blank=True, default="")
+    kind = serializers.ChoiceField(choices=[Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION])
+    reason = serializers.CharField(required=False, allow_blank=True, default="")  # From a fixed list.
 
     def validate(self, data):
-        reasons = {Draft.Kind.SUSPENSION: SUSPENSION_REASONS, Draft.Kind.TERMINATION: TERMINATION_REASONS}.get(data["kind"])
-        if reasons is not None and data["reason"] not in reasons:
+        reasons = {Draft.Kind.SUSPENSION: SUSPENSION_REASONS, Draft.Kind.TERMINATION: TERMINATION_REASONS}[data["kind"]]
+        if data["reason"] not in reasons:
             raise serializers.ValidationError({"reason": "Pick the reason from the list."})
         return data
 
@@ -64,7 +63,7 @@ def own_drafts(user, event):
 
 
 class PaymentDraftsView(ProjectAPIView):
-    """Write a notice on a payment, and list your drafts there."""
+    """Write a notice of suspension or termination on a payment, and list your drafts there."""
 
     def get_payment(self, payment_id):
         return get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project)

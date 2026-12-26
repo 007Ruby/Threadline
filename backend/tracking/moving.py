@@ -17,7 +17,7 @@ from tracking.payments import number
 from tracking.reading import number_in
 
 ABOUT_PAYMENT = re.compile(r"\b(?:IPC|(?:interim )?payment certificate|(?:interim|monthly) statement|payment application)\b", re.I)
-DISPUTE = "Refused work: "  # How an event opened from a payment starts. See payments.decide_refused.
+DISPUTE = "Refused work: "  # How a claim opened from a payment starts. See payments.decide_refused.
 
 
 def looks_like_payment(event):

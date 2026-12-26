@@ -1,10 +1,8 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useState, type ReactNode } from "react";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { PaymentDetail } from "../../api/types";
+import type { PaymentDetail, TimelineEntry } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
-import { dayLabel } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { useMoney } from "./money";
@@ -62,52 +60,67 @@ function ReceiptChange({ payment, receipt, onDone }: { payment: PaymentDetail; r
   );
 }
 
-/** Where every dirham went: asked for, less what was deducted or refused, then what's come in. Each figure can be changed. */
-export function MoneyTable({ payment }: { payment: PaymentDetail }) {
+/** What the IPC certified and left out, and what was decided about it. */
+function CertifiedFigures({ payment }: { payment: PaymentDetail }) {
   const money = useMoney();
-  const [open, setOpen] = useState("");
-  if (!payment.dates.statement && payment.certified === null) return null;
-  const left = payment.certified === null ? 0 : (payment.owed ?? payment.certified) - payment.paid;
-  const invoiced = payment.invoice?.amount ?? null;
-  const close = () => setOpen("");
-  const row = (key: string, label: ReactNode, value: string, form?: ReactNode, name?: string, total = false) => (
-    <Fragment key={key}>
-      <tr className={total ? "is-total" : undefined}>
-        <th scope="row">{label}</th>
-        <td>{value}</td>
-        <td className="money-change">
-          {form && <button type="button" className="linklike small" aria-label={`Change ${name}`} aria-expanded={open === key} onClick={() => setOpen(open === key ? "" : key)}>{open === key ? "Close" : "Change"}</button>}
-        </td>
-      </tr>
-      {form && open === key && <tr className="money-form"><td colSpan={3}>{form}</td></tr>}
-    </Fragment>
-  );
   return (
-    <section className="happened" aria-label="The money">
-      <h2>The money</h2>
-      <table className="money-table">
-        <tbody>
-          {row("asked", "Asked for", payment.asked === null ? "Not recorded" : money(payment.asked), payment.dates.statement && <StatementChange payment={payment} onDone={close} />, "what you asked for")}
-          {payment.deductions.map((line) => row(line.id, <>{line.label}{(line.kind === "retention" || line.kind === "advance_recovery") && <Term name={line.kind} />}</>, `− ${money(line.amount)}`))}
-          {payment.refused_lines.map((line) => row(line.id, (
-            <>
-              Refused by the Engineer<Term name="refused" />
-              {line.decision !== "open" && line.decision !== "event" && <span className="quiet"> ({line.decision_label.toLowerCase()})</span>}
-              {line.decision === "event" && payment.event_id && <span className="quiet">, disputed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></span>}
-            </>
-          ), `− ${money(line.amount)}`))}
-          {payment.certified !== null && row("certified", <>Certified<Term name="certified" /></>, money(payment.certified), <IpcChange payment={payment} onDone={close} />, "the IPC", true)}
-          {payment.dates.invoice && payment.certified !== null && (
-            <>
-              {invoiced !== null && invoiced > payment.certified && row("vat", "VAT", money(invoiced - payment.certified))}
-              {row("invoice", <>Tax invoice{payment.invoice?.number && ` ${payment.invoice.number}`}<Term name="tax_invoice" /></>, invoiced === null ? "Amount not recorded" : money(invoiced), <InvoiceChange payment={payment} onDone={close} />, "the tax invoice", true)}
-            </>
-          )}
-          {(payment.receipts ?? []).map((receipt) => row(receipt.id, `Received ${dayLabel(receipt.on)}`, money(receipt.amount), <ReceiptChange payment={payment} receipt={receipt} onDone={close} />, `the money received ${dayLabel(receipt.on)}`))}
-          {payment.certified !== null && !payment.receipts?.length && row("none", "Received so far", money(payment.paid))}
-          {left > 0 && row("left", "Still to come", money(left))}
-        </tbody>
-      </table>
-    </section>
+    <dl className="figures">
+      <div><dt>Certified<Term name="certified" /></dt><dd>{money(payment.certified!)}</dd></div>
+      {payment.deductions.map((line) => <div key={line.id}><dt>{line.label}{(line.kind === "retention" || line.kind === "advance_recovery") && <Term name={line.kind} />}</dt><dd>{money(line.amount)}</dd></div>)}
+      {payment.refused_lines.map((line) => (
+        <div key={line.id}>
+          <dt>
+            Refused by the Engineer<Term name="refused" />
+            {line.decision !== "open" && <span className="quiet"> ({line.decision === "event" ? "claimed" : line.decision_label.toLowerCase()})</span>}
+          </dt>
+          <dd>{money(line.amount)}</dd>
+        </div>
+      ))}
+    </dl>
   );
+}
+
+function InvoiceFigures({ payment }: { payment: PaymentDetail }) {
+  const money = useMoney();
+  const total = payment.invoice?.amount ?? null;
+  if (total === null) return <p className="quiet">Its total isn't recorded.</p>;
+  const vat = payment.certified === null ? 0 : total - payment.certified;
+  return <p>{payment.invoice?.number && `No. ${payment.invoice.number}, for `}{money(total)}{vat > 0 && `, including ${money(vat)} VAT`}.</p>;
+}
+
+/** One button that opens the form for whatever this row recorded. */
+function Change({ name, figures, form }: { name: string; figures?: ReactNode; form: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="stack">
+      {figures}
+      <div><button type="button" className="btn" aria-expanded={open} aria-label={`Change ${name}`} onClick={() => setOpen(!open)}>{open ? "Close" : "Change"}</button></div>
+      {open && form(() => setOpen(false))}
+    </div>
+  );
+}
+
+/**
+ * A payment's figures live with what happened: the statement, the IPC, the tax invoice and each receipt. Opening one
+ * shows its figures and lets anyone correct them. null leaves the row as it is on an event.
+ */
+export function correctionFor(payment: PaymentDetail, entry: TimelineEntry): ReactNode {
+  if (entry.sent_as?.document_kind === "statement") {
+    return <Change name="the statement" figures={<Asked payment={payment} />} form={(close) => <StatementChange payment={payment} onDone={close} />} />;
+  }
+  if (entry.sent_as?.document_kind === "invoice") {
+    return <Change name="the tax invoice" figures={<InvoiceFigures payment={payment} />} form={(close) => <InvoiceChange payment={payment} onDone={close} />} />;
+  }
+  if (entry.milestone_kind === "certified" && payment.certified !== null) {
+    return <Change name="the IPC" figures={<CertifiedFigures payment={payment} />} form={(close) => <IpcChange payment={payment} onDone={close} />} />;
+  }
+  const receipt = payment.receipts?.find((candidate) => candidate.id === entry.id);
+  if (receipt) return <Change name="the money received" form={(close) => <ReceiptChange payment={payment} receipt={receipt} onDone={close} />} />;
+  // Closing a payment is undone with Reopen payment, at the top of its page.
+  return entry.milestone_kind === "paid" ? <></> : null;
+}
+
+function Asked({ payment }: { payment: PaymentDetail }) {
+  const money = useMoney();
+  return <p>{payment.asked === null ? "The amount you asked for isn't recorded." : `You asked for ${money(payment.asked)}.`}</p>;
 }

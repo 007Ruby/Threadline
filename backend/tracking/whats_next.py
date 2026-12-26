@@ -14,6 +14,7 @@ from records.models import AISuggestion, Deadline
 from tracking import contract_dates, issues, payments, suggestions
 from tracking import why as why_date
 from tracking.checks import check_event
+from tracking.linked_claims import aware_words
 from tracking.moving import blocker, likely_payment, looks_like_payment
 from tracking.models import Issue, Payment, PaymentLine
 
@@ -132,7 +133,7 @@ def _notice_steps(issue, user):
                    disputed=False, **chase, **base)
     if not issue.aware_confirmed and issue.aware_on:
         yield item(f"{issue.pk}-aware", "aware", f"Did you become aware on {day(issue.aware_on)}?",
-                   "That's the date of the first record here. Your due dates count from it.", aware_on=issue.aware_on, **base)
+                   f"{aware_words(event, issue.aware_on) or 'That is the date of the first record here.'} Your due dates count from it.", aware_on=issue.aware_on, **base)
 
 
 def _question_steps(issue, user):
@@ -288,9 +289,9 @@ def _payment_steps(payment, user):
         yield item(f"{payment.pk}-short", "unexplained", f"Why wasn't {_money(payment, short_by)} certified?",
                    f"You asked for {_money(payment, payment.asked_amount)} and {_money(payment, payment.certified_amount)} was certified. The IPC says what was left out.",
                    short=f"{month}: {_money(payment, short_by)} not explained", **base)
-    for line in payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN):
+    for line in payments.undecided(payment):
         yield item(f"{line.pk}", "refused", f"What do you want to do about the {_money(payment, line.amount)} refused?",
-                   "The Engineer left it out of the IPC.", short=f"{month}: {_money(payment, line.amount)} refused", line_id=str(line.pk), **base)
+                   "The Engineer left it out of the IPC. Claiming it opens an event linked to this payment, starting with a notice.", short=f"{month}: {_money(payment, line.amount)} refused", line_id=str(line.pk), **base)
 
 
 def _warning_steps(payment, user):

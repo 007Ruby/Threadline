@@ -3,7 +3,7 @@ export const TERMS = {
   statement: { ask: "What's a monthly statement?", means: "Your application for payment: the work you did that month and how much you're asking for." },
   ipc: { ask: "What's an IPC?", means: "An Interim Payment Certificate. The Engineer checks your statement and certifies how much the Employer must pay for that month. It can be less than you asked for." },
   certified: { ask: "What does certified mean?", means: "The amount the Engineer agrees the Employer must pay you. It's written on the IPC, usually before VAT." },
-  refused: { ask: "What does refused mean?", means: "Work you asked to be paid for that the Engineer left out of the IPC. You can ask again with better records, dispute it or accept it." },
+  refused: { ask: "What does refused mean?", means: "Work you asked to be paid for that the Engineer left out of the IPC. You can ask again with better records, claim it or accept it." },
   retention: { ask: "What's retention?", means: "Part of each payment the Employer holds back, and releases later in the project. It's normal, so there's nothing to chase yet." },
   advance_recovery: { ask: "What's advance payment recovery?", means: "The Employer paid you an advance at the start of the job, and takes some of it back from each payment until it's repaid." },
   tax_invoice: { ask: "What's the tax invoice for?", means: "The VAT invoice you send once an amount is certified. The Employer may not pay without it, and its total is what they owe." },

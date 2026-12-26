@@ -28,6 +28,7 @@ from records.serializers import (
     ItemWriteSerializer,
     DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
+from tracking.linked_claims import came_from
 from tracking.models import Payment
 from tracking.suggest_ai import refresh_event_suggestions
 from tracking.trail import extend as extend_trail
@@ -81,6 +82,7 @@ class EventDetailView(ProjectAPIView):
             "timeline": extend_trail(event, request.user, selectors.build_timeline(event, request.user)),
             "suggested_due_dates": selectors.due_date_suggestions(event, request.user),
             "references": selectors.event_references(event, request.user),
+            "came_from": came_from(event),
         })
 
     def patch(self, request, project_id, event_id):
