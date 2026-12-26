@@ -62,3 +62,24 @@ def test_nothing_is_recorded_from_the_reading_alone(october, user):
     october.refresh_from_db()
     card.refresh_from_db()
     assert october.certified_on is None and card.status == "pending"
+
+
+def test_a_shortfall_nobody_explained_is_asked_about_once(october, user):
+    payments.record_ipc(user, october, date(2026, 12, 10), "3920000", [{"kind": "retention", "amount": "392000"}])
+    from tracking.whats_next import for_payment
+
+    step = next(s for s in for_payment(october, user)["items"] if s["kind"] == "unexplained")
+    assert step["title"] == "Why wasn't AED 538,000 certified?"
+    url = f"/api/projects/{october.project_id}/payments/{october.pk}/explain/"
+    assert api_client(user).post(url, {"kind": "penalty"}, format="json").status_code == 400
+    assert api_client(user).post(url, {"kind": "refused"}, format="json").json()["refused"] == 538000
+    kinds = [s["kind"] for s in for_payment(october, user)["items"]]
+    assert "unexplained" not in kinds and "refused" in kinds  # Now it asks what to do about it.
+    assert api_client(user).post(url, {"kind": "refused"}, format="json").status_code == 400
+
+
+def test_correcting_a_figure_keeps_what_was_decided(october, user):
+    payments.record_ipc(user, october, date(2026, 12, 10), "3920000", [{"kind": "refused", "amount": "610000"}, {"kind": "refused", "amount": "320000"}])
+    payments.decide_refused(user, october.lines.get(amount=610000), "accepted")
+    payments.record_ipc(user, october, date(2026, 12, 11), "3920000", [{"kind": "refused", "amount": "610000"}, {"kind": "retention", "amount": "320000"}])
+    assert set(october.lines.values_list("kind", "decision")) == {("refused", "accepted"), ("retention", "open")}

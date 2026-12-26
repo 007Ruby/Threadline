@@ -174,3 +174,15 @@ test("Undo is still offered once the question has left the page", async () => {
   expect(await screen.findByText(/^Nothing needed right now/)).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
 });
+
+test("a shortfall is explained in one press, or line by line", async () => {
+  const api = open(
+    detail({ deductions: [{ id: "d1", kind: "retention", label: "Retention", amount: 392000 }], next: [next({ kind: "unexplained", title: "Why wasn't AED 538,000 certified?" })] }),
+    { [`POST ${P}/payments/o1/explain/`]: {} },
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "The Engineer refused it" }));
+  expect(api.sent(`POST ${P}/payments/o1/explain/`)).toEqual([{ kind: "refused" }]);
+  await userEvent.click(screen.getByRole("button", { name: "Several reasons" }));
+  expect(screen.getByLabelText("Amount certified")).toHaveValue(3920000); // What's recorded, ready to change.
+  expect(screen.getByLabelText("Amount deducted")).toHaveValue(392000);
+});
