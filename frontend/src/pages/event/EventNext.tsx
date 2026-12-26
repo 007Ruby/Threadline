@@ -3,7 +3,7 @@ import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
 import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useEventNext, useProjectMutation } from "../../api/queries";
-import type { Draft, NextStep } from "../../api/types";
+import type { Draft, NextStep, SettledRow } from "../../api/types";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
@@ -42,6 +42,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   const project = useProject();
   const toast = useToast();
   const [panel, setPanel] = useState<Panel>("");
+  const [agreeing, setAgreeing] = useState(false);
   const { start, write } = useStartDraft(home);
   const toggle = (next: Panel) => setPanel(panel === next ? "" : next);
   const act = useProjectMutation(project.id, ({ path, method = "POST", body }: { path: string; method?: "POST" | "PATCH"; body?: unknown }) =>
@@ -99,7 +100,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
         </>
       )}
       {followUp}
-      {step.kind === "outcome" && main("They've replied")}
+      {step.kind === "outcome" && main(step.disputed ? "It's been decided" : "They've replied")}
       {step.kind === "answer" && main("It's answered")}
       {step.kind === "aware" && <button type="button" className="btn" onClick={() => issue("aware", { on_date: step.aware_on })}>Yes</button>}
       {step.kind === "due" && <button type="button" className="btn btn-primary" onClick={() => deadline("done", `Done: ${step.title}`)}>Mark as done</button>}
@@ -125,14 +126,58 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
       {panel === "main" && step.kind === "answer" && <DateForm label="Answered on" initial={today} save="Save" pending={act.isPending} onSave={(day) => issue("answer", { on_date: day }, "Answered.")} />}
       {panel === "main" && step.kind === "outcome" && (
         <div className="next-actions" role="group" aria-label="What did they say?">
-          <button type="button" className="btn" onClick={() => issue("settle", { outcome: "claim_agreed" }, "Claim agreed.")}>They agreed</button>
+          <button type="button" className="btn" aria-expanded={agreeing} onClick={() => setAgreeing(!agreeing)}>They agreed all or part of it</button>
           {!step.disputed && <button type="button" className="btn" onClick={() => issue("dispute", { on_date: today })}>They rejected it, and we dispute that</button>}
           <button type="button" className="btn" onClick={() => issue("settle", { outcome: "rejection_accepted" }, "Rejection accepted.")}>They rejected it, and we accept that</button>
           <button type="button" className="btn btn-quiet" onClick={() => issue("settle", { outcome: "dropped" }, "Claim dropped.")}>Drop the claim</button>
         </div>
       )}
+      {panel === "main" && step.kind === "outcome" && agreeing && (
+        <AgreedForm
+          pending={act.isPending} save="Accept that"
+          onSave={(agreed) => issue("settle", { outcome: "claim_agreed", ...agreed }, "Claim agreed.")}
+          onDispute={step.disputed ? undefined : (agreed) => issue("dispute", { on_date: today, ...agreed })}
+        />
+      )}
       {(act.isError || start.isError) && <Failed error={act.error ?? start.error} />}
     </NextItem>
+  );
+}
+
+interface Agreed { agreed_days: string | null; agreed_amount: string | null }
+
+/** What the Engineer agreed: time, money or both. Money agreed is then asked for in the next monthly statement. */
+function AgreedForm({ start, save, pending, onSave, onDispute }: {
+  start?: { days: number | null; amount: number | null }; save: string; pending: boolean; onSave: (agreed: Agreed) => void; onDispute?: ((agreed: Agreed) => void) | undefined;
+}) {
+  const [days, setDays] = useState(start?.days ? String(start.days) : "");
+  const [amount, setAmount] = useState(start?.amount ? String(Number(start.amount)) : "");
+  const agreed = { agreed_days: days || null, agreed_amount: amount || null };
+  return (
+    <form className="next-form" aria-label="What they agreed" onSubmit={(event) => { event.preventDefault(); onSave(agreed); }}>
+      <label className="field">Extra days<input type="number" min="0" step="1" value={days} onChange={(event) => setDays(event.target.value)} /></label>
+      <label className="field">Amount<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+      <button type="submit" className="btn btn-primary" disabled={pending}>{save}</button>
+      {onDispute && <button type="button" className="btn" disabled={pending || (!days && !amount)} onClick={() => onDispute(agreed)}>Take this, and dispute the rest</button>}
+    </form>
+  );
+}
+
+/** Something settled on this event: how it ended, what was won and where that money went. */
+function SettledLine({ row }: { row: SettledRow }) {
+  const project = useProject();
+  const [changing, setChanging] = useState(false);
+  const act = useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) => sendJson(projectPath(project.id, `issues/${row.issue_id}/${action}/`), "POST", body ?? {}));
+  const { agreed } = row;
+  return (
+    <div className="small quiet settled-line">
+      {row.label}{row.on && `, ${dayLabel(row.on)}`}{agreed?.words && `: ${agreed.words}`}.{" "}
+      {agreed?.asked_for_in && <><Link to={`/payments?payment=${agreed.asked_for_in.id}`}>Asked for in {agreed.asked_for_in.month}'s statement</Link>.{" "}</>}
+      {agreed && <><button type="button" className="linklike" aria-expanded={changing} onClick={() => setChanging(!changing)}>{agreed.words ? "Change" : "Add what was agreed"}</button>{" "}</>}
+      <button type="button" className="linklike" onClick={() => act.mutate({ action: "reopen" })}>Reopen</button>
+      {changing && agreed && <AgreedForm start={agreed} save="Save" pending={act.isPending} onSave={(body) => act.mutate({ action: "agreed", body }, { onSuccess: () => setChanging(false) })} />}
+      {act.isError && <Failed error={act.error} />}
+    </div>
   );
 }
 
@@ -140,7 +185,6 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
 export function EventNext({ eventId, onClose }: { eventId: string; onClose: () => void }) {
   const project = useProject();
   const found = useEventNext(project.id, eventId);
-  const reopen = useProjectMutation(project.id, (issueId: string) => sendJson(projectPath(project.id, `issues/${issueId}/reopen/`), "POST"));
   if (found.isError) return <Failed error={found.error} />;
   const settled = found.data?.settled ?? [];
   return (
@@ -148,12 +192,7 @@ export function EventNext({ eventId, onClose }: { eventId: string; onClose: () =
       <NextBox empty={found.isPending ? "Checking what this event needs…" : NOTHING_NEXT}>
         {(found.data?.items ?? []).map((step) => <Step key={step.id} step={step} home={`events/${eventId}`} onClose={onClose} />)}
       </NextBox>
-      {settled.map((row) => (
-        <p key={row.issue_id} className="small quiet settled-line">
-          {row.label}{row.on && `, ${dayLabel(row.on)}`}. <button type="button" className="linklike" onClick={() => reopen.mutate(row.issue_id)}>Reopen</button>
-        </p>
-      ))}
-      {reopen.isError && <Failed error={reopen.error} />}
+      {settled.map((row) => <SettledLine key={row.issue_id} row={row} />)}
     </div>
   );
 }

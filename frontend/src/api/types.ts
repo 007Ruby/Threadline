@@ -120,7 +120,9 @@ export interface NextStep {
 
 /** The same, on a payment. short names the month too, for a list of several. */
 export interface PaymentStep extends Omit<NextStep, "kind"> {
-  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "fixed";
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "fixed";
+  // Money agreed on a claim, to ask for in this month's statement: where it came from.
+  event_id?: string;
   short: string;
   payment: { id: string; title: string; month: string };
   line_id?: string;
@@ -129,9 +131,17 @@ export interface PaymentStep extends Omit<NextStep, "kind"> {
   not_fixed?: boolean;
 }
 
+export interface SettledRow {
+  issue_id: string;
+  label: string;
+  on: string | null;
+  kind: string;
+  // A claim that was agreed: what was won, and the payment whose statement asked for the money.
+  agreed?: { days: number | null; amount: number | null; words: string; asked_for_in: { id: string; month: string } | null };
+}
 export interface EventNext {
   items: NextStep[];
-  settled: { issue_id: string; label: string; on: string | null; kind: string }[];
+  settled: SettledRow[];
 }
 
 export interface TimelineEntry {

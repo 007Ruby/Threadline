@@ -58,6 +58,10 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       () => toast({ message: "No tax invoice needed.", onAction: () => act.mutate({ action: "invoice-needed", body: { needed: true } }) }), () => undefined,
     );
   const term = termFor(step);
+  const includeAgreed = () => {
+    const say = (included: boolean) => act.mutateAsync({ action: "agreed", body: { issue_id: step.issue_id, included } });
+    return say(true).then(() => toast({ message: "It's in this statement.", onAction: () => void say(false) }), () => undefined);
+  };
   const main = MAIN[step.kind];
   // Many contracts count from the Engineer receiving the statement, which can be later than the day it was sent.
   const countsFromReceipt = step.due_date && payment.why?.counted_from === "statement_received" && payment.dates.statement;
@@ -78,6 +82,12 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
               <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "explain", body: { kind: "refused" } })}>The Engineer refused it</button>
               <button type="button" className="btn" onClick={() => act.mutate({ action: "explain", body: { kind: "retention" } })}>It's retention</button>
               <button type="button" className="btn btn-quiet" aria-expanded={panel === "main"} onClick={() => toggle("main")}>Several reasons</button>
+            </>
+          )}
+          {step.kind === "agreed" && (
+            <>
+              <button type="button" className="btn btn-primary" onClick={() => includeAgreed()}>It's in this statement</button>
+              <Link className="btn btn-quiet" to={`/events/${step.event_id}`}>Open the event</Link>
             </>
           )}
           {step.kind === "refused" && (
