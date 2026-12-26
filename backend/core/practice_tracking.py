@@ -213,13 +213,13 @@ def seed(user, project, events, noor):
         return item
 
     if last_month and payments.statement(last_month) is None:
-        statement8 = filed(last_month, "Interim Statement No. 8", "Please find attached Interim Statement No. 8.", 2)
-        suggestions.propose(None, T.STATEMENT_SENT, sources=_source(statement8, 6), payment=last_month,
-                            ai_values={"sent_on": statement8.occurred_at.date().isoformat()}, reason="This looks like the statement for last month.")
-    certificate = filed(waiting_ipc, "Interim Payment Certificate No. 6", "IPC 6 is certified as attached.", 3)
-    suggestions.propose(None, T.IPC_RECEIVED, sources=_source(certificate, 6), payment=waiting_ipc,
-                        ai_values={"certified_on": certificate.occurred_at.date().isoformat()}, reason="This looks like the IPC for Statement No. 6.")
+        statement8 = filed(last_month, "Interim Statement No. 8", "Please find attached Interim Statement No. 8 for AED 3,150,000.", 2)
+        suggestions.propose(None, T.STATEMENT_SENT, sources=_source(statement8), payment=last_month,
+                            ai_values={"sent_on": statement8.occurred_at.date().isoformat()}, reason=payments.why_matched(last_month, statement8, "statement"))
+    certificate = filed(waiting_ipc, "Interim Payment Certificate No. 6", "IPC 6 is certified at AED 2,470,000, after AED 290,000 retention. AED 140,000 of blockwork is not certified until it is re-measured.", 3)
+    suggestions.propose(None, T.IPC_RECEIVED, sources=_source(certificate), payment=waiting_ipc,
+                        ai_values={"certified_on": certificate.occurred_at.date().isoformat()}, reason=payments.why_matched(waiting_ipc, certificate, "ipc"))
     remittance = filed(late, "Remittance advice — IPC 5", "Payment of AED 1,000,000 was made today against IPC 5.", 10)
-    suggestions.propose(None, T.PAYMENT_RECEIVED, sources=_source(remittance, 6), payment=late,
-                        ai_values={"received_on": remittance.occurred_at.date().isoformat(), "amount": "1000000.00"}, reason="This looks like a payment against IPC 5.")
+    suggestions.propose(None, T.PAYMENT_RECEIVED, sources=_source(remittance), payment=late,
+                        ai_values={"received_on": remittance.occurred_at.date().isoformat()}, reason=payments.why_matched(late, remittance, "receipt"))
     return PaymentLine.objects.filter(payment__project=project).count()

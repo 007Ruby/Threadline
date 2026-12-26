@@ -9,12 +9,7 @@ import { dayLabel, daysUntil, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
 import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
-
-// Deductions an IPC normally makes. Refused work is kept apart from these.
-const DEDUCTIONS: Record<string, string> = {
-  retention: "Retention", advance_recovery: "Advance payment recovery", materials_recovery: "Materials on site recovery",
-  other_deduction: "Other agreed deduction",
-};
+import { IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
 export function usePaymentAction(paymentId: string) {
   const project = useProject();
@@ -23,64 +18,17 @@ export function usePaymentAction(paymentId: string) {
   );
 }
 
-function IpcForm({ paymentId, onDone }: { paymentId: string; onDone: () => void }) {
-  const act = usePaymentAction(paymentId);
-  const [certifiedOn, setCertifiedOn] = useState(toIso(new Date()));
-  const [certified, setCertified] = useState("");
-  const [lines, setLines] = useState<{ kind: string; amount: string }[]>([]);
-  const set = (index: number, change: Partial<{ kind: string; amount: string }>) => setLines(lines.map((line, i) => (i === index ? { ...line, ...change } : line)));
-  return (
-    <form className="stack" aria-label="Record the IPC" onSubmit={(event) => { event.preventDefault(); act.mutate({ action: "ipc", body: { certified_on: certifiedOn, certified_amount: certified, lines } }, { onSuccess: onDone }); }}>
-      <div className="next-form">
-        <label className="field">IPC dated<input type="date" value={certifiedOn} onChange={(event) => setCertifiedOn(event.target.value)} /></label>
-        <label className="field">Amount certified<input type="number" min="0" step="0.01" value={certified} onChange={(event) => setCertified(event.target.value)} /></label>
-      </div>
-      {lines.map((line, index) => (
-        <div key={index} className="next-form">
-          {line.kind !== "refused" && (
-            <label className="field">
-              Deduction
-              <select value={line.kind} onChange={(event) => set(index, { kind: event.target.value })}>
-                {Object.entries(DEDUCTIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </label>
-          )}
-          <label className="field">{line.kind === "refused" ? "Amount refused" : "Amount deducted"}<input type="number" min="0" step="0.01" value={line.amount} onChange={(event) => set(index, { amount: event.target.value })} /></label>
-          <button type="button" className="btn btn-quiet" onClick={() => setLines(lines.filter((_, i) => i !== index))}>Remove</button>
-        </div>
-      ))}
-      <div className="next-actions">
-        <button type="submit" className="btn" disabled={!certified}>Save the IPC</button>
-        <button type="button" className="btn btn-quiet" onClick={() => setLines([...lines, { kind: "retention", amount: "" }])}>Add a deduction</button>
-        <button type="button" className="btn btn-quiet" onClick={() => setLines([...lines, { kind: "refused", amount: "" }])}>Add refused work</button>
-      </div>
-      {act.isError && <Failed error={act.error} />}
-    </form>
-  );
-}
-
-/** Money in, on the day it arrived. A part payment keeps the payment open. */
+/** Money in, for the payment's own page. */
 export function ReceivedForm({ paymentId, onDone }: { paymentId: string; onDone: () => void }) {
   const act = usePaymentAction(paymentId);
-  const [amount, setAmount] = useState("");
-  return (
-    <DateForm label="Date received" initial={toIso(new Date())} save="Save" pending={act.isPending || !amount} error={act.error}
-      onSave={(day) => act.mutate({ action: "received", body: { received_on: day, amount } }, { onSuccess: onDone })}>
-      <label className="field">Amount received<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-    </DateForm>
-  );
+  return <MoneyInForm pending={act.isPending} error={act.error} onSave={({ on, amount }) => act.mutate({ action: "received", body: { received_on: on, amount } }, { onSuccess: onDone })} />;
 }
 
-function StatementForm({ paymentId, onDone }: { paymentId: string; onDone: () => void }) {
-  const act = usePaymentAction(paymentId);
-  const [amount, setAmount] = useState("");
-  return (
-    <DateForm label="Date sent" initial={toIso(new Date())} save="Save" pending={act.isPending} error={act.error}
-      onSave={(day) => act.mutate({ action: "statement", body: { sent_on: day, amount: amount || null } }, { onSuccess: onDone })}>
-      <label className="field">Amount asked for (optional)<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-    </DateForm>
-  );
-}
+/** The IPC as it's recorded now, for changing it. Null before there is one. */
+export const recorded = (payment: PaymentDetail): Figures | null => payment.certified === null ? null : {
+  on: payment.dates.certified, amount: String(payment.certified),
+  lines: [...payment.deductions, ...payment.refused_lines.map((line) => ({ ...line, kind: "refused" }))].map(({ kind, amount }) => ({ kind, amount: String(amount) })),
+};
 
 const MAIN: Partial<Record<PaymentStep["kind"], string>> = { statement: "I've sent it", invoice: "I've sent it", ipc: "Record the IPC", money: "Record money received" };
 
@@ -120,6 +68,13 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           {followUp}
           {main && <button type="button" className={followUp ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{main}</button>}
           {step.kind === "paid" && <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "close" })}>Yes, it's paid</button>}
+          {step.kind === "unexplained" && (
+            <>
+              <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "explain", body: { kind: "refused" } })}>The Engineer refused it</button>
+              <button type="button" className="btn" onClick={() => act.mutate({ action: "explain", body: { kind: "retention" } })}>It's retention</button>
+              <button type="button" className="btn btn-quiet" aria-expanded={panel === "main"} onClick={() => toggle("main")}>Several reasons</button>
+            </>
+          )}
           {step.kind === "refused" && (
             <>
               <button type="button" className="btn" onClick={() => refused("ask_later", "It'll be in next month's reminder.")}>Ask again next month</button>
@@ -140,8 +95,12 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
         <DateForm label="The Engineer received the statement on" initial={payment.dates.statement_received ?? payment.dates.statement!} save="Save" pending={act.isPending}
           onSave={(day) => act.mutate({ action: "statement-received", body: { received_on: day } }, { onSuccess: close })} />
       )}
-      {panel === "main" && step.kind === "statement" && <StatementForm paymentId={payment.id} onDone={close} />}
-      {panel === "main" && step.kind === "ipc" && <IpcForm paymentId={payment.id} onDone={close} />}
+      {panel === "main" && step.kind === "statement" && (
+        <StatementSentForm pending={act.isPending} onSave={({ on, amount }) => act.mutate({ action: "statement", body: { sent_on: on, amount: amount || null } }, { onSuccess: close })} />
+      )}
+      {panel === "main" && (step.kind === "ipc" || step.kind === "unexplained") && (
+        <IpcForm asked={payment.asked} start={recorded(payment)} pending={act.isPending} onSave={({ on, amount, lines }) => act.mutate({ action: "ipc", body: { certified_on: on, certified_amount: amount, lines } }, { onSuccess: close })} />
+      )}
       {panel === "main" && step.kind === "money" && <ReceivedForm paymentId={payment.id} onDone={close} />}
       {panel === "main" && step.kind === "invoice" && (
         <DateForm label="Date sent" initial={toIso(new Date())} save="Save" pending={act.isPending} onSave={(day) => act.mutate({ action: "invoice", body: { sent_on: day } }, { onSuccess: close })} />

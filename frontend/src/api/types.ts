@@ -118,7 +118,7 @@ export interface NextStep {
 
 /** The same, on a payment. short names the month too, for a list of several. */
 export interface PaymentStep extends Omit<NextStep, "kind"> {
-  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "fixed";
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "fixed";
   short: string;
   payment: { id: string; title: string; month: string };
   line_id?: string;
@@ -580,7 +580,7 @@ export interface DueDateMove {
 export interface SuggestionEdit {
   key: string;
   label: string;
-  kind: "date" | "choice" | "number";
+  kind: "date" | "choice";
   value: string | null;
   ai_value: string | null;
   options?: { id: string; label: string }[];
@@ -598,7 +598,9 @@ export interface SuggestionCard {
   new_evidence: string;
   event: EventRef | null;
   issue_id: string | null;
-  payment?: { id: string; month: string } | null;
+  payment?: { id: string; month: string; asked: number | null } | null;
+  // A payment card's form, filled in from the email. quote is where the amount was found.
+  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[] } | null;
   // link opens the record where this person can see it: on its event or payment, or in their own inbox.
   sources: { item_id: string; title: string; date: string; quote: string; link: string }[];
   clause: { chunk_id: string; label: string; quote: string } | null;

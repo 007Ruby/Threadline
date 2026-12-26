@@ -247,6 +247,11 @@ def _payment_steps(payment):
                     else "The Employer hasn't paid yet.")
                 yield item(f"{payment.pk}-money", "money", f"Waiting for {_money(payment, left)}", text, subject=_money(payment, left), short=f"{month} payment",
                            due=due["payment"], waiting=not late(due["payment"]), why=_why_payment(payment, "payment"), **chase, **base)
+    short_by = payments.unexplained(payment)
+    if short_by:
+        yield item(f"{payment.pk}-short", "unexplained", f"Why wasn't {_money(payment, short_by)} certified?",
+                   f"You asked for {_money(payment, payment.asked_amount)} and {_money(payment, payment.certified_amount)} was certified. The IPC says what was left out.",
+                   short=f"{month}: {_money(payment, short_by)} not explained", **base)
     for line in payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.OPEN):
         yield item(f"{line.pk}", "refused", f"What do you want to do about the {_money(payment, line.amount)} refused?",
                    "The Engineer left it out of the IPC.", short=f"{month}: {_money(payment, line.amount)} refused", line_id=str(line.pk), **base)
@@ -291,7 +296,7 @@ def for_payment(payment, user, cards=None):
         cards = [c for c in payment_cards(payment.project, user) if c.payment_id == payment.pk or c.event_id == payment.file_id]
     answered = {ANSWERS.get(c.type) for c in cards}
     entries = [item(str(c.pk), "card", (data := suggestions.card(c, user))["title"], data["reason"], card=data, payment=payment_ref(payment),
-                    short=f"{_month(payment)}: {data['title'][0].lower()}{data['title'][1:]}") for c in cards]
+                    short=data["title"] if data["form"] else f"{_month(payment)}: {data['title'][0].lower()}{data['title'][1:]}") for c in cards]
     entries += [s for s in _payment_steps(payment) if s["kind"] not in answered]
     entries += list(_warning_steps(payment, user))
     entries += [{**e, "payment": payment_ref(payment), "short": e["title"]} for e in _loose_due_dates(payment.file, user, set())]

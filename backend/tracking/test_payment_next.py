@@ -42,7 +42,7 @@ def test_each_step_follows_what_was_recorded(payment, user, today):
     payments.record_statement(user, payment, today - timedelta(days=10), "500000")
     [step] = items(payment, user)
     assert step["kind"] == "ipc" and step["waiting"] and "You asked for AED 500,000." in step["text"]
-    payments.record_ipc(user, payment, today, "400000")
+    payments.record_ipc(user, payment, today, "400000", [{"kind": "retention", "amount": "100000"}])
     [step] = items(payment, user)
     assert step["kind"] == "invoice" and "could hold up payment" in step["text"]
     payments.record_invoice(user, payment, today)

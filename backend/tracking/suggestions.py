@@ -41,11 +41,14 @@ KINDS = {
     T.SETTLED_CHECK: Kind("Is this settled?", "Settle it", edits=("outcome",)),
     T.REOPEN_EVENT: Kind("Reopen this event?", "Reopen"),
     T.EFFECTS_ENDED: Kind("Have the effects ended?", "Record the end date", edits=("ended_on",)),
-    T.STATEMENT_SENT: Kind("Is this your monthly statement?", "Mark the statement sent", edits=("sent_on",), ai=False),
-    T.IPC_RECEIVED: Kind("Record the IPC", "Record it", edits=("certified_on", "amount"), ai=False),
-    T.PAYMENT_RECEIVED: Kind("Record a payment received", "Record it", edits=("received_on", "amount"), ai=False),
+    # Payment cards open the form a person would fill in by hand, already filled in from the email.
+    T.STATEMENT_SENT: Kind("Is this your %s statement?", "Check and record it", ai=False),
+    T.IPC_RECEIVED: Kind("Is this the IPC for %s?", "Check and record it", ai=False),
+    T.PAYMENT_RECEIVED: Kind("Is this money for %s?", "Check and record it", ai=False),
 }
 CARD_TYPES = list(KINDS)
+# The payment step each card is about, as tracking/reading.py names it, and the date its form asks for.
+PAYMENT_STEPS = {T.STATEMENT_SENT: ("statement", "sent_on"), T.IPC_RECEIVED: ("ipc", "certified_on"), T.PAYMENT_RECEIVED: ("receipt", "received_on")}
 # "Is this your notice?": what a sent email looks like, asked in its own words.
 DOCUMENT_WORDS = {"notice": "notice", "claim": "claim", "interim_claim": "interim claim", "final_claim": "final claim", "rfi": "RFI",
                   "suspension": "notice of suspension", "termination": "notice of termination"}
@@ -64,9 +67,6 @@ EDITS = {
     "answered_on": ("Answered on", "date"),
     "sent_on": ("Date sent", "date"),
     "ended_on": ("When the effects ended", "date"),
-    "certified_on": ("Date certified", "date"),
-    "received_on": ("Date received", "date"),
-    "amount": ("Amount", "number"),
     "outcome": ("How it ended", "choice"),
 }
 
@@ -109,6 +109,21 @@ def due_date(suggestion):
     return first.due_date if first else None
 
 
+def prefill(suggestion, item):
+    """What a payment card's form starts with: the date of the email, and the figures written in it.
+
+    Read each time the card is shown, so an attachment read later still fills it in. quote is where the amount was
+    found; an amount of None means the email doesn't say it clearly, and the form says so.
+    """
+    from tracking.reading import read
+
+    step, date_key = PAYMENT_STEPS[suggestion.type]
+    found = read(item, step)
+    held = values(suggestion)
+    return {"on": held.get(date_key) or item.occurred_at.date().isoformat(), "amount": held.get("amount") or found["amount"],
+            "quote": found["quote"], "lines": found["lines"]}
+
+
 def card(suggestion, user):
     kind = KINDS[suggestion.type]
     sources = visible_sources(suggestion, user)
@@ -123,12 +138,16 @@ def card(suggestion, user):
     due = due_date(suggestion)
     document = suggestion.payload.get("kind", "notice") if suggestion.type == T.MARK_SENT else None
     title = f"Is this your {DOCUMENT_WORDS.get(document, 'document')}?" if document else kind.title
+    form = None
+    if suggestion.type in PAYMENT_STEPS:
+        title = kind.title % f"{suggestion.payment.month:%B}"
+        form = prefill(suggestion, sources[0][1]) if sources else {"on": None, "amount": None, "quote": "", "lines": []}
     return {
-        "id": str(suggestion.pk), "type": suggestion.type, "title": title, "action": kind.action, "document": document, "small": kind.small,
+        "id": str(suggestion.pk), "type": suggestion.type, "title": title, "action": kind.action, "document": document, "form": form, "small": kind.small,
         "reason": suggestion.reason, "new_evidence": suggestion.new_evidence,
         "event": {"id": str(suggestion.event_id), "title": suggestion.event.title} if suggestion.event_id else None,
         "issue_id": str(suggestion.issue_id) if suggestion.issue_id else None,
-        "payment": {"id": str(suggestion.payment_id), "month": f"{suggestion.payment.month:%B %Y}"} if suggestion.payment_id else None,
+        "payment": {"id": str(suggestion.payment_id), "month": f"{suggestion.payment.month:%B %Y}", "asked": suggestion.payment.asked_amount} if suggestion.payment_id else None,
         "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.occurred_at.date(), "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
                     for s, item in sources],
         "clause": suggestion.clause or None, "changes": suggestion.changes, "edits": edits,
@@ -204,10 +223,6 @@ def _clean_edit(kind, key, value):
     if key not in kind.edits:
         raise ValidationError({key: "This can't be changed here."})
     control = EDITS[key][1]
-    if control == "number":
-        from tracking.payments import _amount
-
-        return str(_amount(value, key))
     if control == "date":
         try:
             return date.fromisoformat(str(value)).isoformat()
@@ -247,8 +262,8 @@ def _first_source(suggestion):
 
 
 @transaction.atomic
-def accept(actor, suggestion, ticked=None):
-    """Do what the card says. Returns where the app should go next, if anywhere."""
+def accept(actor, suggestion, ticked=None, given=None):
+    """Do what the card says. given is a payment card's checked form. Returns where the app should go next, if anywhere."""
     if suggestion.status != AISuggestion.Status.PENDING:
         raise ValidationError({"detail": "This suggestion was already decided."})
     chosen, event, issue = values(suggestion), suggestion.event, suggestion.issue
@@ -286,37 +301,54 @@ def accept(actor, suggestion, ticked=None):
         else:
             milestones.add(actor, event, "effects_ended", ended)
     elif t in PAYMENT_ACTIONS:
-        result.update(PAYMENT_ACTIONS[t](actor, suggestion, chosen, first, today) or {})
+        PAYMENT_ACTIONS[t](actor, suggestion, first, given)
     elif t == T.REOPEN_EVENT:
         event.status = Event.Status.OPEN
         event.save(update_fields=["status", "updated_at"])
     suggestion.status, suggestion.decided_by, suggestion.decided_at = AISuggestion.Status.ACCEPTED, actor, timezone.now()
     suggestion.issue = issue
     suggestion.save(update_fields=["status", "decided_by", "decided_at", "issue"])
-    record_audit(actor, "suggestion.accepted", suggestion, type=t, values=chosen)
+    record_audit(actor, "suggestion.accepted", suggestion, type=t, values=given if t in PAYMENT_ACTIONS else chosen)
     return result
 
 
-def _statement_sent(actor, suggestion, chosen, first, today):
+def _checked(given, need=""):
+    """The figures the person checked and saved. A card is never recorded from what was read alone."""
+    from tracking.payments import _amount
+
+    if not isinstance(given, dict):
+        raise ValidationError({"detail": "Check the figures, then save them."})
+    try:
+        on = date.fromisoformat(str(given.get("on")))
+    except ValueError as error:
+        raise ValidationError({"on": "Choose a date."}) from error
+    if need and given.get("amount") in (None, ""):
+        raise ValidationError({"amount": need})
+    return on, _amount(given["amount"]) if given.get("amount") not in (None, "") else None
+
+
+def _statement_sent(actor, suggestion, first, given):
     from tracking import payments
 
-    payments.record_statement(actor, suggestion.payment, _day(chosen.get("sent_on"), first.occurred_at.date()), item=first)
+    on, amount = _checked(given)
+    payments.record_statement(actor, suggestion.payment, on, amount, item=first)
 
 
-def _ipc(actor, suggestion, chosen, first, today):
+def _ipc(actor, suggestion, first, given):
     from tracking import payments
 
-    if not chosen.get("amount"):
-        raise ValidationError({"amount": "Enter the certified amount first, with Edit."})
-    payments.record_ipc(actor, suggestion.payment, _day(chosen.get("certified_on"), first.occurred_at.date()), chosen["amount"], item=first)
+    on, amount = _checked(given, "Enter the amount certified. It's on the IPC.")
+    lines = given.get("lines") or []
+    if not isinstance(lines, list) or not all(isinstance(line, dict) for line in lines):
+        raise ValidationError({"lines": "Send a list."})
+    payments.record_ipc(actor, suggestion.payment, on, amount, lines, item=first)
 
 
-def _receipt(actor, suggestion, chosen, first, today):
+def _receipt(actor, suggestion, first, given):
     from tracking import payments
 
-    if not chosen.get("amount"):
-        raise ValidationError({"amount": "Enter the amount received first, with Edit."})
-    payments.record_receipt(actor, suggestion.payment, _day(chosen.get("received_on"), first.occurred_at.date()), chosen["amount"], item=first)
+    on, amount = _checked(given, "Enter the amount received.")
+    payments.record_receipt(actor, suggestion.payment, on, amount, item=first)
 
 
 PAYMENT_ACTIONS = {T.STATEMENT_SENT: _statement_sent, T.IPC_RECEIVED: _ipc, T.PAYMENT_RECEIVED: _receipt}

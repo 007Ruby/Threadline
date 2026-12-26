@@ -106,16 +106,17 @@ test("the statement is marked sent by hand", async () => {
 });
 
 test("the IPC keeps deductions apart from refused work", async () => {
-  const api = open(detail({ next: [next({ kind: "ipc" })] }), { [`POST ${P}/payments/o1/ipc/`]: {} });
+  const api = open(detail({ certified: null, next: [next({ kind: "ipc" })] }), { [`POST ${P}/payments/o1/ipc/`]: {} });
   await userEvent.click(await screen.findByRole("button", { name: "Record the IPC" }));
   await userEvent.type(screen.getByLabelText("Amount certified"), "800000");
   await userEvent.click(screen.getByRole("button", { name: "Add a deduction" }));
-  await userEvent.click(screen.getByRole("button", { name: "Add refused work" }));
+  expect(screen.getByLabelText("Amount deducted")).toHaveValue(4050000); // All that's left, until you say otherwise.
+  await userEvent.clear(screen.getByLabelText("Amount deducted"));
   await userEvent.type(screen.getByLabelText("Amount deducted"), "50000");
-  await userEvent.type(screen.getByLabelText("Amount refused"), "150000");
+  await userEvent.click(screen.getByRole("button", { name: "Add refused work" }));
   await userEvent.click(screen.getByRole("button", { name: "Save the IPC" }));
   expect(api.sent(`POST ${P}/payments/o1/ipc/`)[0]).toMatchObject({
-    certified_amount: "800000", lines: [{ kind: "retention", amount: "50000" }, { kind: "refused", amount: "150000" }],
+    certified_amount: "800000", lines: [{ kind: "retention", amount: "50000" }, { kind: "refused", amount: "4000000" }],
   });
 });
 
@@ -172,4 +173,16 @@ test("Undo is still offered once the question has left the page", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Accept it" }));
   expect(await screen.findByText(/^Nothing needed right now/)).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+});
+
+test("a shortfall is explained in one press, or line by line", async () => {
+  const api = open(
+    detail({ deductions: [{ id: "d1", kind: "retention", label: "Retention", amount: 392000 }], next: [next({ kind: "unexplained", title: "Why wasn't AED 538,000 certified?" })] }),
+    { [`POST ${P}/payments/o1/explain/`]: {} },
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "The Engineer refused it" }));
+  expect(api.sent(`POST ${P}/payments/o1/explain/`)).toEqual([{ kind: "refused" }]);
+  await userEvent.click(screen.getByRole("button", { name: "Several reasons" }));
+  expect(screen.getByLabelText("Amount certified")).toHaveValue(3920000); // What's recorded, ready to change.
+  expect(screen.getByLabelText("Amount deducted")).toHaveValue(392000);
 });

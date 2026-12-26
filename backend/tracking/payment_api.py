@@ -53,7 +53,7 @@ class PaymentView(ProjectAPIView):
 
 
 class PaymentActionView(ProjectAPIView):
-    """POST payments/<id>/<action>/: statement, statement-received, ipc, invoice, invoice-needed, received, close, refused."""
+    """POST payments/<id>/<action>/: statement, statement-received, ipc, explain, invoice, invoice-needed, received, close, refused."""
 
     def post(self, request, project_id, payment_id, action):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
@@ -70,6 +70,8 @@ class PaymentActionView(ProjectAPIView):
             if not isinstance(lines, list):
                 raise serializers.ValidationError({"lines": "Send a list."})
             payments.record_ipc(request.user, payment, day("certified_on"), request.data.get("certified_amount"), lines)
+        elif action == "explain":
+            payments.explain_shortfall(request.user, payment, request.data.get("kind"))
         elif action == "invoice":
             payments.record_invoice(request.user, payment, day("sent_on"), item)
         elif action == "invoice-needed":
