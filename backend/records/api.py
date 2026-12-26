@@ -1,5 +1,6 @@
 import re
 
+from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -29,7 +30,7 @@ from records.serializers import (
     DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
 from tracking.linked_claims import came_from
-from tracking.models import Payment
+from tracking.homes import reference
 from tracking.suggest_ai import refresh_event_suggestions
 from tracking.trail import extend as extend_trail
 
@@ -73,9 +74,9 @@ class EventDetailView(ProjectAPIView):
         return get_object_or_404(events, pk=event_id)
 
     def get(self, request, project_id, event_id):
-        payment = Payment.objects.filter(project=self.project, file_id=event_id).first()
-        if payment is not None:
-            return Response({"id": str(event_id), "payment_id": str(payment.pk)})  # The app opens the payment instead.
+        file = Event.files.filter(Q(is_payment=True) | Q(is_variation=True), project=self.project, pk=event_id).first()
+        if file is not None:
+            return Response(reference(file))  # The app opens the payment or variation instead.
         event = self.get_event(event_id, include_binned=True)
         return Response({
             **EventSerializer(event).data,

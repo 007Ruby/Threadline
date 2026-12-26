@@ -14,6 +14,7 @@ from audit.services import record_audit
 from records.models import AISuggestion, Event, Item
 from records.visibility import shared_items
 from tracking import issues, milestones, sending
+from tracking.homes import home_of, record_link
 from tracking.models import Issue, SentRecord
 
 T = AISuggestion.Type
@@ -90,13 +91,11 @@ def link_to(item, suggestion):
     A colleague's email is never in your inbox, so its link goes to the trail everyone shares.
     """
     here = {suggestion.event_id, suggestion.payment.file_id if suggestion.payment_id else None}
-    links = list(item.event_links.filter(unlinked_at__isnull=True, event__binned_at__isnull=True).select_related("event", "event__payment").order_by("linked_at"))
+    links = list(item.event_links.filter(unlinked_at__isnull=True, event__binned_at__isnull=True).select_related("event").order_by("linked_at"))
     link = next((link for link in links if link.event_id in here), links[0] if links else None)
     if link is None:
         return f"/?item={item.pk}"
-    if link.event.is_payment:
-        return f"/payments?payment={link.event.payment.pk}&item={item.pk}"
-    return f"/events/{link.event_id}?item={item.pk}"
+    return record_link(home_of(link.event), item.pk)
 
 
 def due_date(suggestion):

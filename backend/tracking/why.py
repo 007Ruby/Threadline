@@ -7,6 +7,7 @@ from records.models import ItemEventLink
 from records.selectors import deadline_source
 from records.visibility import link_shared
 from tracking import payments
+from tracking.homes import home_of, record_link
 from tracking.models import ContractDate
 from tracking.rules import BY_KEY, STARTS
 
@@ -19,18 +20,16 @@ def _why(place, **found):
 
 
 def _event_place(event):
-    if event.is_payment:
-        return _payment_place(event.payment)
-    return {"title": event.title, "link": f"/events/{event.pk}"}
+    home = home_of(event)
+    return {"title": home["title"], "link": home["link"]}
 
 
 def _payment_place(payment):
-    return {"title": payment.title, "link": f"/payments?payment={payment.pk}"}
+    return _event_place(payment.file)
 
 
 def _record(item, day, place):
-    joiner = "&" if "?" in place["link"] else "?"
-    return {"item_id": str(item.pk), "title": item.title, "date": day, "link": f"{place['link']}{joiner}item={item.pk}"}
+    return {"item_id": str(item.pk), "title": item.title, "date": day, "link": record_link(place, item.pk)}
 
 
 def _from_sent(sent, event, place):
@@ -76,8 +75,8 @@ def of_deadline(deadline, user):
         record = source["start_record"]
         if record:
             record = {"item_id": record["item_id"], "title": record["title"], "date": record["date"], "link": f"/events/{record['event_id']}?item={record['item_id']}"}
-            if event.is_payment:
-                record["link"] = f"{place['link']}&item={record['item_id']}"
+            if event.is_payment or event.is_variation:
+                record["link"] = record_link(place, record["item_id"])
         return _why(place, clause=source["clause"], record=record, started="The date was set by hand", origin=source["origin"],
                     entered_by=source["confirmed_by"] if source["origin"] == "manual" else None,
                     accepted_by=source["confirmed_by"] if source["origin"] == "ai" else None, reason=source["reason"], **count)
