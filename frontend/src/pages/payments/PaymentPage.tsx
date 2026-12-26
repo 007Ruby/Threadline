@@ -12,7 +12,8 @@ import { AddDueDateForm, AddMilestoneForm, AddNoteForm, MarkSentForm, PAYMENT_DO
 import { AddPanel } from "../trail/AddPanel";
 import { Trail } from "../trail/Trail";
 import { useMoney } from "./money";
-import { PaymentNext, ReceivedForm } from "./PaymentNext";
+import { MoneyTable } from "./MoneyTable";
+import { PaymentNext, ReceivedForm, usePaymentAction } from "./PaymentNext";
 import { WarningNotices } from "./WarningNotices";
 
 function steps({ dates, invoice_not_needed: noInvoice, due }: PaymentDetail): ThreadStep[] {
@@ -31,37 +32,6 @@ function sentence(payment: PaymentDetail, money: (value: number) => string) {
   if (payment.certified !== null) said.push(`The Engineer certified ${money(payment.certified)}.`);
   if (payment.paid > 0) said.push(`${money(payment.paid)} has arrived.`);
   return said.join(" ");
-}
-
-/** Where every dirham went: asked for, less what was deducted or refused, then what's come in. */
-function Money({ payment }: { payment: PaymentDetail }) {
-  const money = useMoney();
-  if (payment.asked === null && payment.certified === null) return null;
-  const left = payment.certified === null ? 0 : payment.certified - payment.paid;
-  return (
-    <section className="happened" aria-label="The money">
-      <h2>The money</h2>
-      <table className="money-table">
-        <tbody>
-          {payment.asked !== null && <tr><th scope="row">Asked for</th><td>{money(payment.asked)}</td></tr>}
-          {payment.deductions.map((line) => <tr key={line.id}><th scope="row">{line.label}</th><td>− {money(line.amount)}</td></tr>)}
-          {payment.refused_lines.map((line) => (
-            <tr key={line.id}>
-              <th scope="row">
-                Refused by the Engineer
-                {line.decision !== "open" && line.decision !== "event" && <span className="quiet"> ({line.decision_label.toLowerCase()})</span>}
-                {line.decision === "event" && payment.event_id && <span className="quiet">, disputed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></span>}
-              </th>
-              <td>− {money(line.amount)}</td>
-            </tr>
-          ))}
-          {payment.certified !== null && <tr className="is-total"><th scope="row">Certified</th><td>{money(payment.certified)}</td></tr>}
-          {payment.certified !== null && <tr><th scope="row">Received so far</th><td>{money(payment.paid)}</td></tr>}
-          {left > 0 && <tr><th scope="row">Still to come</th><td>{money(left)}</td></tr>}
-        </tbody>
-      </table>
-    </section>
-  );
 }
 
 function Write({ payment }: { payment: PaymentDetail }) {
@@ -87,6 +57,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
   const [params] = useSearchParams();
   const money = useMoney();
   const found = usePayment(project.id, paymentId);
+  const act = usePaymentAction(paymentId);
   if (found.isPending) return <Loading />;
   if (found.isError) return <p>This payment couldn't be opened. <Link to="/payments">Go back to Payments</Link></p>;
   const payment = found.data;
@@ -96,7 +67,10 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
   const records = payment.timeline.filter((entry) => !["milestone", "sent", "published", "receipt"].includes(entry.kind) && !entry.private);
   return (
     <div className="page record-page">
-      <div className="page-top"><Link className="back-link" to="/payments">All payments</Link></div>
+      <div className="page-top">
+        <Link className="back-link" to="/payments">All payments</Link>
+        {payment.closed_on && <div className="page-corner"><button type="button" className="btn btn-quiet" onClick={() => act.mutate({ action: "reopen" })}>Reopen payment</button></div>}
+      </div>
       <header className="record-header">
         <h1>{title}</h1>
         {said && <p className="lede">{said}</p>}
@@ -105,7 +79,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
       <PaymentNext payment={payment} />
       <Write payment={payment} />
       <Documents home={home} />
-      <Money payment={payment} />
+      <MoneyTable payment={payment} />
       <section className="happened" aria-label="What's happened">
         <AddPanel
           choices={[

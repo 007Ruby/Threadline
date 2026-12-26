@@ -8,7 +8,7 @@ from records.visibility import visible_items
 from records.api import EventActionView, EventDeadlineView
 from tracking import payments, whats_next
 from tracking.checks import run_checks
-from tracking.models import Payment, PaymentLine
+from tracking.models import Payment, PaymentLine, PaymentReceipt
 
 
 class PaymentsView(ProjectAPIView):
@@ -53,7 +53,9 @@ class PaymentView(ProjectAPIView):
 
 
 class PaymentActionView(ProjectAPIView):
-    """POST payments/<id>/<action>/: statement, statement-received, ipc, explain, invoice, invoice-needed, received, close, refused."""
+    """POST payments/<id>/<action>/: statement, statement-received, statement-change, ipc, ipc-remove,
+    explain, invoice, invoice-needed, received, close, reopen, refused.
+    """
 
     def post(self, request, project_id, payment_id, action):
         payment = get_object_or_404(Payment, pk=payment_id, project=self.project)
@@ -65,6 +67,13 @@ class PaymentActionView(ProjectAPIView):
             payments.record_statement(request.user, payment, day("sent_on"), request.data.get("amount") or None, item)
         elif action == "statement-received":
             payments.statement_received(request.user, payment, day("received_on"))
+        elif action == "statement-change":
+            received = serializers.DateField(allow_null=True).run_validation(request.data.get("received_on"))
+            payments.change_statement(request.user, payment, request.data.get("amount"), day("sent_on"), received)
+        elif action == "ipc-remove":
+            payments.remove_ipc(request.user, payment)
+        elif action == "reopen":
+            payments.reopen(request.user, payment)
         elif action == "ipc":
             lines = request.data.get("lines") or []
             if not isinstance(lines, list):
@@ -87,3 +96,19 @@ class PaymentActionView(ProjectAPIView):
             return Response({"detail": "Unknown action."}, status=404)
         payment.refresh_from_db()
         return Response(payments.data(payment, full=True))
+
+
+class PaymentReceiptView(ProjectAPIView):
+    """Correct or remove money recorded as received."""
+
+    def get_receipt(self, payment_id, receipt_id):
+        return get_object_or_404(PaymentReceipt, pk=receipt_id, payment_id=payment_id, project=self.project)
+
+    def patch(self, request, project_id, payment_id, receipt_id):
+        on = serializers.DateField().run_validation(request.data.get("received_on"))
+        payments.change_receipt(request.user, self.get_receipt(payment_id, receipt_id), on, request.data.get("amount"))
+        return Response(status=204)
+
+    def delete(self, request, project_id, payment_id, receipt_id):
+        payments.remove_receipt(request.user, self.get_receipt(payment_id, receipt_id))
+        return Response(status=204)

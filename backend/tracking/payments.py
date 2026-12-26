@@ -235,6 +235,7 @@ def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=No
     Milestone.objects.filter(payment=payment, kind="certified", undone_at__isnull=True).update(undone_at=timezone.now())
     Milestone.objects.create(project=payment.project, payment=payment, kind="certified", on_date=certified_on, added_by=actor)
     record_audit(actor, "payment.certified", payment, amount=str(payment.certified_amount), lines=len(lines))
+    _reopen_if_short(actor, payment)
     return payment
 
 
@@ -326,6 +327,71 @@ def open_event(actor, payment, title):
         for link in ItemEventLink.objects.filter(event=payment.file, unlinked_at__isnull=True).filter(link_shared()):
             ItemEventLink.objects.create(item=link.item, event=payment.event, linked_by=actor)
     return payment.event
+
+
+@transaction.atomic
+def change_statement(actor, payment, amount, sent_on, received_on=None):
+    """Correct what was asked for, or when the statement went out or arrived. Due dates counted from it follow."""
+    sent = statement(payment)
+    if sent is None:
+        raise ValidationError({"detail": "Mark the statement as sent first."})
+    if received_on and received_on < sent_on:
+        raise ValidationError({"received_on": "It can't be received before it was sent."})
+    before = {"asked": str(payment.asked_amount), "sent_on": str(sent.sent_on), "received_on": str(sent.received_on)}
+    payment.asked_amount = None if amount in (None, "") else _amount(amount)
+    payment.save(update_fields=["asked_amount", "updated_at"])
+    sent.sent_on, sent.received_on = sent_on, received_on
+    sent.save(update_fields=["sent_on", "received_on", "updated_at"])
+    after = {"asked": str(payment.asked_amount), "sent_on": str(sent_on), "received_on": str(received_on)}
+    record_audit(actor, "payment.statement_changed", payment, before=before, after=after)
+    return payment
+
+
+@transaction.atomic
+def remove_ipc(actor, payment):
+    """An IPC recorded by mistake, or on the wrong month. The payment goes back to waiting for it."""
+    if payment.receipts.exists():
+        raise ValidationError({"detail": "Remove the money received first, as it was paid against this IPC."})
+    was = str(payment.certified_amount)
+    payment.certified_on = payment.certified_amount = None
+    payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
+    payment.lines.all().delete()
+    Milestone.objects.filter(payment=payment, kind="certified", undone_at__isnull=True).update(undone_at=timezone.now())
+    record_audit(actor, "payment.ipc_removed", payment, amount=was)
+    return payment
+
+
+@transaction.atomic
+def change_receipt(actor, receipt, received_on, amount):
+    before = {"amount": str(receipt.amount), "received_on": str(receipt.received_on)}
+    receipt.amount, receipt.received_on = _amount(amount), received_on
+    receipt.save(update_fields=["amount", "received_on", "updated_at"])
+    record_audit(actor, "payment.receipt_changed", receipt.payment, before=before, after={"amount": str(receipt.amount), "received_on": str(received_on)})
+    _reopen_if_short(actor, receipt.payment)
+
+
+@transaction.atomic
+def remove_receipt(actor, receipt):
+    payment = receipt.payment
+    record_audit(actor, "payment.receipt_removed", payment, amount=str(receipt.amount), received_on=str(receipt.received_on))
+    receipt.delete()
+    _reopen_if_short(actor, payment)
+
+
+@transaction.atomic
+def reopen(actor, payment):
+    """Closed too soon. Everything recorded stays."""
+    payment.closed_by = payment.closed_on = None
+    payment.save(update_fields=["closed_by", "closed_on", "updated_at"])
+    Milestone.objects.filter(payment=payment, kind="paid", undone_at__isnull=True).update(undone_at=timezone.now())
+    record_audit(actor, "payment.reopened", payment)
+    return payment
+
+
+def _reopen_if_short(actor, payment):
+    """A payment can't stay closed as paid once a correction shows it wasn't."""
+    if payment.closed_on and received(payment) < (payment.certified_amount or ZERO):
+        reopen(actor, payment)
 
 
 def timeline(payment, user):
@@ -450,6 +516,7 @@ def data(payment, full=False):
             deductions=[{"id": str(l.pk), "kind": l.kind, "label": l.get_kind_display(), "amount": l.amount} for l in deductions],
             refused_lines=[{"id": str(l.pk), "amount": l.amount, "decision": l.decision, "decision_label": l.get_decision_display()}
                            for l in payment.lines.filter(kind=PaymentLine.Kind.REFUSED)],
+            receipts=[{"id": str(r.pk), "amount": r.amount, "on": r.received_on} for r in payment.receipts.order_by("received_on")],
             why=explain(payment, RULE_FOR_STAGE[current]) if current in RULE_FOR_STAGE else None,
             closed_on=payment.closed_on,
         )
