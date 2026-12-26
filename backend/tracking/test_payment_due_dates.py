@@ -58,3 +58,11 @@ def test_the_payment_explains_its_due_date(project, user, october):
 def test_received_before_it_was_sent_is_refused(project, user, october):
     url = f"/api/projects/{project.pk}/payments/{october.pk}/statement-received/"
     assert api_client(user).post(url, {"received_on": "2026-11-01"}, format="json").status_code == 400
+
+
+def test_why_says_who_typed_a_period(project, user, october):
+    ContractDate.objects.create(project=project, rule="payment", state="period", period_days=30, counted_from="ipc_received", confirmed_by=user, entered_by_hand=True)
+    from tracking.whats_next import _why_payment
+
+    why = _why_payment(october, "payment")
+    assert why["entered_by"] == (user.display_name or user.username) and why["clause"] is None

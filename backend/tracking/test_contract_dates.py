@@ -126,3 +126,23 @@ def test_unknown_rule(manager_api, project):
 def test_outsiders_see_nothing(project, other_project):
     outsider = api_client(other_project.owner)
     assert outsider.get(URL.format(project.pk)).status_code == 404
+
+
+def test_a_typed_period_belongs_to_whoever_typed_it(manager_api, project, user):
+    manager_api.patch(URL.format(project.pk) + "notice/", {"state": "period", "period_days": 14}, format="json")
+    typed = ContractDate.objects.get(project=project, rule="notice")
+    assert typed.entered_by == (user.display_name or user.username) and typed.clause is None
+
+
+def test_a_period_typed_over_the_contracts_keeps_the_clause_to_compare(manager_api, project, suggested):
+    for accepted_first in (False, True):
+        if accepted_first:
+            manager_api.post(URL.format(project.pk) + "notice/agree/")
+        row = manager_api.patch(URL.format(project.pk) + "notice/", {"state": "period", "period_days": 14}, format="json").json()
+        assert row["entered_by_hand"] and row["period_days"] == 14 and row["clause"]["quote"] == "within 28 days"
+
+
+def test_typing_what_the_contract_says_counts_as_accepting_it(manager_api, project, suggested):
+    values = {"state": "period", "period_days": 28, "day_basis": "calendar", "counted_from": "aware"}
+    row = manager_api.patch(URL.format(project.pk) + "notice/", values, format="json").json()
+    assert not row["entered_by_hand"] and row["clause"]["quote"] == "within 28 days"

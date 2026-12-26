@@ -119,3 +119,11 @@ def test_a_late_notice_says_what_that_can_cost_and_to_send_it_anyway(event, user
     [notice] = items(event, user)
     assert notice["due_date"] == today - timedelta(days=12)
     assert "can cost you the claim" in notice["text"] and "Send it now" in notice["text"]
+
+
+def test_a_typed_period_isnt_credited_to_the_contract(event, project, user):
+    ContractDate.objects.filter(project=project, rule="notice").update(entered_by_hand=True, period_days=7)
+    issues.start(user, event, Issue.Kind.NOTICE)
+    first = items(event, user)[0]
+    assert first["why"]["entered_by"] == (user.display_name or user.username)
+    assert first["text"].startswith("The time for giving notice has passed")  # Seven days, ten days ago.
