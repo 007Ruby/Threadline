@@ -7,7 +7,7 @@ import re
 from decimal import Decimal
 
 from records.attachments import item_text
-from tracking.models import PaymentLine
+from tracking.models import PaymentLine, Variation
 
 MONEY = r"(?:(?:AED|Dhs?\.?|SAR|QAR|OMR|USD|EUR|GBP)\s*)(\d[\d,]*(?:\.\d+)?)(\s*(?:million|m)\b)?"
 FIGURE = r"(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)()"  # In a certificate's table the currency is often only in the heading.
@@ -85,3 +85,32 @@ def read(item, step):
     amount, quote = _main_amount(sentences, step)
     return {"amount": str(amount) if amount is not None else None, "quote": quote[:300],
             "lines": _left_out(sentences, amount) if step == "ipc" else []}
+
+
+# Variations: the price you sent, and what the Engineer said about it.
+DAYS = re.compile(r"\b(\d{1,3})\s*(?:\(\w+\)\s*)?(?:(?:calendar|working|additional|extra|more)\s+)*days?\b", re.I)
+TIME = re.compile(r"\b(?:extension|extra|additional|more|time for completion|programme|delay\w*)\b", re.I)
+WAITING = re.compile(r"\b(?:within|reply|respond|response|valid)\b", re.I)  # "Reply within 14 days" isn't time for the work.
+NO_TIME = re.compile(r"\bno\s+(?:extension|extra|additional)\s+(?:of\s+)?(?:time|days)\b", re.I)
+REFUSES = re.compile(r"\b(?:reject\w*|not\s+(?:agree\w*|accept\w*|approve\w*)|disagree\w*|cannot\s+(?:agree|accept|approve)|assess\w*|reduce\w*|instead)\b", re.I)
+AGREES = re.compile(r"\b(?:agree\w*|accept\w*|approve\w*)\b", re.I)
+
+
+def _only(found):
+    """The one figure the email gives, with its sentence. Two different ones mean a person has to say which."""
+    return found[0] if len({value for value, _ in found}) == 1 else (None, "")
+
+
+def read_change(item, answering=False):
+    """What an email says about a variation: {"amount", "days", "quote", "answer"}. Each is None or empty when unclear."""
+    sentences = _sentences(item_text(item))
+    amount, quote = _only([(_decimal(*pair), sentence) for sentence in sentences for pair in re.findall(MONEY, sentence, re.I)])
+    days, days_quote = _only([(int(found), sentence) for sentence in sentences if TIME.search(sentence) and not WAITING.search(sentence) for found in DAYS.findall(sentence)])
+    if days is None and (none := next((sentence for sentence in sentences if NO_TIME.search(sentence)), "")):
+        days, days_quote = 0, none
+    answer = ""
+    if answering:
+        refusal, agreed = (next((s for s in sentences if pattern.search(s)), "") for pattern in (REFUSES, AGREES))
+        answer = Variation.Answer.LESS if refusal else Variation.Answer.AGREED if agreed else ""
+        quote = quote or refusal or agreed
+    return {"amount": str(amount) if amount is not None else None, "days": days, "quote": (quote or days_quote)[:300], "answer": answer}

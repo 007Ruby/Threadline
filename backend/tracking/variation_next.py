@@ -5,12 +5,16 @@ needed at any point until the Engineer agrees. Each due date can explain itself,
 """
 from django.utils import timezone
 
-from tracking import contract_dates, variations
+from records.models import AISuggestion
+from tracking import contract_dates, suggestions, variations
 from tracking import why as why_date
 from tracking.models import ContractDate, Issue, Variation
 from tracking.whats_next import _chase, _loose_due_dates, _question_steps, ago, day, document, item, order
 
 LATE_NOTICE = "The time for giving notice has passed, which can cost you the claim. Send it now, say why it's late, and get advice."
+
+
+ANSWERS = {AISuggestion.Type.VARIATION_PRICED: "price", AISuggestion.Type.VARIATION_ANSWERED: "reply"}
 
 
 def variation_ref(variation):
@@ -107,6 +111,15 @@ def steps(variation, user):
     base, current = {"variation": variation_ref(variation)}, variations.stage(variation)
     if current == "closed":
         return
+    cards = suggestions.pending(variation.project, user, variation.file)
+    for found in cards:
+        data = suggestions.card(found, user)
+        yield item(str(found.pk), "card", data["title"], data["reason"], card=data, short=f"{variation.title}: {data['title'][0].lower()}{data['title'][1:]}", **base)
+    asked = {ANSWERS.get(found.type) for found in cards}  # A question about an email replaces the step it answers.
+    yield from (step for step in _steps(variation, user, base, current) if step["kind"] not in asked)
+
+
+def _steps(variation, user, base, current):
     if not variation.in_writing and not variation.answer:
         yield from _verbal(variation, user, base)
     if current in ("verbal", "price"):

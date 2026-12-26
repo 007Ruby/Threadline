@@ -278,6 +278,9 @@ class AISuggestion(ProjectOwnedModel):
         PAYMENT_RECEIVED = "payment_received", "Payment received"
         PAYMENT_LATE = "payment_late", "Payment late"
         REFUSED_WORK = "refused_work", "Refused work to decide"
+        # Variation cards, worked out by code.
+        VARIATION_PRICED = "variation_priced", "Price for a variation sent"
+        VARIATION_ANSWERED = "variation_answered", "Variation answered"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

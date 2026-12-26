@@ -14,7 +14,7 @@ from audit.services import record_audit
 from records.models import AISuggestion, Event, Item
 from records.visibility import shared_items
 from tracking import issues, milestones, sending
-from tracking.homes import home_of, record_link
+from tracking.homes import home_of, record_link, reference
 from tracking.models import Issue, SentRecord
 
 T = AISuggestion.Type
@@ -46,13 +46,17 @@ KINDS = {
     T.STATEMENT_SENT: Kind("Is this your %s statement?", "Check and record it", ai=False),
     T.IPC_RECEIVED: Kind("Is this the IPC for %s?", "Check and record it", ai=False),
     T.PAYMENT_RECEIVED: Kind("Is this money for %s?", "Check and record it", ai=False),
+    # The same for a variation: the price you sent, and the Engineer's answer to it.
+    T.VARIATION_PRICED: Kind("Is this your price for this change?", "Check and record it", ai=False),
+    T.VARIATION_ANSWERED: Kind("Is this the Engineer's answer on your price?", "Check and record it", ai=False),
 }
 CARD_TYPES = list(KINDS)
 # The payment step each card is about, as tracking/reading.py names it, and the date its form asks for.
 PAYMENT_STEPS = {T.STATEMENT_SENT: ("statement", "sent_on"), T.IPC_RECEIVED: ("ipc", "certified_on"), T.PAYMENT_RECEIVED: ("receipt", "received_on")}
 # "Is this your notice?": what a sent email looks like, asked in its own words.
 DOCUMENT_WORDS = {"notice": "notice", "claim": "claim", "interim_claim": "interim claim", "final_claim": "final claim", "rfi": "RFI",
-                  "suspension": "notice of suspension", "termination": "notice of termination"}
+                  "suspension": "notice of suspension", "termination": "notice of termination", "price": "price and time",
+                  "confirmation": "confirmation of the instruction"}
 
 DISMISS_REASONS = {
     "already_done": "Already done",
@@ -70,6 +74,14 @@ EDITS = {
     "ended_on": ("When the effects ended", "date"),
     "outcome": ("How it ended", "choice"),
 }
+
+
+def _change_form(suggestion, item):
+    """A variation card's form, filled in from the email: its date, the figures it gives and what it seems to say."""
+    from tracking.reading import read_change
+
+    found = read_change(item, answering=suggestion.type == T.VARIATION_ANSWERED)
+    return {"on": item.occurred_at.date().isoformat(), "lines": [], **found}
 
 
 def values(suggestion):
@@ -149,10 +161,12 @@ def card(suggestion, user):
     if suggestion.type in PAYMENT_STEPS:
         title = kind.title % f"{suggestion.payment.month:%B}"
         form = prefill(suggestion, sources[0][1]) if sources else {"on": None, "amount": None, "quote": "", "lines": []}
+    if suggestion.type in VARIATION_ACTIONS and sources:
+        form = _change_form(suggestion, sources[0][1])
     return {
         "id": str(suggestion.pk), "type": suggestion.type, "title": title, "action": kind.action, "document": document, "form": form, "small": kind.small,
         "reason": suggestion.reason, "new_evidence": suggestion.new_evidence,
-        "event": {"id": str(suggestion.event_id), "title": suggestion.event.title} if suggestion.event_id else None,
+        "event": reference(suggestion.event) if suggestion.event_id else None,
         "issue_id": str(suggestion.issue_id) if suggestion.issue_id else None,
         "payment": {"id": str(suggestion.payment_id), "month": f"{suggestion.payment.month:%B %Y}", "asked": suggestion.payment.asked_amount} if suggestion.payment_id else None,
         "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.occurred_at.date(), "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
@@ -307,15 +321,15 @@ def accept(actor, suggestion, ticked=None, given=None):
             milestones.correct(actor, existing, ended)
         else:
             milestones.add(actor, event, "effects_ended", ended)
-    elif t in PAYMENT_ACTIONS:
-        PAYMENT_ACTIONS[t](actor, suggestion, first, given)
+    elif t in FORM_ACTIONS:
+        FORM_ACTIONS[t](actor, suggestion, first, given)
     elif t == T.REOPEN_EVENT:
         event.status = Event.Status.OPEN
         event.save(update_fields=["status", "updated_at"])
     suggestion.status, suggestion.decided_by, suggestion.decided_at = AISuggestion.Status.ACCEPTED, actor, timezone.now()
     suggestion.issue = issue
     suggestion.save(update_fields=["status", "decided_by", "decided_at", "issue"])
-    record_audit(actor, "suggestion.accepted", suggestion, type=t, values=given if t in PAYMENT_ACTIONS else chosen)
+    record_audit(actor, "suggestion.accepted", suggestion, type=t, values=given if t in FORM_ACTIONS else chosen)
     return result
 
 
@@ -359,6 +373,24 @@ def _receipt(actor, suggestion, first, given):
 
 
 PAYMENT_ACTIONS = {T.STATEMENT_SENT: _statement_sent, T.IPC_RECEIVED: _ipc, T.PAYMENT_RECEIVED: _receipt}
+
+
+def _variation_priced(actor, suggestion, first, given):
+    from tracking import variations
+
+    on, amount = _checked(given)
+    variations.record_price(actor, suggestion.event.variation, on, amount, given.get("days"), item=first)
+
+
+def _variation_answered(actor, suggestion, first, given):
+    from tracking import variations
+
+    on, amount = _checked(given)
+    variations.record_answer(actor, suggestion.event.variation, given.get("answer"), on, amount, given.get("days"), item=first)
+
+
+VARIATION_ACTIONS = {T.VARIATION_PRICED: _variation_priced, T.VARIATION_ANSWERED: _variation_answered}
+FORM_ACTIONS = {**PAYMENT_ACTIONS, **VARIATION_ACTIONS}  # Cards that record a form the person checked.
 
 
 def _apply_change(actor, suggestion, change):

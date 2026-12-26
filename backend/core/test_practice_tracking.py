@@ -12,6 +12,9 @@ from records.models import AISuggestion
 from tracking import suggestions
 from tracking.models import ContractDate, Issue, Payment
 
+T = AISuggestion.Type
+
+
 pytestmark = pytest.mark.django_db
 
 
@@ -24,7 +27,7 @@ def seeded(user):
 
 def test_every_card_kind_is_there_to_try(seeded):
     pending = set(AISuggestion.objects.filter(project=seeded, status="pending").values_list("type", flat=True))
-    assert pending >= set(suggestions.KINDS)
+    assert pending >= set(suggestions.KINDS) - {T.VARIATION_PRICED, T.VARIATION_ANSWERED}  # Practice variations come next.
 
 
 def test_every_card_quotes_real_words(seeded):
