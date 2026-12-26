@@ -662,6 +662,12 @@ export interface TodayItem {
   due_date: string | null;
   overdue: boolean;
   more: number;
+  // What it's about, for its question mark.
+  kind?: string;
+  document?: string | null;
+  subject?: string;
+  can_end_effects?: boolean;
+  card_type?: string | null;
   event?: EventRef;
   payment?: { id: string; title: string; month: string };
   holder?: "engineer" | "employer" | null;

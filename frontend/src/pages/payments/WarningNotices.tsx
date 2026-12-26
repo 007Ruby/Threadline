@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useContractDates, useProjectMutation } from "../../api/queries";
 import type { Draft } from "../../api/types";
-import { HelpTip } from "../../app/HelpTip";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
+import { Term } from "../glossary/Term";
 import { periodWords } from "../contractDates/words";
 import { SERIOUS } from "../drafting/DraftPage";
 import { clauseLink } from "../sources/links";
@@ -28,25 +28,26 @@ const RULE: Record<Kind, string> = { suspension: "suspension_notice", terminatio
 
 const RIGHT: Record<Kind, string> = { suspension: "suspend work when you haven't been paid on time", termination: "end the contract over non-payment" };
 
-/** The ?: when this contract allows the notice, or that it has no such clause. */
-function ContractTip({ kind, standing }: { kind: Kind; standing: string }) {
+/** When this contract allows the notice, or that it has no such clause. Shown once you pick one, always with a link. */
+function InThisContract({ kind, standing }: { kind: Kind; standing: string }) {
   const project = useProject();
   const dates = useContractDates(project.id);
   const date = dates.data?.dates.find((row) => row.rule === RULE[kind]);
   const confirmed = date?.status === "confirmed" || date?.status === "change_suggested";
   const values = confirmed ? date : date?.suggested;
   const clause = confirmed ? date?.clause : date?.suggested?.clause;
-  let text = "This contract hasn't been read for this yet. Check it in Settings, Contract dates.";
-  if (values?.state === "period") text = `Your contract asks for ${periodWords(values).replace(" from sending the notice", "' notice")} before you ${RIGHT[kind]}. The clause can set other conditions first, such as how late the payment must be, so read it before you send one.`;
+  const typed = confirmed && date?.entered_by_hand && date.state === "period";
+  let text = "This contract hasn't been read for this yet.";
+  if (typed) text = `${date.confirmed_by} entered ${periodWords(date).replace(" from sending the notice", "' notice")} by hand for when you ${RIGHT[kind]}. Check it against the clause before you send one.`;
+  else if (values?.state === "period") text = `Your contract asks for ${periodWords(values).replace(" from sending the notice", "' notice")} before you ${RIGHT[kind]}. The clause can set other conditions first, such as how late the payment must be, so read it before you send one.`;
   else if (values?.state === "not_found") text = "No clause for this was found in your contract.";
   else if (values?.state === "no_fixed_period") text = `Your contract lets you ${RIGHT[kind]}, but gives no fixed notice period. Read the clause for its other conditions.`;
   return (
-    <>
+    <p>
       {standing && <strong>{standing} </strong>}
-      {text}{" "}
-      {clause?.chunk_id && <Link to={clauseLink(clause.chunk_id, clause.quote)}>See the clause</Link>}
-      {values && !confirmed && " Nobody has accepted this date yet."}
-    </>
+      {text}{values && !confirmed && " Nobody has accepted this date yet."}{" "}
+      {clause?.chunk_id ? <Link to={clauseLink(clause.chunk_id, clause.quote)}>Open {clause.label || "the clause"}</Link> : <Link to="/settings?tab=contract-dates">Open Contract dates</Link>}
+    </p>
   );
 }
 
@@ -68,12 +69,13 @@ export function WarningNotices({ paymentId, standing = "" }: { paymentId: string
         {(["suspension", "termination"] as Kind[]).map((option) => (
           <span key={option} className="with-help">
             <button type="button" className="btn btn-quiet" aria-pressed={kind === option} onClick={() => setKind(kind === option ? null : option)}>{LABEL[option]}</button>
-            <HelpTip label={`When can I send a ${LABEL[option].toLowerCase()}?`}><ContractTip kind={option} standing={standing} /></HelpTip>
+            <Term name={option} />
           </span>
         ))}
       </div>
       {kind && (
         <div className="stack soft-panel" role="group" aria-label="Why are you giving this notice?">
+          <InThisContract kind={kind} standing={standing} />
           <p><strong>Why are you giving this notice?</strong></p>
           <div className="row">
             {Object.entries(REASONS[kind]).map(([key, label]) => (

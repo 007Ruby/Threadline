@@ -41,7 +41,6 @@ What's next
   "Change date" sets the date by hand, with a way back to the counted one; "Not needed" dismisses it, with Undo.
 - A suggestion shows the email it's about, with a link to it and its own words. "With the Engineer" or "With the Employer"
   marks something that isn't your turn: the Engineer certifies and answers, and the Employer pays.
-- A small "?" beside a contract term explains it on hover, focus or tap, with this contract's own period once accepted.
 - Steps and due dates are worked out from what's been sent and the confirmed contract dates, with no AI. The AI adds
   suggestions from a fixed list: give notice, ask an RFI, an RFI answered, mark as sent, out of date, is this
   settled, reopen the event, or have the effects ended. Each quotes the email, and the clause where a contract rule
@@ -53,6 +52,12 @@ What's next
 - "Remind me later" puts a suggestion off, unless it's tied to a deadline. Saying "Not needed" to one asks for a reason
   from a fixed list, and it only comes back when a new email adds evidence. Nothing changes until a person accepts.
 - "Is this your notice?" appears when an email you sent looks like the notice but nobody has marked it as sent.
+
+Question marks and Why?
+- A question mark says what the word beside it means, and never says anything about the user's contract. Each word has
+  one per page, the first time it appears.
+- "Why?" explains one date or suggestion: the clause or who set it, what started the clock, and how it was counted,
+  always with links to open. It's the same on events, payments and the Calendar.
 
 Following up
 - Anything you've sent that needs a reply (an RFI, a claim, a statement or a tax invoice) can be chased at any time in
@@ -81,8 +86,8 @@ Payments
 - A part payment keeps the payment open. Deductions such as retention are kept apart from work the Engineer refused.
   Refused work can be asked for again next month, disputed as an event, or accepted.
 - "Notice of suspension" and "Notice of termination" are always on a payment, under "If you aren't paid", and only
-  there. They're never suggested. The "?" beside each says where this payment stands, the notice the contract asks for, or that
-  it has no such clause, and that the clause can set other conditions first. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you
+  there. They're never suggested. Picking one shows where this payment stands, the notice the contract asks for, or that
+  it has no such clause, with a link, and that the clause can set other conditions first. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you
   mark one sent, a countdown runs from the confirmed notice period; a reply isn't a fix. If it isn't fixed by the end, a
   suspension says "You may now be able to suspend work" and a termination says to get legal advice. Threadline never says you
   can terminate.

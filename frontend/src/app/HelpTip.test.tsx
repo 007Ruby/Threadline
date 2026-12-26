@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { HelpTip } from "./HelpTip";
@@ -12,7 +12,7 @@ test("it opens on hover and closes on leaving", async () => {
   await userEvent.hover(mark);
   expect(screen.getByRole("note")).toHaveTextContent("The amount certified.");
   await userEvent.unhover(mark);
-  expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("note")).not.toBeInTheDocument());
 });
 
 test("the keyboard opens it, reaches the link inside, and Escape closes it", async () => {

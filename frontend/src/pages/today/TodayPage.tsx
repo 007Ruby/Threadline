@@ -6,10 +6,13 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { dueWords } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { Term } from "../glossary/Term";
+import { termForRow } from "../glossary/terms";
 import { NextBox, NextItem } from "../next/NextBox";
 
 /** One event or payment: its most urgent thing, and the way to it. */
 function row(item: TodayItem) {
+  const term = termForRow(item);
   const place = item.event ? { name: item.event.title, to: `/events/${item.event.id}` } : { name: `${item.payment!.month} payment`, to: `/payments?payment=${item.payment!.id}` };
   return (
     <NextItem
@@ -17,6 +20,7 @@ function row(item: TodayItem) {
       title={item.due_date ? `${item.title} ${dueWords(item.due_date)}` : item.title}
       late={item.overdue}
       holder={item.holder}
+      help={term && <Term name={term} />}
       text={<>{item.event && <><strong>{place.name}.</strong> </>}{item.text}{item.more > 0 && ` There ${item.more === 1 ? "is 1 more thing" : `are ${item.more} more things`} to look at there.`}</>}
       actions={<Link className="btn" to={place.to} aria-label={`Open ${place.name}`}>{item.event ? "Open the event" : "Open the payment"}</Link>}
     />
