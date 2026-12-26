@@ -182,6 +182,8 @@ def order(entry):
         return 4, due or today
     if due and due <= today + timedelta(days=SOON_DAYS):
         return 0, due
+    if entry.get("reminded"):
+        return 0, today  # Someone chose this day for it, so it isn't left behind other questions.
     if entry["kind"] in ("aware", "contract_date"):
         return 3, today
     return (2 if due else 1), due or today
