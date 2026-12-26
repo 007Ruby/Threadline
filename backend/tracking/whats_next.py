@@ -11,7 +11,7 @@ from django.utils import timezone
 from drafting.models import Draft
 from projects.access import can_manage
 from records.models import AISuggestion, Deadline
-from tracking import contract_dates, issues, payments, suggestions
+from tracking import contract_dates, issues, payments, suggestions, variations
 from tracking import why as why_date
 from tracking.checks import check_event
 from tracking.linked_claims import aware_words
@@ -256,6 +256,10 @@ def _payment_steps(payment, user):
             yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
                        "The Engineer agreed this claim. It's only paid once you ask for it in a monthly statement.",
                        short=f"{month} statement: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
+        for variation in variations.to_ask_for(payment):
+            yield item(f"{variation.pk}-variation", "variation", f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",
+                       f"The Engineer agreed this variation. If you did the work in {month}, ask for the money in this statement.",
+                       short=f"{month} statement: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "title": variation.title}, **base)
     elif stage == "waiting_ipc":
         asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
         text = f"{asked}Your statement went out {ago(sent.sent_on)}, and the Engineer hasn't certified it yet."
