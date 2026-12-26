@@ -17,11 +17,14 @@ from tracking import issues, milestones, payments, suggestions
 from tracking.checks import run_checks
 from tracking.models import ContractDate, ContractReading, Issue, Payment, PaymentLine, SentRecord
 
+ACCESS = "Failure to do so entitles the Contractor to an extension of time and Cost plus profit"  # Sub-Clause 2.1.
+LATE_ANSWER = "If the Works are likely to be delayed by the Employer's failure to issue a necessary drawing or instruction"  # 1.9.
 T = AISuggestion.Type
 
 # Events added for practice cards, beyond the practice emails' own events.
 EXTRA_EVENTS = [
     "Hoarding damage on Al Reem Street (practice cards)", "Site access road closure (practice, closed)", "Level 3 slab pour delay (practice)",
+    "South laydown area not handed over (practice)",
 ]
 
 # (rule, state, days, counted from, quote in the contract or "", confirmed). Unconfirmed rows show "Check this".
@@ -88,7 +91,7 @@ def _sent(user, item, kind, event=None, payment=None, title=None):
 def seed(user, project, events, noor):
     today = timezone.localdate()
     contract_dates(user, project)
-    crane, groundwater, ei044 = (events[key] for key in ("crane", "groundwater", "ei044"))
+    groundwater, ei044 = events["groundwater"], events["ei044"]
     seven = events["ipc7"].payment
 
     # Groundwater: the notice went out and you're claiming, so the fully detailed claim is next.
@@ -99,11 +102,15 @@ def seed(user, project, events, noor):
     gw.save()
     issues.ensure_due_dates(gw, user)
 
-    # Crane: the breakdown calls for a notice under the contract's notice clause.
-    breakdown = _item(project, "TC-1 out of service — slewing gearbox")
-    suggestions.propose(crane, T.NOTICE_NEEDED, sources=[{"item_id": str(breakdown.pk), "quote": "TC-1's slewing gearbox failed during the morning lift"}],
-                        clause=_clause(project, NOTICE_28), ai_values={"aware_on": breakdown.occurred_at.date().isoformat()},
-                        reason="The breakdown delays lifting for Building D, which may give more time or money.")
+    # The Employer hasn't handed over part of the Site, so a notice is suggested. The TC-1 breakdown gets none: it's
+    # BuildCo's own crane, and a contractor carries the risk of its own plant.
+    laydown = services.create_event(user, project, title=EXTRA_EVENTS[3], description="SAMA's landscaping contractor is still using the south laydown area.")
+    held = services.create_manual_item(user, project, "South laydown area still occupied", "SAMA's landscaping contractor is still in the south laydown area, "
+                                       "which was due to us on Monday. Formwork deliveries for Building C have nowhere to go.", today - timedelta(days=6))
+    services.file_item(user, held, [laydown])
+    suggestions.propose(laydown, T.NOTICE_NEEDED, sources=_source(held, 9), clause=_clause(project, NOTICE_28),
+                        ai_values={"aware_on": held.occurred_at.date().isoformat()}, payload={"cause": "employer", "entitlement": _clause(project, ACCESS)},
+                        reason="The Employer hasn't given you this part of the Site, which holds up Building C.")
 
     # EI-044: the instruction leaves the membrane detail unclear, so an RFI is suggested.
     instruction = _item(project, "Engineer's Instruction EI-044 — podium waterproofing")
@@ -140,6 +147,7 @@ def seed(user, project, events, noor):
     suggestions.propose(practice, T.RFI_ANSWERED, sources=_source(late_answer), issue=rfi, ai_values={"answered_on": late_answer.occurred_at.date().isoformat()},
                         reason="This email answers RFI-31.")
     suggestions.propose(practice, T.LATE_ANSWER_NOTICE, sources=_source(late_answer), clause=_clause(project, NOTICE_28),
+                        payload={"cause": "engineer", "entitlement": _clause(project, LATE_ANSWER)},
                         ai_values={"aware_on": late_answer.occurred_at.date().isoformat()}, reason="The answer came late, which may itself delay the works.")
 
     claim = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,

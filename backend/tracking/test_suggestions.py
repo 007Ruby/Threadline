@@ -17,6 +17,7 @@ from tracking.suggest_ai import suggest_for_event
 
 FIXTURE = Path(__file__).resolve().parent.parent / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
 CLAUSE_QUOTE = "not later than 28 days after it became aware"
+ENTITLED = "attributable to the Employer or the Employer's Personnel"  # Sub-Clause 8.4(e).
 
 
 class Scripted(FakeProvider):
@@ -44,16 +45,19 @@ def keys(provider, title):
     lines = provider.calls[0].splitlines()
     record = next(l[1:l.index("]")] for l in lines if l.startswith("[R") and title in l)
     clause = next(l[1:l.index("]")] for l in lines if l.startswith("[C") and "20.1 " in l)
-    return record, clause
+    entitlement = next(l[1:l.index("]")] for l in lines if l.startswith("[C") and "8.4 " in l and "Extension" in l)
+    return record, clause, entitlement
 
 
-def crane_card(event, title, quote):
+def crane_card(event, title, quote, **changes):
+    """The Employer's tower crane, so its breakdown may entitle the contractor to time."""
     probe = Scripted([])
     suggest_for_event(event, probe)
-    record, clause = keys(probe, title)
+    record, clause, entitlement = keys(probe, title)
     return suggest_for_event(event, Scripted([{
         "type": "notice_needed", "sources": [{"record": record, "quote": quote}], "clause": clause,
         "clause_quote": CLAUSE_QUOTE, "reason": "The breakdown delays lifting, which may give more time.",
+        "cause": "employer", "entitlement": entitlement, "entitlement_quote": ENTITLED, **changes,
     }]))
 
 
@@ -85,7 +89,7 @@ def test_suspension_is_never_a_suggestion(site):
     event, _ = site
     probe = Scripted([])
     suggest_for_event(event, probe)
-    record, _ = keys(probe, "TC-1 gearbox failed")
+    record, _, _ = keys(probe, "TC-1 gearbox failed")
     made = suggest_for_event(event, Scripted([{"type": "suspension", "sources": [{"record": record, "quote": "slewing gearbox"}]}]))
     assert made == [] and "suspend" not in " ".join(suggestions.KINDS[k].title.lower() for k in suggestions.KINDS)
 

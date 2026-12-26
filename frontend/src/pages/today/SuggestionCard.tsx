@@ -36,16 +36,22 @@ export function CardSource({ source }: { source: Card["sources"][number] }) {
   );
 }
 
+function Clause({ name, clause }: { name: string; clause: NonNullable<Card["clause"]> }) {
+  return (
+    <p>
+      <strong>{name}:</strong> <Link to={clauseLink(clause.chunk_id, clause.quote)}>{clause.label}</Link>
+      <br />“{clause.quote}”
+    </p>
+  );
+}
+
 /** Why? The exact clause, and any other emails behind the card, each a link. The first email is already in view. */
 function Why({ card }: { card: Card }) {
   return (
     <div className="why-panel" role="group" aria-label="Why Threadline suggests this">
-      {card.clause && (
-        <p>
-          <strong>Contract:</strong> <Link to={clauseLink(card.clause.chunk_id, card.clause.quote)}>{card.clause.label}</Link>
-          <br />“{card.clause.quote}”
-        </p>
-      )}
+      {card.cause && <p><strong>Who caused it:</strong> {card.cause}</p>}
+      {card.entitlement && <Clause name="What may entitle you" clause={card.entitlement} />}
+      {card.clause && <Clause name={card.entitlement ? "The time for giving notice" : "Contract"} clause={card.clause} />}
       {card.sources.slice(1).map((source) => <CardSource key={source.item_id} source={source} />)}
       {card.due_date && <p className="small">Due {formatDate(card.due_date)}, worked out from the confirmed contract date.</p>}
     </div>
