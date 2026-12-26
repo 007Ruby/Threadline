@@ -109,6 +109,12 @@ def due_date(suggestion):
     return first.due_date if first else None
 
 
+def _cause(suggestion):
+    from tracking.suggest_ai import CAUSES
+
+    return CAUSES.get(suggestion.payload.get("cause"))
+
+
 def prefill(suggestion, item):
     """What a payment card's form starts with: the date of the email, and the figures written in it.
 
@@ -150,7 +156,7 @@ def card(suggestion, user):
         "payment": {"id": str(suggestion.payment_id), "month": f"{suggestion.payment.month:%B %Y}", "asked": suggestion.payment.asked_amount} if suggestion.payment_id else None,
         "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.occurred_at.date(), "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
                     for s, item in sources],
-        "clause": suggestion.clause or None, "changes": suggestion.changes, "edits": edits,
+        "clause": suggestion.clause or None, "cause": _cause(suggestion), "entitlement": suggestion.payload.get("entitlement"), "changes": suggestion.changes, "edits": edits,
         "edited": bool(suggestion.chosen_values), "due_date": due, "can_remind": not kind.deadline,
         "remind_at": suggestion.remind_at, "dismiss_reasons": [{"id": k, "label": v} for k, v in DISMISS_REASONS.items()],
     }

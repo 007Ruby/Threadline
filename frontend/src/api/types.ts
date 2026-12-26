@@ -606,6 +606,9 @@ export interface SuggestionCard {
   // link opens the record where this person can see it: on its event or payment, or in their own inbox.
   sources: { item_id: string; title: string; date: string; quote: string; link: string }[];
   clause: { chunk_id: string; label: string; quote: string } | null;
+  // Why a notice may be worth sending: who caused it, and the clause that may give more time or money for that.
+  cause?: string | null;
+  entitlement?: { chunk_id: string; label: string; quote: string } | null;
   // "Threadline says … → Email says …", one tick each.
   changes: { field: string; label: string; current: string; proposed: string }[];
   edits: SuggestionEdit[];

@@ -81,8 +81,11 @@ def _notice_steps(issue, user):
     base = {"issue_id": str(issue.pk), "user": user}
     sent = f"Your notice went out on {day(issue.notice.sent_on)}. " if issue.notice else ""
     if stage == "notice":
-        yield item(f"{issue.pk}-notice", "write", "Send a notice", "It protects your right to more time or money. You don't have to claim later.",
-                   subject="Notice", deadline=_open(issue, "notice"), document="notice", progress=document(event, user, "notice"),
+        due = _open(issue, "notice")
+        late = due is not None and due.due_date < timezone.localdate()
+        text = ("The contract's time for giving notice has passed, which can cost you the claim. Send it now, say why it's late, and get advice."
+                if late else "It protects your right to more time or money. You don't have to claim later.")
+        yield item(f"{issue.pk}-notice", "write", "Send a notice", text, subject="Notice", deadline=due, document="notice", progress=document(event, user, "notice"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "no_claim_needed"}}, **base)
     elif stage == "want_claim":
         due = _open(issue, "detailed_claim")

@@ -17,6 +17,7 @@ from tracking.suggest_ai import suggest_for_event
 
 FIXTURE = Path(__file__).resolve().parent.parent / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
 CLAUSE_QUOTE = "not later than 28 days after it became aware"
+ENTITLED = "attributable to the Employer or the Employer's Personnel"  # Sub-Clause 8.4(e).
 
 
 class Scripted(FakeProvider):
@@ -44,16 +45,19 @@ def keys(provider, title):
     lines = provider.calls[0].splitlines()
     record = next(l[1:l.index("]")] for l in lines if l.startswith("[R") and title in l)
     clause = next(l[1:l.index("]")] for l in lines if l.startswith("[C") and "20.1 " in l)
-    return record, clause
+    entitlement = next(l[1:l.index("]")] for l in lines if l.startswith("[C") and "8.4 " in l and "Extension" in l)
+    return record, clause, entitlement
 
 
-def crane_card(event, title, quote):
+def crane_card(event, title, quote, **changes):
+    """The Employer's tower crane, so its breakdown may entitle the contractor to time."""
     probe = Scripted([])
     suggest_for_event(event, probe)
-    record, clause = keys(probe, title)
+    record, clause, entitlement = keys(probe, title)
     return suggest_for_event(event, Scripted([{
         "type": "notice_needed", "sources": [{"record": record, "quote": quote}], "clause": clause,
         "clause_quote": CLAUSE_QUOTE, "reason": "The breakdown delays lifting, which may give more time.",
+        "cause": "employer", "entitlement": entitlement, "entitlement_quote": ENTITLED, **changes,
     }]))
 
 
@@ -85,7 +89,7 @@ def test_suspension_is_never_a_suggestion(site):
     event, _ = site
     probe = Scripted([])
     suggest_for_event(event, probe)
-    record, _ = keys(probe, "TC-1 gearbox failed")
+    record, _, _ = keys(probe, "TC-1 gearbox failed")
     made = suggest_for_event(event, Scripted([{"type": "suspension", "sources": [{"record": record, "quote": "slewing gearbox"}]}]))
     assert made == [] and "suspend" not in " ".join(suggestions.KINDS[k].title.lower() for k in suggestions.KINDS)
 
@@ -150,3 +154,21 @@ def test_a_late_answer_to_an_rfi_comes_first(site, user, project):
     Deadline.objects.create(event=event, issue=issue, action="Reply to the RFI", start_date=date(2026, 11, 1), period_days=7, confirmed_by=user, contract_rule="rfi_reply")
     entry = next(e for e in whats_next.for_event(event, user)["items"] if e["kind"] == "answer")
     assert entry["due_date"] == date(2026, 11, 8) and not entry["waiting"]
+
+
+@pytest.mark.parametrize("changes", [
+    {"cause": "contractor"},  # Its own crane: its own risk, however long the delay.
+    {"cause": None},
+    {"entitlement": None, "entitlement_quote": ""},
+    {"entitlement_quote": "the Contractor is always entitled to more time"},
+])
+def test_no_notice_without_someone_elses_cause_and_a_real_entitlement(site, changes):
+    event, _ = site
+    assert crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December", **changes) == []
+
+
+def test_a_notice_card_says_who_caused_it_and_what_may_entitle_you(site, user):
+    event, _ = site
+    [made] = crane_card(event, "TC-1 gearbox failed", "slewing gearbox failed on 9 December")
+    card = suggestions.card(made, user)
+    assert card["cause"] == "The Employer" and "8.4" in card["entitlement"]["label"] and card["entitlement"]["quote"] == ENTITLED
