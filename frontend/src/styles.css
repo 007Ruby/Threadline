@@ -515,7 +515,8 @@ a.bin-title:hover { color: var(--line); }
 .contract-date-text { flex: 1 1 22rem; display: grid; gap: 4px; }
 .contract-date-period { font-size: 1.125rem; }
 .contract-reading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 0.9rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
-.contract-date-check { display: grid; gap: 6px; }
+/* A question, not a warning, so it isn't red. */
+.contract-date-check { display: grid; gap: 6px; padding: 1rem 1.2rem; border-radius: var(--radius); background: var(--sheet); }
 .mark-sent { padding: 8px 0; }
 
 /* Suggestion cards, and what Today shows under the box. */
@@ -639,6 +640,13 @@ a.bin-title:hover { color: var(--line); }
 .health-cell > span { display: block; font-weight: 600; }
 .health-cell > .quiet { font-weight: 400; }
 .payments-table tbody th a { font-weight: 700; }
+/* Words rather than figures, so every column reads from the left. */
+.variations-table { min-width: 38rem; }
+.variations-table th, .variations-table td { padding-right: 1.75rem; }
+.variations-table td { text-align: left; white-space: normal; }
+.variations-table td:nth-child(2) { white-space: nowrap; }
+.variations-table .small { display: block; }
+.variations-table tbody th a { font-weight: 700; }
 @media (max-width: 560px) { .thread-steps { font-size: 0.875rem; } .thread-steps strong { overflow-wrap: anywhere; hyphens: auto; } }
 
 /* While the AI writes: the thread forms the words, pulled through from left to right. */

@@ -43,6 +43,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
   const issue = useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) =>
     sendJson(projectPath(project.id, `issues/${step.issue_id}/${action}/`), "POST", body ?? {}),
   );
+  const include = useProjectMutation(project.id, (change: () => Promise<unknown>) => change());
   const [panel, setPanel] = useState<"" | ChasePanel | "main" | "why" | "received">("");
   const toggle = (next: typeof panel) => setPanel(panel === next ? "" : next);
   const close = () => setPanel("");
@@ -62,6 +63,10 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
   const includeAgreed = () => {
     const say = (included: boolean) => act.mutateAsync({ action: "agreed", body: { issue_id: step.issue_id, included } });
     return say(true).then(() => toast({ message: "It's in this statement.", onAction: () => void say(false) }), () => undefined);
+  };
+  const includeVariation = () => {
+    const say = (included: boolean) => sendJson(projectPath(project.id, `variations/${step.variation!.id}/payment/`), "POST", { payment_id: payment.id, included });
+    return include.mutateAsync(() => say(true)).then(() => toast({ message: "It's in this statement.", onAction: () => include.mutate(() => say(false)) }), () => undefined);
   };
   const main = MAIN[step.kind];
   // Many contracts count from the Engineer receiving the statement, which can be later than the day it was sent.
@@ -90,6 +95,12 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
             <>
               <button type="button" className="btn btn-primary" onClick={() => includeAgreed()}>It's in this statement</button>
               <Link className="btn btn-quiet" to={`/events/${step.event_id}`}>Open the event</Link>
+            </>
+          )}
+          {step.kind === "variation" && (
+            <>
+              <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>It's in this statement</button>
+              <Link className="btn btn-quiet" to={`/variations/${step.variation!.id}`}>Open the variation</Link>
             </>
           )}
           {step.kind === "refused" && (
@@ -125,7 +136,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
         <InvoiceForm suggested={payment.invoice?.suggested ?? null} certified={payment.certified} pending={act.isPending}
           onSave={({ on, ...invoice }) => act.mutate({ action: "invoice", body: { sent_on: on, ...invoice } }, { onSuccess: close })} />
       )}
-      {(act.isError || issue.isError) && <Failed error={act.error ?? issue.error} />}
+      {(act.isError || issue.isError || include.isError) && <Failed error={act.error ?? issue.error ?? include.error} />}
     </NextItem>
   );
 }

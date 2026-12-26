@@ -16,6 +16,8 @@ export const DOCUMENT_KINDS: Record<string, string> = {
 export const PAYMENT_DOCUMENTS: Record<string, string> = {
   statement: "Statement", invoice: "Tax invoice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
 };
+/** The same for a variation. Its notice and claim are on the event that claims for it. */
+export const VARIATION_DOCUMENTS: Record<string, string> = { price: "Your price and time", confirmation: "Your confirmation of what you were told", rfi: "RFI", response: "Follow-up" };
 const METHODS: Record<string, string> = { email: "Email", letter: "Letter", hand: "By hand", portal: "Project portal", other: "Other" };
 export const EVENT_MILESTONES: Record<string, string> = {
   became_aware: "Became aware", effects_ended: "Effects ended", rfi_answered: "RFI answered", claim_agreed: "Claim agreed",
@@ -32,8 +34,8 @@ export const PAYMENT_MILESTONES: Record<string, string> = {
  * the kind and title are known; from a sent email or letter, they say what it was.
  */
 export function MarkSentForm({ home, kinds = DOCUMENT_KINDS, publicationId, itemId, defaultDate, onDone }: {
-  // Where it belongs: "events/<id>" or "payments/<id>".
-  home: string; kinds?: Record<string, string>; publicationId?: string; itemId?: string; defaultDate?: string; onDone?: () => void;
+  // Where it belongs, such as "events/<id>".
+  home: string; kinds?: Record<string, string>; publicationId?: string | undefined; itemId?: string; defaultDate?: string; onDone?: () => void;
 }) {
   const project = useProject();
   const [kind, setKind] = useState(Object.keys(kinds)[0]!);

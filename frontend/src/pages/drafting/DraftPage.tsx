@@ -8,6 +8,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed, Loading } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { api, sendJson } from "../../lib/api";
+import { homeLink } from "../sources/links";
 import { CommentsPanel } from "./CommentsPanel";
 import { useApproval } from "./ApprovalDialog";
 import { DraftText } from "./DraftText";
@@ -18,20 +19,22 @@ import { WritingThread } from "./WritingThread";
 
 export const KIND_LABEL = {
   notice: "Notice", claim: "Claim", rfi: "RFI", response: "Response", suspension: "Notice of suspension", termination: "Notice of termination",
+  price: "Price and time", confirmation: "Confirmation of an instruction",
 } as const;
 // The same, mid-sentence.
 export const KIND_NOUN = {
   notice: "notice", claim: "claim", rfi: "RFI", response: "response", suspension: "notice of suspension", termination: "notice of termination",
+  price: "price", confirmation: "confirmation",
 } as const;
 
 /** Shown on the drafting pages of the two notices that can end a working relationship. */
 export const SERIOUS = "This can have serious consequences. Get legal advice before sending.";
 
-/** Where a document belongs: its event, or its payment. */
+/** Where a document belongs: its event, payment or variation. */
 export function homeOf(home: EventRef) {
-  return home.payment_id
-    ? { list: { label: "Payments", to: "/payments" }, page: { label: home.title, to: `/payments?payment=${home.payment_id}` } }
-    : { list: { label: "Events", to: "/events" }, page: { label: home.title, to: `/events/${home.id}` } };
+  const page = { label: home.title, to: homeLink(home) };
+  if (home.payment_id) return { list: { label: "Payments", to: "/payments" }, page };
+  return { list: home.variation_id ? { label: "Variations", to: "/variations" } : { label: "Events", to: "/events" }, page };
 }
 
 function homeCrumbs(draft: Draft) {

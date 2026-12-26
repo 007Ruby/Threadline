@@ -18,20 +18,18 @@ export function ContractDateCheck({ rule }: { rule: string }) {
   if (!date || date.status === "confirmed" || date.status === "change_suggested") return null;
   const canEdit = dates.data?.can_edit ?? false;
   const suggestion = date.suggested;
+  const clause = suggestion?.clause?.chunk_id && <Link to={clauseLink(suggestion.clause.chunk_id, suggestion.clause.quote)}>See clause</Link>;
   const settings = <Link to="/settings?tab=contract-dates">Contract dates</Link>;
   return (
-    <div className="notice contract-date-check" role="group" aria-label={`Check the ${date.label.toLowerCase()} period`}>
+    <div className="contract-date-check" role="group" aria-label={`Check the ${date.label.toLowerCase()} period`}>
       {suggestion?.question ? (
-        <p>
-          {suggestion.question} Right?{" "}
-          {suggestion.clause?.chunk_id && <Link to={clauseLink(suggestion.clause.chunk_id, suggestion.clause.quote)}>See clause</Link>}
-        </p>
+        <p>{suggestion.question} Right? {clause}</p>
       ) : suggestion?.state === "no_fixed_period" ? (
-        <p>Your contract has no fixed period for this. Right?</p>
+        <p><strong>{date.label}:</strong> your contract gives no number of days for this. Right? {clause}</p>
       ) : suggestion?.state === "not_found" ? (
-        <p>Threadline couldn't find this period in your contract. Right?</p>
+        <p><strong>{date.label}:</strong> Threadline couldn't find a time for this in your contract. Right?</p>
       ) : (
-        <p>Threadline doesn't know this period yet. {canEdit ? <>Enter it in {settings}.</> : "Ask a manager to enter it."}</p>
+        <p><strong>{date.label}:</strong> Threadline doesn't know how long your contract gives for this yet. {canEdit ? <>Enter it in {settings}.</> : "Ask a manager to enter it."}</p>
       )}
       {(agree.isError || ask.isError) && <Failed error={agree.error ?? ask.error} />}
       {ask.isSuccess && <p className="small" role="status">A manager will see this on their Today page.</p>}

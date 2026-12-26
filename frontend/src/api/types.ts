@@ -109,7 +109,7 @@ export interface Target { on: string; days: number; basis: string; by: string }
 export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment";
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation";
   title: string;
   subject?: string;
   text: string;
@@ -143,11 +143,13 @@ export interface NextStep {
 
 /** The same, on a payment. short names the month too, for a list of several. */
 export interface PaymentStep extends Omit<NextStep, "kind"> {
-  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "fixed";
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "variation" | "fixed";
   // Money agreed on a claim, to ask for in this month's statement: where it came from.
   event_id?: string;
   short: string;
   payment: { id: string; title: string; month: string };
+  // A variation the Engineer agreed, whose money this month's statement can ask for.
+  variation?: { id: string; title: string };
   line_id?: string;
   // A notice of suspension or termination whose notice period is over.
   ended?: boolean;
@@ -235,10 +237,11 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   binned_at?: string | null;
   // Every reference in the event's records.
   references?: string[];
-  // Set when the ID is a payment's file: the app opens that payment instead.
+  // Set when the ID is a payment's or a variation's file: the app opens that instead.
   payment_id?: string;
+  variation_id?: string;
   // What this event claims for, when it was opened from somewhere else.
-  came_from?: { kind: "payment"; title: string; link: string } | null;
+  came_from?: { kind: "payment" | "variation"; title: string; link: string } | null;
 }
 
 export interface BinnedEvent {
@@ -247,6 +250,8 @@ export interface BinnedEvent {
   binned_at: string;
   binned_by: string;
   item_count: number;
+  // Set when it's a variation.
+  variation_id?: string;
 }
 
 export interface BinnedItem {
@@ -278,13 +283,16 @@ export interface Suggestion {
   occurred_on: string | null;
   // Every event an existing-event suggestion names, main one first. Meeting minutes can name several.
   events?: EventRef[];
+  // A new event that reads like a change to the work, so the form starts on Variation.
+  is_variation?: boolean;
 }
 
 export interface EventRef {
   id: string;
   title: string;
-  // Set when it's a payment rather than an event.
-  payment_id?: string;
+  // Set when it's a payment or a variation rather than an event.
+  payment_id?: string | undefined;
+  variation_id?: string | undefined;
 }
 
 export interface EmailInfo {
@@ -352,8 +360,8 @@ export interface Brief {
 }
 
 export interface CalendarDay {
-  // A payment's due date has payment_id; everything else belongs to an event.
-  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string; why?: DueWhy | null }[];
+  // A payment's or a variation's due date has its ID; everything else belongs to an event.
+  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string | null; payment_id?: string; variation_id?: string; why?: DueWhy | null }[];
   items: { id: string; title: string; event_id: string | null }[];
 }
 
@@ -475,7 +483,7 @@ export interface StrongerSuggestion {
 
 export interface Draft {
   id: string;
-  kind: "notice" | "claim" | "rfi" | "response" | "suspension" | "termination";
+  kind: "notice" | "claim" | "rfi" | "response" | "suspension" | "termination" | "price" | "confirmation";
   title: string;
   status: "writing" | "ready" | "failed";
   error: string;
@@ -638,8 +646,9 @@ export interface SuggestionCard {
   event: EventRef | null;
   issue_id: string | null;
   payment?: { id: string; month: string; asked: number | null } | null;
-  // A payment card's form, filled in from the email. quote is where the amount was found.
-  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[] } | null;
+  // A payment or variation card's form, filled in from the email. quote is where the amount was found. days and answer
+  // are only on a variation's.
+  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[]; days?: number | null; answer?: string } | null;
   // link opens the record where this person can see it: on its event or payment, or in their own inbox.
   sources: { item_id: string; title: string; date: string; quote: string; link: string }[];
   clause: { chunk_id: string; label: string; quote: string } | null;
@@ -656,7 +665,53 @@ export interface SuggestionCard {
   dismiss_reasons: { id: string; label: string }[];
 }
 
-/** The top thing on one event or payment, and how many more are waiting there. */
+/** What was asked for, or agreed, on a variation. Null when it isn't recorded. Zero days means no extra time. */
+export interface ChangeFigures { amount: number | null; days: number | null; on: string | null }
+
+export interface VariationRow {
+  id: string;
+  title: string;
+  // What the letters call it, such as "EI-044".
+  reference: string;
+  description: string;
+  // Where its emails are filed. Used like an event ID when filing.
+  file_id: string;
+  instructed_on: string | null;
+  // False when it was only said out loud.
+  in_writing: boolean;
+  stage: "verbal" | "price" | "answer" | "decide" | "statement" | "finish" | "closed";
+  status: string;
+  asked: ChangeFigures;
+  answer: "agreed" | "less" | null;
+  agreed: ChangeFigures;
+  // The event that protects or claims what isn't agreed.
+  event: { id: string; title: string } | null;
+  // The payment whose statement asked for the agreed money.
+  payment: { id: string; month: string } | null;
+  closed_on: string | null;
+}
+
+/** The same shape as an event's step, for what a variation can need. */
+export interface VariationStep extends Omit<NextStep, "kind"> {
+  kind: "card" | "write" | "answer" | "due" | "contract_date" | "instruction" | "price" | "reply" | "protect" | "difference" | "in_payments" | "finish";
+  short: string;
+  variation: { id: string; title: string };
+  // Money the Engineer agreed, which can be paid whatever happens to the rest.
+  paid_anyway?: string | null;
+}
+
+export interface VariationDetail extends VariationRow {
+  rest_accepted: boolean;
+  notice_not_needed: boolean;
+  binned: boolean;
+  references: string[];
+  timeline: TimelineEntry[];
+  next: { items: VariationStep[]; settled: SettledRow[] };
+}
+
+export interface Variations { variations: VariationRow[]; next: (VariationStep & { more: number })[] }
+
+/** The top thing on one event, payment or variation, and how many more are waiting there. */
 export interface TodayItem {
   id: string;
   title: string;
@@ -672,6 +727,7 @@ export interface TodayItem {
   card_type?: string | null;
   event?: EventRef;
   payment?: { id: string; title: string; month: string };
+  variation?: { id: string; title: string };
   holder?: "engineer" | "employer" | null;
 }
 

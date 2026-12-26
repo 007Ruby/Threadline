@@ -54,7 +54,7 @@ test("a new event is made on its own page for this item", async () => {
   setup([item("a", "action")]);
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Record a/ }));
-  expect(within(reader()).getByRole("link", { name: "New event" })).toHaveAttribute("href", "/events/new?item=a");
+  expect(within(reader()).getByRole("link", { name: "New event or variation" })).toHaveAttribute("href", "/events/new?item=a");
 });
 
 test("a suggested event is ticked and filed with one click", async () => {
@@ -101,7 +101,7 @@ test("a suggested new event links to its prefilled form", async () => {
 test("returning from a new event ticks it, ready to file", async () => {
   const api = setup([item("a", "action")], { [`POST ${P}/items/a/link/`]: {} });
   renderInProject(<InboxPage />, "/?item=a&event=e2");
-  expect(await screen.findByText(/Event created and ticked below/)).toBeInTheDocument();
+  expect(await screen.findByText(/Created and ticked below/)).toBeInTheDocument();
   expect(within(reader()).getByRole("checkbox", { name: "Crane breakdown" })).toBeChecked();
   await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
   expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e2"], private: false }]);

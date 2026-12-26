@@ -58,6 +58,6 @@ test("termination is only offered for not being paid", async () => {
 
 test("an event offers neither notice", () => {
   stubApi({ [`GET ${P}/contract-dates/`]: { dates: [], can_edit: true } });
-  renderInProject(<WriteButtons eventId="e1" />);
+  renderInProject(<WriteButtons home="events/e1" />);
   expect(screen.queryByText(/suspension|termination/i)).not.toBeInTheDocument();
 });

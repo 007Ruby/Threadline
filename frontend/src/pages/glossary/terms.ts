@@ -36,11 +36,12 @@ export const TERM_FOR_RULE: Partial<Record<string, TermName>> = {
 const FOR_DOCUMENT: Partial<Record<string, TermName>> = { notice: "notice", claim: "claim", interim_claim: "interim_claim", final_claim: "final_claim", rfi: "rfi", suspension: "suspension", termination: "termination" };
 const FOR_CARD: Partial<Record<string, TermName>> = {
   notice_needed: "notice", late_answer_notice: "notice", rfi_needed: "rfi", rfi_answered: "rfi", effects_ended: "effects_ended",
-  statement_sent: "statement", ipc_received: "ipc", payment_received: "payment",
+  statement_sent: "statement", ipc_received: "ipc", payment_received: "payment", variation_priced: "price", variation_answered: "answer",
 };
 const FOR_STEP: Partial<Record<string, TermName>> = {
   want_claim: "claim", outcome: "reply", answer: "rfi", aware: "aware", statement: "statement", ipc: "ipc", invoice: "tax_invoice", money: "payment",
   refused: "refused", unexplained: "certified",
+  instruction: "verbal", price: "price", reply: "answer", protect: "notice", is_variation: "variation", variation: "variation",
 };
 
 /** The term a step or suggestion most needs explained, if it has one. */

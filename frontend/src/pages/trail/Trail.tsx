@@ -8,6 +8,7 @@ import { dayLabel } from "../../data/dates";
 import { downloadFile } from "../../lib/api";
 import { PrivateTag, RecordPrivacy } from "../event/RecordPrivacy";
 import { MarkAsDocument, MilestoneActions, PublishedRowActions, SentDetails } from "../event/TrailActions";
+import { homeLink } from "../sources/links";
 
 const HIGHLIGHT_MS = 2000;
 
@@ -44,11 +45,11 @@ function Files({ entry }: { entry: TimelineEntry }) {
 
 /**
  * What's happened, newest first, tied together by the thread. Only things that happened: what's due is in What's next.
- * Used by events and payments, which differ only in what a document can be marked as.
+ * Used by events, payments and variations, which differ only in what a document can be marked as.
  */
 export function Trail({ entries, home, documents, markLabel, readOnly = false, target, change }: {
   entries: TimelineEntry[]; home: string; documents: Record<string, string>; markLabel: string; readOnly?: boolean; target: string | null;
-  // What a row recorded, and how to correct it. Used by payments, whose figures belong to these rows.
+  // What a row recorded, and how to correct it. Used by payments and variations, whose figures belong to these rows.
   change?: (entry: TimelineEntry) => ReactNode;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(target ? [target] : []));
@@ -98,7 +99,7 @@ export function Trail({ entries, home, documents, markLabel, readOnly = false, t
                   {entry.also_in!.map((other, index) => (
                     <span key={other.id}>
                       {index > 0 && ", "}
-                      <Link to={other.payment_id ? `/payments?payment=${other.payment_id}&item=${entry.id}` : `/events/${other.id}?item=${entry.id}`}>{other.title}</Link>
+                      <Link to={homeLink(other, entry.id)}>{other.title}</Link>
                     </span>
                   ))}
                 </p>

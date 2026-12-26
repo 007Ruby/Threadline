@@ -61,9 +61,27 @@ function IsPayment({ step, home }: { step: NextStep; home: string }) {
   );
 }
 
+/** An event that reads like a change to the work: follow it as a variation, or say it really is an event. */
+function IsVariation({ step, home }: { step: NextStep; home: string }) {
+  const project = useProject();
+  const navigate = useNavigate();
+  const act = useProjectMutation(project.id, ({ path, body }: { path: string; body: unknown }) => sendJson<{ variation_id?: string }>(projectPath(project.id, `${home}/${path}/`), "POST", body));
+  const track = () => act.mutateAsync({ path: "track-as-variation", body: {} }).then(({ variation_id }) => navigate(`/variations/${variation_id}`), () => undefined);
+  return (
+    <NextItem title={step.title} text={step.text} help={<Term name="variation" />} actions={
+      <>
+        <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => void track()}>Yes, follow it as a variation</button>
+        <button type="button" className="btn btn-quiet" disabled={act.isPending} onClick={() => act.mutate({ path: "move-to-payment", body: { stays_event: true } })}>No, it's an event</button>
+      </>
+    }>
+      {act.isError && <Failed error={act.error} />}
+    </NextItem>
+  );
+}
+
 type Panel = "" | ChasePanel | "why" | "date" | "main" | "end" | "aware";
 
-/** One step. home is where it belongs: "events/<id>" or "payments/<id>". */
+/** One step. home is where it belongs, such as "events/<id>". */
 export function Step({ step, home, onClose }: { step: NextStep; home: string; onClose?: () => void }) {
   const project = useProject();
   const toast = useToast();
@@ -94,6 +112,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
 
   if (step.kind === "card") return <SuggestionCard card={step.card!} here />;
   if (step.kind === "is_payment") return <IsPayment step={step} home={home} />;
+  if (step.kind === "is_variation") return <IsVariation step={step} home={home} />;
   if (step.kind === "contract_date") return <ContractDateCheck rule={step.rule!} />;
 
   const today = toIso(new Date());
@@ -194,7 +213,7 @@ function AgreedForm({ start, save, pending, onSave, onDispute }: {
 }
 
 /** Something settled on this event: how it ended, what was won and where that money went. */
-function SettledLine({ row }: { row: SettledRow }) {
+export function SettledLine({ row }: { row: SettledRow }) {
   const project = useProject();
   const [changing, setChanging] = useState(false);
   const act = useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) => sendJson(projectPath(project.id, `issues/${row.issue_id}/${action}/`), "POST", body ?? {}));

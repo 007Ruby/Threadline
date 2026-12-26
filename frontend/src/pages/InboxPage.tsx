@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { projectPath, useBrief, useEvents, useItems, usePayments, useProjectMutation } from "../api/queries";
+import { projectPath, useBrief, useEvents, useItems, usePayments, useVariations, useProjectMutation } from "../api/queries";
 import { Attachments } from "./inbox/Attachments";
 import { ResponseActions } from "./inbox/ResponseActions";
 import { NoProject } from "./inbox/NoProject";
@@ -102,6 +102,7 @@ export function InboxPage() {
   const items = useItems(project.id);
   const events = useEvents(project.id);
   const payments = usePayments(project.id);
+  const variations = useVariations(project.id);
   const brief = useBrief(project.id);
   const [params] = useSearchParams();
   const linkedId = params.get("item");
@@ -235,6 +236,7 @@ export function InboxPage() {
                     item={selected}
                     events={events.data ?? []}
                     payments={payments.data?.payments ?? []}
+                    variations={variations.data?.variations ?? []}
                     presetEventId={selected.id === linkedId ? params.get("event") : null}
                     onDone={afterDecision}
                     commands={commands}

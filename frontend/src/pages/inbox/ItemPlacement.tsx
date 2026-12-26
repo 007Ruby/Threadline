@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { DuplicateMatch, EventRef, EventSummary, Item, PaymentRow, Suggestion } from "../../api/types";
+import type { DuplicateMatch, EventRef, EventSummary, Item, PaymentRow, Suggestion, VariationRow } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { LoadingButton } from "../../app/LoadingButton";
 import { HoldButton } from "../../app/HoldButton";
 import { sendJson } from "../../lib/api";
+import { homeLink } from "../sources/links";
 
 // With more events than this, a search box helps find the right ones.
 const SEARCH_FROM = 8;
@@ -81,7 +82,7 @@ function SuggestionNote({ suggestion }: { suggestion: Suggestion }) {
           ))}. {events.length > 1 ? "They're" : "It's"} ticked below.
         </p>
       ) : (
-        <p>No existing event fits. Suggested new event: <strong>{suggestion.title}</strong>.</p>
+        <p>Nothing you have fits. Suggested new {suggestion.is_variation ? "variation" : "event"}: <strong>{suggestion.title}</strong>.</p>
       )}
       <p className="quiet small">{suggestion.reason}</p>
     </div>
@@ -93,11 +94,12 @@ export function ItemPlacement(props: {
   item: Item;
   events: EventSummary[];
   payments?: PaymentRow[];
+  variations?: VariationRow[];
   presetEventId: string | null;
   onDone: () => void;
   commands?: MutableRefObject<PlacementCommands>;
 }) {
-  const { item, events, payments = [], presetEventId, onDone, commands } = props;
+  const { item, events, payments = [], variations = [], presetEventId, onDone, commands } = props;
   const project = useProject();
   const actions = useItemActions(project.id);
   const toast = useToast();
@@ -128,9 +130,13 @@ export function ItemPlacement(props: {
   const months: EventRef[] = payments
     .filter((payment) => payment.file_id && (payment.stage !== "paid" || filed.some((f) => f.id === payment.file_id)))
     .map((payment) => ({ id: payment.file_id!, title: `${payment.month_label} payment` }));
+  // The same for variations, once closed. Named as the letters call them, so "EI-044" finds one.
+  const changes: EventRef[] = variations
+    .filter((variation) => !variation.closed_on || filed.some((f) => f.id === variation.file_id))
+    .map((variation) => ({ id: variation.file_id, title: variation.reference ? `${variation.reference}: ${variation.title}` : variation.title, variation_id: variation.id }));
+  const everything = [...choices, ...changes, ...months];
   const matches = (event: EventRef) => event.title.toLowerCase().includes(query.trim().toLowerCase());
   const shown = choices.filter(matches);
-  const shownMonths = months.filter(matches);
   const unchanged = ticked.length === filed.length && ticked.every((id) => filed.some((event) => event.id === id));
   const canFile = ticked.length > 0 && (!unchanged || keepPrivate !== Boolean(item.private)) && !actions.file.isPending;
   const filing = actions.file.isPending;
@@ -143,7 +149,7 @@ export function ItemPlacement(props: {
       : actions.unlink.mutate({ itemId: item.id });
 
   const file = () => {
-    const chosen = [...choices, ...months].filter((event) => ticked.includes(event.id));
+    const chosen = everything.filter((event) => ticked.includes(event.id));
     actions.file.mutateAsync({ itemId: item.id, eventIds: ticked, keepPrivate }).then(() => {
       toast({ message: `Filed under ${names(chosen)}${keepPrivate ? ", kept private" : ""}.`, onAction: restore });
       onDone();
@@ -208,7 +214,7 @@ export function ItemPlacement(props: {
 
   return (
     <div className="placement">
-      {justCreated && <p className="notice-ok" role="status">Event created and ticked below. Select File to save.</p>}
+      {justCreated && <p className="notice-ok" role="status">Created and ticked below. Select File to save.</p>}
       {duplicate && (
         <DuplicateNote
           match={duplicate}
@@ -226,7 +232,7 @@ export function ItemPlacement(props: {
           <span className="quiet small">Filed under</span>
           {filed.map((event) => (
             <span key={event.id} className="chip">
-              <Link to={`/events/${event.id}`}>{event.title}</Link>
+              <Link to={homeLink(event)}>{event.title}</Link>
               <button
                 type="button"
                 aria-label={`Remove from ${event.title}`}
@@ -243,10 +249,10 @@ export function ItemPlacement(props: {
           ))}
         </div>
       )}
-      {choices.length + months.length > SEARCH_FROM && (
-        <input className="event-search" type="search" placeholder="Find an event or payment" aria-label="Find an event or payment" value={query} onChange={(event) => setQuery(event.target.value)} />
+      {everything.length > SEARCH_FROM && (
+        <input className="event-search" type="search" placeholder="Find an event, variation or payment" aria-label="Find an event, variation or payment" value={query} onChange={(event) => setQuery(event.target.value)} />
       )}
-      {[{ legend: "File under an event", options: shown }, { legend: "File under a payment", options: shownMonths }].map(({ legend, options }) => (options.length > 0 || legend.endsWith("event")) && (
+      {[{ legend: "File under an event", options: shown }, { legend: "File under a variation", options: changes.filter(matches) }, { legend: "File under a payment", options: months.filter(matches) }].map(({ legend, options }) => (options.length > 0 || legend.endsWith("event")) && (
       <fieldset key={legend} className="event-picker">
         <legend>{legend}</legend>
         {choices.length === 0 && legend.endsWith("event") && <p className="quiet small">No events yet. Create one for this item.</p>}
@@ -279,7 +285,7 @@ export function ItemPlacement(props: {
           {ticked.length > 1 ? `File in ${ticked.length} places` : "File"}
         </LoadingButton>
         <Link className={suggestsNewEvent ? "btn btn-primary" : "btn"} to={`/events/new?item=${item.id}`}>
-          {suggestsNewEvent ? "Review suggested event" : "New event"}
+          {suggestsNewEvent ? `Review suggested ${item.suggestion!.is_variation ? "variation" : "event"}` : "New event or variation"}
         </Link>
         <button type="button" className="btn btn-quiet" onClick={setItemAside}>Mark not relevant</button>
         {binButton && <span className="push-right">{binButton}</span>}

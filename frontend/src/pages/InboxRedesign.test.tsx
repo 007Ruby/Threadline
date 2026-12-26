@@ -88,7 +88,7 @@ test("typing in a field never triggers a shortcut", async () => {
   const api = setup([item("a")], {}, Array.from({ length: 9 }, (_, n) => ({ id: `e${n}`, title: `Event ${n}` })));
   renderInProject(<InboxPage />, "/?item=a");
   await screen.findByText("Body a");
-  await userEvent.type(within(reader()).getByRole("searchbox", { name: "Find an event or payment" }), "n8");
+  await userEvent.type(within(reader()).getByRole("searchbox", { name: "Find an event, variation or payment" }), "n8");
   expect(api.sent(`POST ${P}/items/a/not-relevant/`)).toEqual([]);
   const picker = () => within(within(reader()).getByRole("group", { name: "File under an event" }));
   expect(picker().queryAllByRole("checkbox")).toHaveLength(0);
