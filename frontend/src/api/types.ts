@@ -711,6 +711,19 @@ export interface VariationDetail extends VariationRow {
 
 export interface Variations { variations: VariationRow[]; next: (VariationStep & { more: number })[] }
 
+/** What a dispute goes through under this contract, in order. labels are the same steps in words. */
+export interface DisputeSteps { steps: ("notice" | "decision" | "talks" | "final")[]; decider: string; final: string; labels: string[] }
+
+export interface DisputeRoute {
+  status: "empty" | "to_check" | "confirmed" | "change_suggested";
+  route: DisputeSteps | null;
+  clause: ContractDateClause | null;
+  entered_by_hand: boolean;
+  confirmed_by: string | null;
+  can_edit: boolean;
+  suggested: (DisputeSteps & { reason: string; clause: ContractDateClause }) | null;
+}
+
 /** The top thing on one event, payment or variation, and how many more are waiting there. */
 export interface TodayItem {
   id: string;
