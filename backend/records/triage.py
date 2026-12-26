@@ -206,6 +206,16 @@ def _from_payment(item):
     return _existing([found[0].file], f"It's about payment. {why_matched(found[0], item, found[1])}", confidence=0.8)
 
 
+def _never_an_event(item):
+    """A payment email that matched no month for certain. It's offered for the likeliest payment, to check, not as a new event."""
+    from tracking.payments import likeliest
+
+    payment = likeliest(item)
+    if payment is None:
+        return None
+    return _existing([payment.file], f"It's about payment, but nothing says which month. {payment.month:%B %Y} is the likeliest, so please check it.", confidence=0.4)
+
+
 def _from_thread(item):
     """A reply belongs with the email it answers, under every event that email is filed under. No AI needed."""
     parent = item.responds_to
@@ -297,6 +307,8 @@ def suggest_placement(item, provider=None, relevant_only=False):
         _from_thread(item) or (None if flagged else _from_references(item) or _from_payment(item))
         or _ask(item, provider, relevant_only) or _fallback(item, provider)
     )
+    if fields["type"] == AISuggestion.Type.NEW_EVENT:
+        fields = _never_an_event(item) or fields
     reason = flagged or fields.pop("phishing", "")
     if reason and not relevant_only:
         _flag(item, reason)

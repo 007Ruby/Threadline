@@ -92,7 +92,7 @@ export interface DueWhy {
 /** One thing in What's next. A card is a suggestion from an email; the rest are steps worked out by code. */
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close";
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment";
   title: string;
   subject?: string;
   text: string;
@@ -116,6 +116,9 @@ export interface NextStep {
   aware_on?: string;
   follow_up_item_id?: string | null;
   rule?: string;
+  // "Is this a payment, not an event?": the months it could move to, and the likeliest.
+  choices?: { id: string; month: string }[];
+  payment_id?: string | null;
 }
 
 /** The same, on a payment. short names the month too, for a list of several. */

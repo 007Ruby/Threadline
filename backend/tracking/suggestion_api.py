@@ -1,11 +1,13 @@
 """Today and suggestion cards. Cards are built from shared records, so anyone on the project can decide them."""
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from projects.access import ProjectAPIView
+from projects.access import ProjectAPIView, can_manage
 from records.models import AISuggestion, Event
-from tracking import suggestions, whats_next
+from tracking import moving, suggestions, whats_next
+from tracking.models import Payment
 from tracking.today import today_for
 
 
@@ -19,6 +21,21 @@ class EventNextView(ProjectAPIView):
 
     def get(self, request, project_id, event_id):
         return Response(whats_next.for_event(get_object_or_404(Event, pk=event_id, project=self.project), request.user))
+
+
+class EventMoveView(ProjectAPIView):
+    """POST {"payment_id"} moves an event into Payments. POST {"stays_event": true} says it isn't a payment."""
+
+    def post(self, request, project_id, event_id):
+        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
+        if not can_manage(request.user, self.project):
+            raise PermissionDenied("Only a project manager can move an event. Ask a manager.")
+        if request.data.get("stays_event"):
+            moving.keep_as_event(request.user, event)
+            return Response({"payment_id": None})
+        payment_id = serializers.UUIDField().run_validation(request.data.get("payment_id"))
+        payment = get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project)
+        return Response({"payment_id": str(moving.move_to_payment(request.user, event, payment).pk)})
 
 
 class SuggestionActionView(ProjectAPIView):

@@ -36,6 +36,8 @@ class Event(ProjectOwnedModel):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     # True for a payment's file. Its payment is event.payment (see tracking.models.Payment.file).
     is_payment = models.BooleanField(default=False)
+    # Set when a person says an event that reads like a payment really is an event. See tracking/moving.py.
+    stays_event = models.BooleanField(default=False)
     # Meaning-search vector of the title, description and item titles. See records/event_search.py.
     embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS, null=True, blank=True)
     # Hash of the text last embedded, so the vector is only rebuilt when that text changes.

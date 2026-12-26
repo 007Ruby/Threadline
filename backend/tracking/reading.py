@@ -15,7 +15,7 @@ FIGURE = r"(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)()"  # In a certificate's table the
 NUMBER = re.compile(r"\b(?:IPC|IPA|payment certificate|statement|payment application)\s*(?:no\.?|number|#)?\s*(\d{1,3})\b", re.I)
 
 # Where the figure a step needs is usually written, best first. The gap can't cross a sentence or another amount.
-GAP = r"(?:(?!\.\s|\d{1,3},\d{3}).){0,60}?"
+GAP = r"(?:(?!(?<!\bNo)\.\s|\d{1,3},\d{3}).){0,60}?"  # "No. 6" isn't the end of a sentence.
 LOOK_FOR = {
     "ipc": [rf"certif\w*{GAP}{MONEY}", rf"{MONEY}\s+(?:is|has been|was)\s+certified", rf"(?:net\s+)?amount\s+(?:certified|due|payable){GAP}{FIGURE}"],
     "receipt": [rf"(?:paid|payment\s+of|transfer(?:red)?|remit\w*|received){GAP}{MONEY}", rf"{MONEY}\s+(?:is|has been|was)\s+(?:paid|transferred|remitted)",

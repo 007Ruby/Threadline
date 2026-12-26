@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from accounts.models import Company, User
 from core import demo_data as demo
+from core.practice_tracking import contract_dates
 from core.scenario import Scenario, ScenarioError, load_contract
 from projects.models import MailboxConnection
 from projects.services import create_project
@@ -41,4 +42,5 @@ class Command(BaseCommand):
             address=demo.MAILBOX_ADDRESS,
         )
         load_contract(user, project, demo.PART_PRIORITY)
+        contract_dates(user, project)
         Scenario(demo, user, project, mailbox, today, id_prefix="demo").load()

@@ -50,12 +50,13 @@ EVENTS = [
         "description": "The Engineer instructed ceramic rainscreen panels instead of aluminium composite panels on levels 3 to 8.",
         "days_ago": 21,
     },
-    {
-        "key": "ipc5",
-        "title": "IPC 5 paid late",
-        "description": "Interim Payment Certificate 5 wasn't paid within 56 days of the Engineer receiving Statement 5.",
-        "days_ago": 75,
-    },
+]
+
+# One month's payment, not an event. Its emails below name it as their "event" and are filed under the payment.
+PAYMENTS = [
+    {"key": "ipc5", "statement_days_ago": 75, "statement": "statement-5", "received_days_ago": 68, "asked": "5400000",
+     "certified": "4860000", "certified_days_ago": 47, "lines": [{"kind": "retention", "amount": "540000"}],
+     "invoice": {"number": "TI-0105", "amount": "5103000", "days_ago": 45}},
 ]
 
 EMAILS = [
@@ -157,8 +158,6 @@ DEADLINES = [
     {"event": "facade", "action": "Give notice of claim (Sub-Clause 20.1)", "start_days_ago": 21, "period_days": 28, "status": "open",
      "start": "ei-031", "clause": (PART_I, "20.1"), "quote": NOTICE_28, "from_ai": True,
      "reason": "EI-031 changes the facade, which may entitle BuildCo to time and money, so the notice period started."},
-    {"event": "ipc5", "action": "Payment of IPC 5 due (Sub-Clause 14.7)", "start_days_ago": 68, "period_days": 56, "status": "open",
-     "start": "statement-5-ack", "clause": (PART_I, "14.7"), "quote": PAYMENT_56},
 ]
 
 # Waiting for a person to confirm, so the suggestion cards can be tried without an OpenAI key.

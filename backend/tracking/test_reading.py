@@ -34,6 +34,7 @@ def test_retention_and_advance_recovery_are_normal_deductions(email, body):
     ("Payment of AED 1,000,000 was made today against IPC 5.", "receipt", "1000000.00"),
     ("Please find attached Interim Statement No. 7 for AED 4,850,000, with the measurement.", "statement", "4850000.00"),
     ("Interim Payment Certificate\nNet amount certified   3,920,000.50", "ipc", "3920000.50"),
+    ("Please find attached Interim Payment Certificate No. 6 for AED 3,100,000 against your Statement 6 of AED 4,400,000.", "ipc", "3100000.00"),
     ("The certified sum is Dhs. 1.5 million.", "ipc", "1500000.00"),
 ])
 def test_the_usual_ways_an_amount_is_written(email, body, step, amount):

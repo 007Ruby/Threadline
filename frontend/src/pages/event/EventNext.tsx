@@ -35,6 +35,31 @@ export function useStartDraft(home: string) {
   return { start, write: (kind: string) => start.mutate(kind, { onSuccess: (draft) => navigate(`/drafts/${draft.id}`) }) };
 }
 
+/** An event that reads like a monthly payment: move it to its month, or say it really is an event. */
+function IsPayment({ step, home }: { step: NextStep; home: string }) {
+  const project = useProject();
+  const navigate = useNavigate();
+  const choices = step.choices ?? [];
+  const [month, setMonth] = useState(step.payment_id ?? choices[0]?.id ?? "");
+  const act = useProjectMutation(project.id, (body: unknown) => sendJson<{ payment_id: string | null }>(projectPath(project.id, `${home}/move-to-payment/`), "POST", body));
+  const move = () => act.mutateAsync({ payment_id: month }).then(({ payment_id }) => navigate(`/payments?payment=${payment_id}`), () => undefined);
+  return (
+    <NextItem title={step.title} text={step.text}>
+      {choices.length === 0 && <p>Add its month in <Link to="/payments">Payments</Link> first, then come back to move it.</p>}
+      <div className="next-form">
+        {choices.length > 0 && (
+          <>
+            <label className="field">Which month?<select value={month} onChange={(event) => setMonth(event.target.value)}>{choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.month}</option>)}</select></label>
+            <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => void move()}>Move it to Payments</button>
+          </>
+        )}
+        <button type="button" className="btn btn-quiet" disabled={act.isPending} onClick={() => act.mutate({ stays_event: true })}>No, it's an event</button>
+      </div>
+      {act.isError && <Failed error={act.error} />}
+    </NextItem>
+  );
+}
+
 type Panel = "" | "why" | "date" | "main" | "end" | "aware";
 
 /** One step. home is where it belongs: "events/<id>" or "payments/<id>". */
@@ -67,6 +92,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
     }, () => undefined);
 
   if (step.kind === "card") return <SuggestionCard card={step.card!} here />;
+  if (step.kind === "is_payment") return <IsPayment step={step} home={home} />;
   if (step.kind === "contract_date") return <ContractDateCheck rule={step.rule!} />;
 
   const today = toIso(new Date());

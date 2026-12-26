@@ -16,6 +16,7 @@ urlpatterns = [
     path("events/<uuid:event_id>/issues/", issue_api.EventIssuesView.as_view()),
     path("issues/<uuid:issue_id>/<str:action>/", issue_api.IssueActionView.as_view()),
     path("today/", suggestion_api.TodayView.as_view()),
+    path("events/<uuid:event_id>/move-to-payment/", suggestion_api.EventMoveView.as_view()),
     path("events/<uuid:event_id>/next/", suggestion_api.EventNextView.as_view()),
     path("suggestions/<uuid:suggestion_id>/<str:action>/", suggestion_api.SuggestionActionView.as_view()),
     path("payments/", payment_api.PaymentsView.as_view()),
