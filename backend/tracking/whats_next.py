@@ -27,18 +27,12 @@ def day(value):
     return f"{value.day} {value:%B}"
 
 
-def _clause(date):
-    if date is None or not (date.source_label or date.source_quote):
-        return None
-    return {"chunk_id": str(date.source_chunk_id) if date.source_chunk_id else None, "label": date.source_label, "quote": date.source_quote}
-
-
 def why_due(deadline, user):
     """Everything behind a due date: the contract's words, the record that started it, and the count."""
     if not deadline.contract_rule:
         source = deadline_source(deadline, user)
         return {"clause": source["clause"], "record": source["start_record"], "start": deadline.start_date, "start_label": "",
-                "days": deadline.period_days, "basis": deadline.day_basis, "due": deadline.calculated_due_date, "origin": source["origin"],
+                "days": deadline.period_days, "basis": deadline.day_basis, "due": deadline.calculated_due_date, "origin": source["origin"], "entered_by": None,
                 "reason": deadline.override_reason}
     rule = ContractDate.objects.filter(project=deadline.event.project, rule=deadline.contract_rule).first()
     link = (
@@ -46,9 +40,9 @@ def why_due(deadline, user):
         .filter(link_shared()).select_related("item").order_by("item__occurred_at").first()
     )
     record = {"item_id": str(link.item_id), "event_id": str(deadline.event_id), "title": link.item.title, "date": deadline.start_date} if link else None
-    return {"clause": _clause(rule), "record": record, "start": deadline.start_date, "start_label": STARTS.get(deadline.starts_from, ""),
+    return {"clause": rule.clause if rule else None, "record": record, "start": deadline.start_date, "start_label": STARTS.get(deadline.starts_from, ""),
             "days": deadline.period_days, "basis": deadline.day_basis, "due": deadline.calculated_due_date, "origin": "contract",
-            "reason": deadline.override_reason}
+            "entered_by": rule.entered_by if rule else None, "reason": deadline.override_reason}
 
 
 def document(event, user, kind):
@@ -85,7 +79,7 @@ def _notice_steps(issue, user):
     if stage == "notice":
         due = _open(issue, "notice")
         late = due is not None and due.due_date < timezone.localdate()
-        text = ("The contract's time for giving notice has passed, which can cost you the claim. Send it now, say why it's late, and get advice."
+        text = ("The time for giving notice has passed, which can cost you the claim. Send it now, say why it's late, and get advice."
                 if late else "It protects your right to more time or money. You don't have to claim later.")
         yield item(f"{issue.pk}-notice", "write", "Send a notice", text, subject="Notice", deadline=due, document="notice", progress=document(event, user, "notice"),
                    decline={"label": "Not needed", "action": "settle", "body": {"outcome": "no_claim_needed"}}, **base)
@@ -95,7 +89,7 @@ def _notice_steps(issue, user):
         yield item(f"{issue.pk}-want", "want_claim", "Do you want to claim?", sent + until, **base)
     elif stage == "detailed_claim":
         due = _open(issue, "detailed_claim")
-        until = f"The contract gives you until {day(due.due_date)} to send the full claim." if due else "The full claim comes next."
+        until = f"You have until {day(due.due_date)} to send the full claim." if due else "The full claim comes next."
         yield item(f"{issue.pk}-claim", "write", "Send the fully detailed claim", sent + until, subject="Fully detailed claim", deadline=due,
                    document="claim", progress=document(event, user, "claim"),
                    decline={"label": "Not needed", "action": "claim", "body": {"wants_claim": False}}, **base)
@@ -227,7 +221,8 @@ def _why_payment(payment, rule):
         shared = ItemEventLink.objects.filter(event=payment.file, item=sent.item, unlinked_at__isnull=True).filter(link_shared()).exists()
         record = {"item_id": str(sent.item_id), "title": sent.item.title, "date": sent.sent_on} if shared else None
     return {"clause": found["clause"], "record": record, "start": found["start"], "start_label": found["counted_from_label"],
-            "days": found["days"], "basis": found["basis"], "due": found["due"], "origin": "contract", "reason": ""}
+            "days": found["days"], "basis": found["basis"], "due": found["due"], "origin": "contract",
+            "entered_by": found["entered_by"], "reason": ""}
 
 
 def _asked_again(payment):

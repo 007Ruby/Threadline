@@ -66,9 +66,8 @@ def explain(payment, rule):
     days, basis = period
     return {
         "due": calculate_due_date(start, days, basis), "start": start, "counted_from": counted_from,
-        "counted_from_label": STARTS[counted_from], "days": days, "basis": basis,
-        "clause": {"chunk_id": str(date.source_chunk_id) if date.source_chunk_id else None, "label": date.source_label,
-                   "quote": date.source_quote} if (date.source_label or date.source_quote) else None,
+        "counted_from_label": STARTS[counted_from], "days": days, "basis": basis, "entered_by": date.entered_by,
+        "clause": date.clause,
     }
 
 

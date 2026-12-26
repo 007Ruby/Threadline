@@ -37,10 +37,12 @@ def status(date):
     return "to_check" if date.suggested else "empty"
 
 
-def _differs(date, values):
+def _differs(date, values, current=None):
+    """Whether a reading differs from the date's values, or from the ones given."""
     if not values:
         return False
-    return any(values.get(field) != getattr(date, field) for field in FIELDS if field in values)
+    current = current or {field: getattr(date, field) for field in FIELDS}
+    return any(values.get(field) != current[field] for field in FIELDS if field in values)
 
 
 def clean(values):
@@ -155,13 +157,18 @@ def agree_all(actor, project):
 
 @transaction.atomic
 def edit(actor, project, rule, values, preview=False):
-    """A manager enters or changes the values. The clause link stays, so the quote can still be checked against it."""
+    """A manager enters or changes the values. The clause link stays, so the quote can still be checked against it.
+
+    What they enter is shown as theirs, never as the contract's words, unless it's exactly what the AI read there.
+    """
     if not can_manage(actor, project):
         raise PermissionDenied("Only a project manager can edit contract dates. Ask a manager.")
     date = row(project, rule)
     values = clean(values)
     if preview:
         return {"moves": moves(date, values) if date.confirmed else []}
+    if date.suggested.get("quote") and not _differs(date, date.suggested, values):
+        return agree(actor, project, rule)
     return _confirm(actor, date, values, by_hand=True)
 
 
