@@ -172,8 +172,17 @@ Events
   Engineer's reply. It also asks "Did you become aware on" the date of the first record; changing that date moves the
   due dates counted from it. "Not needed" settles a step and can be undone or reopened, with the person's name and
   the date kept. When everything is settled, it asks "Close this event?".
-- When the Engineer replies to a claim, record the days and amount they agreed, in full or in part. Disputing the rest
-  keeps the claim open. Threadline doesn't track the dispute process: read the contract's clause and add its due date.
+- When the Engineer replies to a claim, "They've replied" records the days and amount they agreed, in full or in part, or
+  that they rejected it. An email that turns the claim down asks "Did the Engineer reject this claim?".
+- After a rejection, What's next asks "What now?": "Dispute it", keep talking (write a follow-up, or "Remind me"), or
+  "Accept it". A dispute stays on the same event, with the claim and all its records.
+- What a dispute goes through is read from this project's contract, because contracts differ: a written notice, a
+  decision by a dispute board, an adjudicator or the Engineer, talks to settle it, then arbitration or court. The person
+  accepts the steps, or a manager changes them, there or under Settings, Contract dates, "How a dispute is settled".
+  Nothing is assumed from a standard form.
+- A person records each step as it happens ("I've raised it", "They've decided", "Object to it", "It's gone to
+  arbitration"), and its due dates come from the confirmed contract dates. "We've settled it" can be used at any time, and any
+  money is suggested for the next monthly statement. Threadline doesn't write dispute documents, and says to get legal advice before each step.
 - An event that reads like a monthly payment asks managers "Is this a payment, not an event?". Moving it takes its
   records to that month and puts the empty event in the Bin.
 - "What's happened" holds only things that happened, newest first, tied together by the orange thread: emails, notes,
