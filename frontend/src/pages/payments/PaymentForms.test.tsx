@@ -57,3 +57,10 @@ test("the form says what isn't explained, and when the figures go over", async (
   await userEvent.type(screen.getByLabelText("Amount certified"), "0");
   expect(screen.getByRole("status")).toHaveTextContent("This is AED 8,000,000 more than you asked for. Check the figures.");
 });
+
+test("an amount left out shows its own sentence from the email", async () => {
+  const lines = [{ kind: "retention", amount: "290000.00", quote: "Certified at AED 1, after AED 290,000 retention." }, { kind: "refused", amount: "140000.00", quote: "AED 140,000 of blockwork is not certified." }];
+  renderInProject(<IpcForm asked={1000000} start={{ on: "2026-12-10", amount: "570000.00", quote: "Certified at AED 1, after AED 290,000 retention.", lines }} onSave={() => undefined} />);
+  expect(screen.getByText("AED 140,000 of blockwork is not certified.")).toBeInTheDocument();
+  expect(screen.queryByText("Certified at AED 1, after AED 290,000 retention.")).not.toBeInTheDocument(); // Already beside the email.
+});
