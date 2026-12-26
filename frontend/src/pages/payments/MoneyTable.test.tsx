@@ -28,7 +28,7 @@ test("every figure is there, with a way to change the ones that were typed", () 
   stubApi({});
   renderInProject(<MoneyTable payment={payment} />);
   expect(screen.getByRole("row", { name: /^Still to come AED 2,920,000/ })).toBeInTheDocument();
-  expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+  expect(screen.getAllByRole("button", { name: /^Change/ }).map((button) => button.getAttribute("aria-label"))).toEqual([
     "Change what you asked for", "Change the IPC", "Change the money received 16 December",
   ]);
 });
@@ -71,7 +71,7 @@ test("VAT is on its own line, and what's still to come includes it", async () =>
   const api = stubApi({ [`POST ${P}/invoice/`]: {} });
   renderInProject(<MoneyTable payment={{ ...payment, owed: 4116000, dates: { ...payment.dates, invoice: "2026-12-12" }, invoice: { number: "TI-007", amount: 4116000, suggested: 4116000 } }} />);
   expect(screen.getByRole("row", { name: /^VAT AED 196,000/ })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: /^Tax invoice TI-007 AED 4,116,000/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Tax invoice TI-007 .*AED 4,116,000/ })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /^Still to come AED 3,116,000/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Change the tax invoice" }));
   await userEvent.click(screen.getByRole("button", { name: "Save" }));

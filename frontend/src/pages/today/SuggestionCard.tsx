@@ -6,6 +6,8 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { dayLabel, dueWords, formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
+import { Term } from "../glossary/Term";
+import { termForCard } from "../glossary/terms";
 import { IpcForm, MoneyInForm, StatementSentForm, type Checked } from "../payments/PaymentForms";
 import { clauseLink } from "../sources/SourceDetails";
 
@@ -142,10 +144,11 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
       // Shown through act.isError.
     }
   };
+  const term = termForCard(card);
   const edited = card.edits.filter((edit) => edit.value !== null && edit.value !== edit.ai_value);
   return (
     <article className="next-item" aria-label={card.title} id={`suggestion-${card.id}`}>
-      <h3>{card.due_date ? `${card.title}, ${dueWords(card.due_date)}` : card.title}</h3>
+      <div className="next-title"><h3>{card.due_date ? `${card.title}, ${dueWords(card.due_date)}` : card.title}</h3>{term && <Term name={term} />}</div>
       {!here && card.event && <p><Link to={`/events/${card.event.id}`}>{card.event.title}</Link></p>}
       {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
       <p>{card.reason}</p>

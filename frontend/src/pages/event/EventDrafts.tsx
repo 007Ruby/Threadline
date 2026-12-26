@@ -1,3 +1,4 @@
+import { Term } from "../glossary/Term";
 import { Link } from "react-router-dom";
 import { projectPath, useDrafts, useProjectMutation, usePublished } from "../../api/queries";
 import { HoldButton } from "../../app/HoldButton";
@@ -10,7 +11,7 @@ import { KIND_LABEL, KIND_NOUN } from "../drafting/DraftPage";
 import { useStartDraft } from "./EventNext";
 
 const STATUS = { writing: "being written", ready: "draft", failed: "couldn't be written" } as const;
-const KINDS = [{ id: "notice", label: "Notice" }, { id: "claim", label: "Claim" }, { id: "rfi", label: "RFI" }];
+const KINDS = [{ id: "notice", label: "Notice" }, { id: "claim", label: "Claim" }, { id: "rfi", label: "RFI" }] as const;
 
 /** Write a notice, claim or RFI whenever you like, whatever What's next says. */
 export function WriteButtons({ eventId }: { eventId: string }) {
@@ -19,7 +20,7 @@ export function WriteButtons({ eventId }: { eventId: string }) {
     <section className="write-row" aria-label="Write your own">
       <span className="quiet">Or write your own</span>
       {KINDS.map((kind) => (
-        <LoadingButton key={kind.id} type="button" className="btn" pending={start.isPending && start.variables === kind.id} onClick={() => write(kind.id)}>{kind.label}</LoadingButton>
+        <span key={kind.id} className="with-help"><LoadingButton type="button" className="btn" pending={start.isPending && start.variables === kind.id} onClick={() => write(kind.id)}>{kind.label}</LoadingButton><Term name={kind.id} /></span>
       ))}
       {start.isError && <Failed error={start.error} />}
     </section>

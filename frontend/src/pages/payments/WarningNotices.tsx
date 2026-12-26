@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useContractDates, useProjectMutation } from "../../api/queries";
 import type { Draft } from "../../api/types";
+import { HelpTip } from "../../app/HelpTip";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
@@ -28,7 +29,7 @@ const RULE: Record<Kind, string> = { suspension: "suspension_notice", terminatio
 const RIGHT: Record<Kind, string> = { suspension: "suspend work when you haven't been paid on time", termination: "end the contract over non-payment" };
 
 /** The ?: when this contract allows the notice, or that it has no such clause. */
-function ContractTip({ kind }: { kind: Kind }) {
+function ContractTip({ kind, standing }: { kind: Kind; standing: string }) {
   const project = useProject();
   const dates = useContractDates(project.id);
   const date = dates.data?.dates.find((row) => row.rule === RULE[kind]);
@@ -36,15 +37,16 @@ function ContractTip({ kind }: { kind: Kind }) {
   const values = confirmed ? date : date?.suggested;
   const clause = confirmed ? date?.clause : date?.suggested?.clause;
   let text = "This contract hasn't been read for this yet. Check it in Settings, Contract dates.";
-  if (values?.state === "period") text = `Your contract lets you ${RIGHT[kind]}, after notice: ${periodWords(values)}.`;
+  if (values?.state === "period") text = `Your contract asks for ${periodWords(values).replace(" from sending the notice", "' notice")} before you ${RIGHT[kind]}. The clause can set other conditions first, such as how late the payment must be, so read it before you send one.`;
   else if (values?.state === "not_found") text = "No clause for this was found in your contract.";
-  else if (values?.state === "no_fixed_period") text = `Your contract lets you ${RIGHT[kind]}, but gives no fixed notice period.`;
+  else if (values?.state === "no_fixed_period") text = `Your contract lets you ${RIGHT[kind]}, but gives no fixed notice period. Read the clause for its other conditions.`;
   return (
-    <p className="contract-tip" role="note">
+    <>
+      {standing && <strong>{standing} </strong>}
       {text}{" "}
       {clause?.chunk_id && <Link to={clauseLink(clause.chunk_id, clause.quote)}>See the clause</Link>}
       {values && !confirmed && " Nobody has accepted this date yet."}
-    </p>
+    </>
   );
 }
 
@@ -52,11 +54,10 @@ function ContractTip({ kind }: { kind: Kind }) {
  * Notice of suspension and Notice of termination: always here, never suggested. Pick the reason, then the draft opens.
  * They're about not being paid, so they're only on a payment.
  */
-export function WarningNotices({ paymentId }: { paymentId: string }) {
+export function WarningNotices({ paymentId, standing = "" }: { paymentId: string; standing?: string }) {
   const project = useProject();
   const navigate = useNavigate();
   const [kind, setKind] = useState<Kind | null>(null);
-  const [tip, setTip] = useState<Kind | null>(null);
   const start = useProjectMutation(project.id, (reason: string) =>
     sendJson<Draft>(projectPath(project.id, `payments/${paymentId}/drafts/`), "POST", { kind, reason }),
   );
@@ -65,13 +66,12 @@ export function WarningNotices({ paymentId }: { paymentId: string }) {
       <div className="write-row">
         <span className="quiet">If you aren't paid</span>
         {(["suspension", "termination"] as Kind[]).map((option) => (
-          <span key={option} className="warning-notice">
+          <span key={option} className="with-help">
             <button type="button" className="btn btn-quiet" aria-pressed={kind === option} onClick={() => setKind(kind === option ? null : option)}>{LABEL[option]}</button>
-            <button type="button" className="tip-button" aria-label={`When can I send a ${LABEL[option].toLowerCase()}?`} aria-expanded={tip === option} onClick={() => setTip(tip === option ? null : option)}>?</button>
+            <HelpTip label={`When can I send a ${LABEL[option].toLowerCase()}?`}><ContractTip kind={option} standing={standing} /></HelpTip>
           </span>
         ))}
       </div>
-      {tip && <ContractTip kind={tip} />}
       {kind && (
         <div className="stack soft-panel" role="group" aria-label="Why are you giving this notice?">
           <p><strong>Why are you giving this notice?</strong></p>

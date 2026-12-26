@@ -8,6 +8,8 @@ import { useToast } from "../../app/Toast";
 import { dayLabel, daysUntil } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
+import { Term } from "../glossary/Term";
+import { termFor } from "../glossary/terms";
 import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { InvoiceForm, IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
@@ -55,6 +57,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
     act.mutateAsync({ action: "invoice-needed", body: { needed: false } }).then(
       () => toast({ message: "No tax invoice needed.", onAction: () => act.mutate({ action: "invoice-needed", body: { needed: true } }) }), () => undefined,
     );
+  const term = termFor(step);
   const main = MAIN[step.kind];
   // Many contracts count from the Engineer receiving the statement, which can be later than the day it was sent.
   const countsFromReceipt = step.due_date && payment.why?.counted_from === "statement_received" && payment.dates.statement;
@@ -63,6 +66,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       title={nextTitle(step)}
       text={step.text}
       late={late}
+      help={term && <Term name={term} />}
       actions={
         <>
           {followUp}

@@ -1,3 +1,5 @@
+import { Term } from "../glossary/Term";
+import { TERM_FOR_RULE } from "../glossary/terms";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useContractDates, useProjectMutation } from "../../api/queries";
@@ -65,11 +67,12 @@ function Reference({ clause, reason }: { clause: ContractDateClause | null; reas
 function Row({ date, canEdit }: { date: ContractDate; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
   const { suggested, status } = date;
+  const term = TERM_FOR_RULE[date.rule];
   const canAgree = suggested !== null && (status === "to_check" || (status === "change_suggested" && canEdit));
   return (
     <li className="contract-date" aria-label={date.label}>
       <div className="contract-date-text">
-        <h3>{date.label}</h3>
+        <div className="next-title"><h3>{date.label}</h3>{term && <Term name={term} />}</div>
         {(status === "confirmed" || status === "change_suggested") && <p className="contract-date-period">{periodWords(date)}</p>}
         {status === "to_check" && suggested && <p className="contract-date-period">{periodWords(suggested)}</p>}
         {status === "empty" && <p className="quiet">Not found yet. {canEdit ? "Enter it by hand." : "A manager can enter it."}</p>}
