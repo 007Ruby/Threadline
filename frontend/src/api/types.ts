@@ -656,6 +656,52 @@ export interface SuggestionCard {
   dismiss_reasons: { id: string; label: string }[];
 }
 
+/** What was asked for, or agreed, on a variation. Null when it isn't recorded. Zero days means no extra time. */
+export interface ChangeFigures { amount: number | null; days: number | null; on: string | null }
+
+export interface VariationRow {
+  id: string;
+  title: string;
+  // What the letters call it, such as "EI-044".
+  reference: string;
+  description: string;
+  // Where its emails are filed. Used like an event ID when filing.
+  file_id: string;
+  instructed_on: string | null;
+  // False when it was only said out loud.
+  in_writing: boolean;
+  stage: "verbal" | "price" | "answer" | "decide" | "statement" | "finish" | "closed";
+  status: string;
+  asked: ChangeFigures;
+  answer: "agreed" | "less" | null;
+  agreed: ChangeFigures;
+  // The event that protects or claims what isn't agreed.
+  event: { id: string; title: string } | null;
+  // The payment whose statement asked for the agreed money.
+  payment: { id: string; month: string } | null;
+  closed_on: string | null;
+}
+
+/** The same shape as an event's step, for what a variation can need. */
+export interface VariationStep extends Omit<NextStep, "kind"> {
+  kind: "card" | "write" | "answer" | "due" | "contract_date" | "instruction" | "price" | "reply" | "protect" | "difference" | "in_payments" | "finish";
+  short: string;
+  variation: { id: string; title: string };
+  // Money the Engineer agreed, which can be paid whatever happens to the rest.
+  paid_anyway?: string | null;
+}
+
+export interface VariationDetail extends VariationRow {
+  rest_accepted: boolean;
+  notice_not_needed: boolean;
+  binned: boolean;
+  references: string[];
+  timeline: TimelineEntry[];
+  next: { items: VariationStep[]; settled: SettledRow[] };
+}
+
+export interface Variations { variations: VariationRow[]; next: (VariationStep & { more: number })[] }
+
 /** The top thing on one event or payment, and how many more are waiting there. */
 export interface TodayItem {
   id: string;
