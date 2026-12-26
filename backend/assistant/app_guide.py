@@ -39,11 +39,17 @@ What's next
 - Each has one main button, such as "Write the claim" (or "Continue the claim" once you have a draft), and quieter
   ones: "Why?" shows the clause, the record that started the clock and how the date was counted, each with a link;
   "Change date" sets the date by hand, with a way back to the counted one; "Not needed" dismisses it, with Undo.
+- A suggestion shows the email it's about, with a link to it and its own words. "With the Engineer" or "With the Employer"
+  marks something that isn't your turn: the Engineer certifies and answers, and the Employer pays.
+- A small "?" beside a contract term explains it on hover, focus or tap, with this contract's own period once accepted.
 - Steps and due dates are worked out from what's been sent and the confirmed contract dates, with no AI. The AI adds
   suggestions from a fixed list: give notice, ask an RFI, an RFI answered, mark as sent, out of date, is this
   settled, reopen the event, or have the effects ended. Each quotes the email, and the clause where a contract rule
   applies, and Threadline checks both word for word. The same thing in several emails is one suggestion with several
   sources. The AI never suggests a notice of suspension or termination.
+- "Give notice" is suggested only when the Employer, the Engineer or something outside anyone's control caused the
+  problem, and a clause may give more time or money for it. "Why?" shows both. The contractor's own plant, staff,
+  suppliers and subcontractors are its own risk, so they never lead to one; "Notice" is still there to write by hand.
 - "Remind me later" puts a suggestion off, unless it's tied to a deadline. Saying "Not needed" to one asks for a reason
   from a fixed list, and it only comes back when a new email adds evidence. Nothing changes until a person accepts.
 - "Is this your notice?" appears when an email you sent looks like the notice but nobody has marked it as sent.
@@ -58,11 +64,19 @@ Payments
   the payment in the Inbox.
 - Due dates count from whatever the contract says, often the day the Engineer received the statement. If that was
   later than the day it was sent, "Change date" records it.
+- When an email looks like a statement, an IPC or money received, "Check and record it" opens a form filled in from the
+  email. Nothing is recorded until the person saves it, and an amount the email doesn't clearly say is left blank.
+  An IPC is matched to its month by its number.
+- If less was certified than was asked for and the deductions don't explain it, What's next asks why.
+- The tax invoice has a number and a total with VAT, and that total is what the Employer owes.
+- "Change" beside a figure under The money corrects it: what was asked for, the IPC, the tax invoice or money received.
+  A closed payment has "Reopen payment".
+- Money agreed on a claim is suggested for the next monthly statement, until the person says "It's in this statement".
 - A part payment keeps the payment open. Deductions such as retention are kept apart from work the Engineer refused.
   Refused work can be asked for again next month, disputed as an event, or accepted.
 - "Notice of suspension" and "Notice of termination" are always on a payment, under "If you aren't paid", and only
-  there. They're never suggested. The "?" beside each says when the contract allows it, or that it has no such
-  clause. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you
+  there. They're never suggested. The "?" beside each says where this payment stands, the notice the contract asks for, or that
+  it has no such clause, and that the clause can set other conditions first. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you
   mark one sent, a countdown runs from the confirmed notice period; a reply isn't a fix. If it isn't fixed by the end, a
   suspension says "You may now be able to suspend work" and a termination says to get legal advice. Threadline never says you
   can terminate.
@@ -117,6 +131,10 @@ Events
   Engineer's reply. It also asks "Did you become aware on" the date of the first record; changing that date moves the
   due dates counted from it. "Not needed" settles a step and can be undone or reopened, with the person's name and
   the date kept. When everything is settled, it asks "Close this event?".
+- When the Engineer replies to a claim, record the days and amount they agreed, in full or in part. Disputing the rest
+  keeps the claim open. Threadline doesn't track the dispute process: read the contract's clause and add its due date.
+- An event that reads like a monthly payment asks managers "Is this a payment, not an event?". Moving it takes its
+  records to that month and puts the empty event in the Bin.
 - "What's happened" holds only things that happened, newest first, tied together by the orange thread: emails, notes,
   documents sent and milestones, with who from or to. Due dates are in What's next and the Calendar. A record filed
   elsewhere too shows "Also in", with links. Private records show only to their owner, and drafts never appear.
