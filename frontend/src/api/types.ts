@@ -237,6 +237,8 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   references?: string[];
   // Set when the ID is a payment's file: the app opens that payment instead.
   payment_id?: string;
+  // What this event claims for, when it was opened from somewhere else.
+  came_from?: { kind: "payment"; title: string; link: string } | null;
 }
 
 export interface BinnedEvent {

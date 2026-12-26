@@ -74,6 +74,7 @@ export function EventDetailPage() {
       {error && <Failed error={error} />}
       <header className="record-header">
         <h1>{event.title}</h1>
+        {event.came_from && <p>Came from the <Link to={event.came_from.link}>{event.came_from.title}</Link></p>}
         {event.description && <p className="lede">{event.description}</p>}
         {!open && !binned && <p className="quiet">This event is closed.</p>}
         <References references={event.references} />

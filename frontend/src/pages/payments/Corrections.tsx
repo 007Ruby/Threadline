@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
 import type { PaymentDetail, TimelineEntry } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
@@ -61,7 +60,7 @@ function ReceiptChange({ payment, receipt, onDone }: { payment: PaymentDetail; r
   );
 }
 
-/** What the IPC certified and left out, with where any claim for it is. */
+/** What the IPC certified and left out, and what was decided about it. */
 function CertifiedFigures({ payment }: { payment: PaymentDetail }) {
   const money = useMoney();
   return (
@@ -72,8 +71,7 @@ function CertifiedFigures({ payment }: { payment: PaymentDetail }) {
         <div key={line.id}>
           <dt>
             Refused by the Engineer<Term name="refused" />
-            {line.decision !== "open" && line.decision !== "event" && <span className="quiet"> ({line.decision_label.toLowerCase()})</span>}
-            {line.decision === "event" && payment.event_id && <span className="quiet">, claimed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></span>}
+            {line.decision !== "open" && <span className="quiet"> ({line.decision === "event" ? "claimed" : line.decision_label.toLowerCase()})</span>}
           </dt>
           <dd>{money(line.amount)}</dd>
         </div>

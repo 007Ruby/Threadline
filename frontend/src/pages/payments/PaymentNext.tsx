@@ -95,7 +95,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           {step.kind === "refused" && (
             <>
               <button type="button" className="btn" onClick={() => refused("ask_later", "It'll be in next month's reminder.")}>Ask again next month</button>
-              <button type="button" className="btn" onClick={() => refused("event")}>Dispute it as an event</button>
+              <button type="button" className="btn" onClick={() => refused("event")}>Claim it</button>
               <button type="button" className="btn btn-quiet" onClick={() => refused("accepted", "Accepted.")}>Accept it</button>
             </>
           )}

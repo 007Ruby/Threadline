@@ -87,7 +87,9 @@ Payments
   money received to see its figures, and "Change" corrects them. A closed payment has "Reopen payment".
 - Money agreed on a claim is suggested for the next monthly statement, until the person says "It's in this statement".
 - A part payment keeps the payment open. Deductions such as retention are kept apart from work the Engineer refused.
-  Refused work can be asked for again next month, disputed as an event, or accepted.
+  Refused work can be asked for again next month, claimed or accepted. "Claim it" opens an event linked to the payment,
+  with its records already in it and a notice as the next step. The event says "Came from the October 2026 payment", and
+  the payment links to the event.
 - "Notice of suspension" and "Notice of termination" are always on a payment, under "If you aren't paid", and only
   there. They're never suggested. Picking one shows where this payment stands, the notice the contract asks for, or that
   it has no such clause, with a link, and that the clause can set other conditions first. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you

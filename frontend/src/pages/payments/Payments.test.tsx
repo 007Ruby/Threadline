@@ -143,9 +143,9 @@ test("the date moves when the Engineer received the statement later", async () =
   expect(api.sent(`POST ${P}/payments/o1/statement-received/`)).toEqual([{ received_on: "2026-11-16" }]);
 });
 
-test("refused work is asked again, disputed or accepted, and can be undone", async () => {
+test("refused work is asked again, claimed or accepted, and can be undone", async () => {
   const api = open(detail({ next: [next({ kind: "refused", title: "What do you want to do about the AED 930,000 refused?", line_id: "l1" })] }), { [`POST ${P}/payments/o1/refused/`]: {} });
-  expect(await screen.findByRole("button", { name: "Dispute it as an event" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Claim it" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Accept it" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/payments/o1/refused/`)).toEqual([{ line_id: "l1", decision: "accepted" }, { line_id: "l1", decision: "open" }]);

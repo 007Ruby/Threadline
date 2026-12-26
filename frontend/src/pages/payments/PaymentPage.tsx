@@ -84,6 +84,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
         <h1>{title}</h1>
         {payment.number && <p className="quiet">Statement and IPC No. {payment.number}</p>}
         {said && <p className="lede">{said}</p>}
+        {payment.event_id && <p>Refused work is claimed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></p>}
       </header>
       <div className="payment-steps"><ThreadSteps label="How far this payment has got" steps={steps(payment)} /></div>
       <PaymentNext payment={payment} />

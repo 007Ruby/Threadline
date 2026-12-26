@@ -39,10 +39,10 @@ test("the payment has no money section of its own", async () => {
   expect(screen.queryByRole("heading", { name: "The money" })).not.toBeInTheDocument();
 });
 
-test("the IPC shows what was certified and left out, and where the claim for it is", async () => {
+test("the IPC shows what was certified and left out, and what was claimed", async () => {
   const api = await openRow(/Milestone Certified/, { [`POST ${P}ipc/`]: payment });
   expect(screen.getByText("AED 830,000")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Refused work: October 2026 payment" })).toHaveAttribute("href", "/events/e9");
+  expect(screen.getByText("(claimed)")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Correct date" })).not.toBeInTheDocument(); // Its date is part of the IPC.
   await userEvent.click(screen.getByRole("button", { name: "Change the IPC" }));
   const amount = screen.getByLabelText("Amount certified");
