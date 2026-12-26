@@ -86,6 +86,50 @@ class ContractDate(ProjectOwnedModel):
         return None
 
 
+class DisputeRoute(ProjectOwnedModel):
+    """What a dispute goes through under this project's contract, in order. Contracts differ, so nothing is assumed.
+
+    "suggested" holds the AI's reading, with the clause it comes from. The other fields are set once a person accepts
+    it or a manager enters the steps by hand.
+    """
+
+    class Step(models.TextChoices):
+        NOTICE = "notice", "A written notice of dispute"
+        DECISION = "decision", "Someone decides it"
+        TALKS = "talks", "Talks to settle it"
+        FINAL = "final", "A final decision"
+
+    class Decider(models.TextChoices):
+        BOARD = "board", "A dispute board"
+        ADJUDICATOR = "adjudicator", "An adjudicator"
+        ENGINEER = "engineer", "The Engineer"
+        OTHER = "other", "Someone else"
+
+    class Final(models.TextChoices):
+        ARBITRATION = "arbitration", "Arbitration"
+        COURT = "court", "Court"
+
+    steps = models.JSONField(default=list, blank=True)
+    decider = models.CharField(max_length=20, choices=Decider.choices, blank=True)  # Only with a decision step.
+    final = models.CharField(max_length=20, choices=Final.choices, blank=True)  # Only with a final step.
+    # A copy, as on a contract date, so it survives a new contract version.
+    source_chunk = models.ForeignKey("contracts.ContractChunk", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    source_label = models.CharField(max_length=300, blank=True)
+    source_quote = models.TextField(blank=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    entered_by_hand = models.BooleanField(default=False)
+    # {"steps", "decider", "final", "chunk_id", "label", "quote", "reason"}
+    suggested = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project"], name="one_dispute_route_per_project")]
+
+    @property
+    def confirmed(self):
+        return self.confirmed_by_id is not None and bool(self.steps)
+
+
 class ContractReading(ProjectOwnedModel):
     """The latest time Threadline read the contract for its dates, so it's read once by itself and people can see how it went."""
 
