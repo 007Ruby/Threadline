@@ -108,7 +108,7 @@ def seed(user, project, events, noor):
     held = services.create_manual_item(user, project, "South laydown area still occupied", "SAMA's landscaping contractor is still in the south laydown area, "
                                        "which was due to us on Monday. Formwork deliveries for Building C have nowhere to go.", today - timedelta(days=6))
     services.file_item(user, held, [laydown])
-    suggestions.propose(laydown, T.NOTICE_NEEDED, sources=_source(held, 9), clause=_clause(project, NOTICE_28),
+    suggestions.propose(laydown, T.NOTICE_NEEDED, sources=_source(held, 11), clause=_clause(project, NOTICE_28),
                         ai_values={"aware_on": held.occurred_at.date().isoformat()}, payload={"cause": "employer", "entitlement": _clause(project, ACCESS)},
                         reason="The Employer hasn't given you this part of the Site, which holds up Building C.")
 

@@ -58,8 +58,7 @@ function Write({ payment }: { payment: PaymentDetail }) {
             <HelpTip label="Why can't I write a follow-up?">A follow-up replies to your statement or invoice email. File that email here from the Inbox first.</HelpTip>
           </span>
         )}
-        <LoadingButton type="button" className="btn" pending={start.isPending} onClick={() => write("notice")}>Notice</LoadingButton>
-        <Term name="notice" />
+        <span className="with-help"><LoadingButton type="button" className="btn" pending={start.isPending} onClick={() => write("notice")}>Notice</LoadingButton><Term name="notice" /></span>
         {start.isError && <Failed error={start.error} />}
       </div>
       <WarningNotices paymentId={payment.id} standing={standing(payment)} />
@@ -89,6 +88,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
       </div>
       <header className="record-header">
         <h1>{title}</h1>
+        {payment.number && <p className="quiet">Statement and IPC No. {payment.number}</p>}
         {said && <p className="lede">{said}</p>}
       </header>
       <div className="payment-steps"><ThreadSteps label="How far this payment has got" steps={steps(payment)} /></div>
