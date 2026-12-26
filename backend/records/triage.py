@@ -286,7 +286,7 @@ def _save(item, fields):
     return suggestion
 
 
-def _phishing_check(item):
+def phishing_check(item):
     detail = getattr(item, "email", None)
     if detail is None or detail.direction != "received":
         return ""
@@ -302,7 +302,7 @@ def suggest_placement(item, provider=None, relevant_only=False):
     """Suggest an existing event, a new event or Not relevant for one inbox item."""
     provider = provider or _available_provider()
     # Checked first: a phishing email can quote real project details to look like it belongs somewhere.
-    flagged = _phishing_check(item)
+    flagged = phishing_check(item)
     fields = (
         _from_thread(item) or (None if flagged else _from_references(item) or _from_payment(item))
         or _ask(item, provider, relevant_only) or _fallback(item, provider)
@@ -311,6 +311,13 @@ def suggest_placement(item, provider=None, relevant_only=False):
         fields = _never_an_event(item) or fields
     reason = flagged or fields.pop("phishing", "")
     if reason and not relevant_only:
-        _flag(item, reason)
-        fields = {"type": AISuggestion.Type.NOT_RELEVANT, "reason": f"Looks like phishing: {reason}"}
+        return set_aside(item, phishing=reason)
     return _save(item, fields)
+
+
+def set_aside(item, reason="", phishing=""):
+    """Put an email in Not relevant, saying why. One that looks like phishing carries a warning too."""
+    if phishing:
+        _flag(item, phishing)
+        reason = f"Looks like phishing: {phishing}"
+    return _save(item, {"type": AISuggestion.Type.NOT_RELEVANT, "reason": reason})
