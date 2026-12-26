@@ -76,3 +76,14 @@ def test_the_demo_has_a_due_date_waiting_for_confirmation(seeded):
 
     waiting = AISuggestion.objects.get(type="due_date", status="pending")
     assert waiting.event.title == "Late basement MEP drawings" and waiting.item.title == "Basement slab pour on hold"
+
+
+def test_ipc_5_is_a_late_payment_not_an_event(seeded):
+    """A payment is never an event, in the demo as in the app."""
+    from tracking import payments
+    from tracking.models import Payment
+
+    assert not Event.objects.filter(title__icontains="IPC").exists()
+    payment = Payment.objects.get(asked_amount=5400000)
+    assert payments.status(payment) == "Overdue" and payments.number(payment) == 5 and payments.unexplained(payment) == 0
+    assert payment.file.item_links.count() == 3 and payments.invoice_words(payment).startswith("tax invoice TI-0105")
