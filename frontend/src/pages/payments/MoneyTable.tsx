@@ -7,7 +7,7 @@ import { Failed } from "../../app/Status";
 import { dayLabel } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { useMoney } from "./money";
-import { IpcForm, MoneyInForm } from "./PaymentForms";
+import { InvoiceForm, IpcForm, MoneyInForm } from "./PaymentForms";
 import { recorded, usePaymentAction } from "./PaymentNext";
 
 /** What was asked for, and when the statement went out and arrived. */
@@ -39,6 +39,14 @@ function IpcChange({ payment, onDone }: { payment: PaymentDetail; onDone: () => 
   );
 }
 
+function InvoiceChange({ payment, onDone }: { payment: PaymentDetail; onDone: () => void }) {
+  const act = usePaymentAction(payment.id);
+  return (
+    <InvoiceForm start={{ on: payment.dates.invoice, number: payment.invoice?.number ?? "", amount: payment.invoice?.amount ?? null }} suggested={payment.invoice?.suggested ?? null}
+      certified={payment.certified} pending={act.isPending} error={act.error} onSave={({ on, ...invoice }) => act.mutate({ action: "invoice", body: { sent_on: on, ...invoice } }, { onSuccess: onDone })} />
+  );
+}
+
 function ReceiptChange({ payment, receipt, onDone }: { payment: PaymentDetail; receipt: NonNullable<PaymentDetail["receipts"]>[number]; onDone: () => void }) {
   const project = useProject();
   const change = useProjectMutation(project.id, ({ method, body }: { method: "PATCH" | "DELETE"; body?: unknown }) =>
@@ -58,7 +66,8 @@ export function MoneyTable({ payment }: { payment: PaymentDetail }) {
   const money = useMoney();
   const [open, setOpen] = useState("");
   if (!payment.dates.statement && payment.certified === null) return null;
-  const left = payment.certified === null ? 0 : payment.certified - payment.paid;
+  const left = payment.certified === null ? 0 : (payment.owed ?? payment.certified) - payment.paid;
+  const invoiced = payment.invoice?.amount ?? null;
   const close = () => setOpen("");
   const row = (key: string, label: ReactNode, value: string, form?: ReactNode, name?: string, total = false) => (
     <Fragment key={key}>
@@ -87,6 +96,12 @@ export function MoneyTable({ payment }: { payment: PaymentDetail }) {
             </>
           ), `− ${money(line.amount)}`))}
           {payment.certified !== null && row("certified", "Certified", money(payment.certified), <IpcChange payment={payment} onDone={close} />, "the IPC", true)}
+          {payment.dates.invoice && payment.certified !== null && (
+            <>
+              {invoiced !== null && invoiced > payment.certified && row("vat", "VAT", money(invoiced - payment.certified))}
+              {row("invoice", `Tax invoice${payment.invoice?.number ? ` ${payment.invoice.number}` : ""}`, invoiced === null ? "Amount not recorded" : money(invoiced), <InvoiceChange payment={payment} onDone={close} />, "the tax invoice", true)}
+            </>
+          )}
           {(payment.receipts ?? []).map((receipt) => row(receipt.id, `Received ${dayLabel(receipt.on)}`, money(receipt.amount), <ReceiptChange payment={payment} receipt={receipt} onDone={close} />, `the money received ${dayLabel(receipt.on)}`))}
           {payment.certified !== null && !payment.receipts?.length && row("none", "Received so far", money(payment.paid))}
           {left > 0 && row("left", "Still to come", money(left))}

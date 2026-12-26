@@ -645,6 +645,8 @@ export interface PaymentRow {
   asked: number | null;
   certified: number | null;
   paid: number;
+  // The tax invoice with its VAT, or the certified amount until there is one.
+  owed?: number | null;
   status: string;
   stage: "statement_due" | "waiting_ipc" | "tax_invoice" | "waiting_payment" | "paid";
   overdue: number;
@@ -660,6 +662,8 @@ export interface PaymentRow {
 export interface PaymentDetail extends PaymentRow {
   // When each step happened, or null while it hasn't.
   dates: { statement: string | null; statement_received: string | null; certified: string | null; invoice: string | null; paid: string | null };
+  // amount includes VAT, so it's what the Employer owes. suggested is where the form starts.
+  invoice?: { number: string; amount: number | null; suggested: number | null };
   invoice_not_needed: boolean;
   // The event disputing refused work, when there is one.
   event_title: string | null;

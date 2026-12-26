@@ -88,10 +88,12 @@ test("a payment shows how far it's got and where the money went", async () => {
 });
 
 test("the tax invoice is marked sent, or not needed with undo", async () => {
-  const api = open(detail({ next: [next()] }), { [`POST ${P}/payments/o1/invoice/`]: {}, [`POST ${P}/payments/o1/invoice-needed/`]: {} });
+  const api = open(detail({ invoice: { number: "", amount: null, suggested: 4116000 }, next: [next()] }), { [`POST ${P}/payments/o1/invoice/`]: {}, [`POST ${P}/payments/o1/invoice-needed/`]: {} });
   await userEvent.click(await screen.findByRole("button", { name: "I've sent it" }));
+  expect(screen.getByText("That's AED 3,920,000 certified plus AED 196,000 VAT. Change it if your invoice says something else.")).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Invoice number (optional)"), "TI-007");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(api.sent(`POST ${P}/payments/o1/invoice/`)).toEqual([{ sent_on: "2026-12-26" }]);
+  expect(api.sent(`POST ${P}/payments/o1/invoice/`)).toEqual([{ sent_on: "2026-12-26", number: "TI-007", amount: "4116000" }]);
   await userEvent.click(screen.getByRole("button", { name: "Not needed" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/payments/o1/invoice-needed/`)).toEqual([{ needed: false }, { needed: true }]);
