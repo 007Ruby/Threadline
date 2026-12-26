@@ -68,3 +68,24 @@ def test_every_clause_on_a_card_is_really_in_the_contract(seeded):
     assert len(clauses) >= 4
     for clause in clauses:
         assert quote_in(ContractChunk.objects.get(pk=clause["chunk_id"]).text, clause["quote"])
+
+
+def test_every_practice_period_is_in_the_contract(seeded):
+    """Nothing is made up: a number of days is quoted from the contract, and where it's silent the row says so."""
+    from records.quotes import quote_in, states_period
+
+    rows = list(ContractDate.objects.filter(project=seeded).select_related("source_chunk"))
+    for date in rows:
+        assert not date.entered_by_hand and date.target is None
+        if date.source_quote:
+            assert date.source_chunk and quote_in(date.source_chunk.text, date.source_quote), date.rule
+        if date.state == "period":
+            assert states_period(date.source_quote, date.period_days), date.rule
+    assert {date.rule for date in rows if date.state == "period"} == {"notice", "detailed_claim", "ipc", "payment", "suspension_notice"}
+
+
+def test_an_unanswered_question_is_ready_to_chase_but_not_late(seeded):
+    from tracking.today import today_for
+
+    row = next(row for row in today_for(seeded, seeded.owner)["items"] if row.get("event", {}).get("title", "").startswith("Hoarding"))
+    assert row["title"] == "Follow up on your RFI?" and not row["overdue"]

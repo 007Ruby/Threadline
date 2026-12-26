@@ -11,6 +11,8 @@ class ContractDate(ProjectOwnedModel):
 
     The confirmed fields are what due dates use. "suggested" holds the AI's reading of the contract, which a person
     agrees to or edits. A rule nobody has confirmed is never used to work out a date.
+
+    state is what the contract says. Where it gives no number, period_days can still hold a person's own target.
     """
 
     class State(models.TextChoices):
@@ -47,6 +49,34 @@ class ContractDate(ProjectOwnedModel):
     @property
     def confirmed(self):
         return self.confirmed_by_id is not None and bool(self.state)
+
+    @property
+    def entered_by(self):
+        """Who typed the period, or None when it's the AI's reading of the contract that someone accepted."""
+        if not (self.confirmed and self.entered_by_hand):
+            return None
+        return self.confirmed_by.display_name or self.confirmed_by.username
+
+    @property
+    def target(self):
+        """(days, basis) someone set for themselves where the contract gives no number. A guide, so never late."""
+        if self.confirmed and self.state != self.State.PERIOD and self.period_days:
+            return self.period_days, self.day_basis
+        return None
+
+    @property
+    def set_by(self):
+        return (self.confirmed_by.display_name or self.confirmed_by.username) if self.confirmed else None
+
+    @property
+    def clause(self):
+        """The clause behind the period, or None. For a typed period, the clause the AI read is there to compare."""
+        read = self.suggested if self.entered_by and not self.source_quote and self.suggested.get("quote") else None
+        if read:
+            return {"chunk_id": read.get("chunk_id"), "label": read.get("label", ""), "quote": read["quote"]}
+        if not (self.source_label or self.source_quote):
+            return None
+        return {"chunk_id": str(self.source_chunk_id) if self.source_chunk_id else None, "label": self.source_label, "quote": self.source_quote}
 
     @property
     def usable_period(self):
@@ -194,6 +224,8 @@ class SentRecord(ProjectOwnedModel):
     method = models.CharField(max_length=10, choices=Method.choices, default=Method.EMAIL)
     # The date the other side received it, when it's known. Some periods run from receipt.
     received_on = models.DateField(null=True, blank=True)
+    # The day someone chose to be reminded to chase a reply. It's a reminder, never a deadline.
+    chase_on = models.DateField(null=True, blank=True)
     publication = models.OneToOneField("drafting.Publication", null=True, blank=True, on_delete=models.SET_NULL, related_name="sent_record")
     # A sent email or uploaded letter that is this document. Its trail row is labelled rather than repeated.
     item = models.OneToOneField("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="sent_record")

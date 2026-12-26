@@ -94,3 +94,26 @@ def test_deductions_come_from_the_fixed_list(setup, user):
     payment = Payment.objects.create(project=setup, month=date(2026, 9, 1))
     response = api_client(user).post(url(setup, f"{payment.pk}/ipc/"), {"certified_on": "2026-10-20", "certified_amount": "1", "lines": [{"kind": "penalty", "amount": "5"}]}, format="json")
     assert response.status_code == 400
+
+
+def test_months_appear_when_the_contract_gives_no_deadline(project, user):
+    ContractDate.objects.create(project=project, rule="monthly_statement", state="no_fixed_period", confirmed_by=user)
+    assert [str(p.month) for p in payments.ensure_months(project, date(2026, 12, 3))] == ["2026-11-01", "2026-12-01"]
+    assert [str(p.month) for p in payments.ensure_months(project, date(2027, 1, 3))] == ["2027-01-01"]
+
+
+def test_months_follow_the_first_one_added_by_hand(project):
+    Payment.objects.create(project=project, month=date(2026, 11, 1))
+    assert [str(p.month) for p in payments.ensure_months(project, date(2026, 12, 3))] == ["2026-12-01"]
+
+
+def test_a_statement_with_no_deadline_is_ready_after_the_month_and_never_late(project, user, monkeypatch):
+    from tracking import whats_next
+
+    december = Payment.objects.create(project=project, month=date(2026, 12, 1))
+    monkeypatch.setattr(timezone, "localdate", lambda *args: date(2026, 12, 20))
+    [step] = whats_next.for_payment(december, user)["items"]
+    assert step["waiting"] and "can go once the month ends on 31 December" in step["text"]
+    monkeypatch.setattr(timezone, "localdate", lambda *args: date(2027, 3, 1))
+    [step] = whats_next.for_payment(december, user)["items"]
+    assert not step["waiting"] and step["due_date"] is None and payments.status(december) == "Statement not sent"

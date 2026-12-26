@@ -90,6 +90,10 @@ export interface DueWhy {
 }
 
 /** One thing in What's next. A card is a suggestion from an email; the rest are steps worked out by code. */
+/** A person's own date where the contract gives none. Never a deadline. */
+export interface Target { on: string; days: number; basis: string; by: string }
+/** Something sent that's waiting for a reply, and the day someone asked to be reminded. */
+export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
   kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment";
@@ -115,6 +119,9 @@ export interface NextStep {
   disputed?: boolean;
   aware_on?: string;
   follow_up_item_id?: string | null;
+  chase?: Chase | null;
+  reminded?: boolean;
+  target?: Target | null;
   rule?: string;
   // "Is this a payment, not an event?": the months it could move to, and the likeliest.
   choices?: { id: string; month: string }[];
@@ -564,6 +571,8 @@ export interface ContractDate extends ContractDateValues {
   confirmed_by: string | null;
   confirmed_at: string | null;
   entered_by_hand: boolean;
+  target?: { days: number; basis: string; by: string } | null;
+  can_target?: boolean;
   asked_by: string | null;
   asked_at: string | null;
   suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null }) | null;
@@ -705,5 +714,4 @@ export interface Payments {
   refused_total: number;
   // The most urgent thing on each payment that needs someone.
   next: (PaymentStep & { more: number })[];
-  statement_date_confirmed: boolean;
 }

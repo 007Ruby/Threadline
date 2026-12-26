@@ -91,3 +91,17 @@ def test_a_confirmed_rule_only_gains_a_suggested_change(contract, user):
 
 def test_an_ai_failure_stores_nothing(contract):
     assert suggest_contract_dates(contract, Scripted(AIServiceError("down"))) == 0
+
+
+def test_a_typed_period_gains_its_clause_once_the_contract_is_read(contract, user):
+    ContractDate.objects.create(project=contract, rule="notice", state="period", period_days=28, counted_from="aware", confirmed_by=user, entered_by_hand=True)
+    run(contract, notice(period_days=28))
+    date = stored(contract)
+    assert date.entered_by is None and date.clause["quote"] == QUOTE
+
+
+def test_a_typed_period_the_contract_disagrees_with_stays_typed(contract, user):
+    ContractDate.objects.create(project=contract, rule="notice", state="period", period_days=14, counted_from="aware", confirmed_by=user, entered_by_hand=True)
+    run(contract, notice())
+    date = stored(contract)
+    assert date.entered_by and date.period_days == 14 and date.clause["quote"] == QUOTE

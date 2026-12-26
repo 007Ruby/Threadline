@@ -14,9 +14,11 @@ def contract_date_data(date):
         "rule": date.rule, "label": rule.label, "status": contract_dates.status(date),
         "state": date.state or None, "period_days": date.period_days, "day_basis": date.day_basis,
         "counted_from": date.counted_from or rule.start, "counted_from_label": STARTS[date.counted_from or rule.start],
-        "clause": {"chunk_id": str(date.source_chunk_id) if date.source_chunk_id else None, "label": date.source_label, "quote": date.source_quote}
-        if (date.source_label or date.source_quote) else None,
+        "clause": date.clause,
         "confirmed_by": _person(date.confirmed_by), "confirmed_at": date.confirmed_at, "entered_by_hand": date.entered_by_hand,
+        # A person's own number of days, where the contract gives none.
+        "target": {"days": date.target[0], "basis": date.target[1], "by": date.set_by} if date.target else None,
+        "can_target": date.rule not in contract_dates.NO_TARGET,
         "asked_by": _person(date.asked_by), "asked_at": date.asked_at,
         "suggested": None,
     }

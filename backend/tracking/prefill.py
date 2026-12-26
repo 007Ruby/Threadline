@@ -115,9 +115,13 @@ def _save(project, values):
     date = contract_dates.row(project, values.pop("rule"))
     if date.confirmed and not contract_dates._differs(date, values):
         date.suggested = {}
+        if date.entered_by_hand and values.get("quote"):
+            # The contract says what someone typed, so from now on it's shown with its clause.
+            date.source_chunk_id, date.source_label, date.source_quote = values["chunk_id"], values["label"], values["quote"]
+            date.entered_by_hand = False
     else:
         date.suggested = values
-    date.save(update_fields=["suggested", "updated_at"])
+    date.save()
     record_audit(None, "contract_date.suggested", date, company=project.company, suggested=values)
 
 

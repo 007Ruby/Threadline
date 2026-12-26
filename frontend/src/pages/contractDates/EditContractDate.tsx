@@ -27,16 +27,17 @@ export function MovesList({ moves }: { moves: DueDateMove[] }) {
 /** A manager's own values for one rule. Only pickers and number boxes, so nothing typed goes to the AI. */
 export function EditContractDate({ date, onDone }: { date: ContractDate; onDone: () => void }) {
   const project = useProject();
+  const canTarget = date.can_target !== false;
   const [state, setState] = useState<ContractDateState>(date.state ?? date.suggested?.state ?? "period");
   const [days, setDays] = useState(String(date.period_days ?? date.suggested?.period_days ?? ""));
   const [basis, setBasis] = useState(date.day_basis);
   const [start, setStart] = useState(date.counted_from);
   const [moves, setMoves] = useState<DueDateMove[] | null>(null);
-  const values = { state, period_days: state === "period" ? Number(days) : null, day_basis: basis, counted_from: start };
+  const values = { state, period_days: state === "period" || (canTarget && days) ? Number(days) : null, day_basis: basis, counted_from: start };
   const path = projectPath(project.id, `contract-dates/${date.rule}/`);
   const preview = useProjectMutation(project.id, () => sendJson<{ moves: DueDateMove[] }>(`${path}?preview=1`, "PATCH", values));
   const save = useProjectMutation(project.id, () => sendJson(path, "PATCH", values));
-  const valid = state !== "period" || (Number(days) > 0 && Number(days) <= 3650);
+  const valid = (state !== "period" && !days) || (Number(days) > 0 && Number(days) <= 3650);
 
   const submit = () => {
     if (moves !== null) return save.mutate(undefined, { onSuccess: onDone });
@@ -50,16 +51,16 @@ export function EditContractDate({ date, onDone }: { date: ContractDate; onDone:
       <div className="row">
         <label className="field">
           What the contract says
-          <select value={state} onChange={(event) => { setState(event.target.value as ContractDateState); setMoves(null); }}>
+          <select value={state} onChange={(event) => { setState(event.target.value as ContractDateState); setDays(""); setMoves(null); }}>
             <option value="period">A fixed period</option>
             <option value="no_fixed_period">No fixed period</option>
             <option value="not_found">Not found in the contract</option>
           </select>
         </label>
-        {state === "period" && (
+        {(state === "period" || canTarget) && (
           <>
             <label className="field mini-field">
-              Days
+              {state === "period" ? "Days" : "Your own target, in days (optional)"}
               <input type="number" min={1} max={3650} value={days} onChange={(event) => { setDays(event.target.value); setMoves(null); }} />
             </label>
             <label className="field">
@@ -78,6 +79,11 @@ export function EditContractDate({ date, onDone }: { date: ContractDate; onDone:
           </>
         )}
       </div>
+      <p className="quiet small">
+        {state === "period" ? "Only choose this if the contract gives the number. Due dates are counted from it, and can be late."
+          : canTarget ? "A target is only your own reminder. It brings things up on Today, and never says late."
+          : "Read the clause before you act. Threadline won't count a date the contract doesn't give."}
+      </p>
       {moves !== null && <MovesList moves={moves} />}
       {(preview.isError || save.isError) && <Failed error={preview.error ?? save.error} />}
       <div className="row">

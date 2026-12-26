@@ -12,6 +12,7 @@ import { dayLabel, daysUntil, dueWords, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { ContractDateCheck } from "../contractDates/ContractDateCheck";
 import { KIND_NOUN } from "../drafting/DraftPage";
+import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
 import { ChangeDate, DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { sendReport } from "../reports/ReportForm";
 import { SuggestionCard } from "../today/SuggestionCard";
@@ -60,7 +61,7 @@ function IsPayment({ step, home }: { step: NextStep; home: string }) {
   );
 }
 
-type Panel = "" | "why" | "date" | "main" | "end" | "aware";
+type Panel = "" | ChasePanel | "why" | "date" | "main" | "end" | "aware";
 
 /** One step. home is where it belongs: "events/<id>" or "payments/<id>". */
 export function Step({ step, home, onClose }: { step: NextStep; home: string; onClose?: () => void }) {
@@ -99,12 +100,12 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   const late = Boolean(step.due_date && daysUntil(step.due_date) < 0);
   const noun = KIND_NOUN[(step.document ?? "claim") as keyof typeof KIND_NOUN];
   const progress = step.progress?.state ?? "new";
-  const followUp = late && step.follow_up_item_id && <Link className="btn btn-primary" to={`/?item=${step.follow_up_item_id}`}>Write a follow-up</Link>;
+  const chasing = Boolean(step.chase) && (late || step.reminded);
   const quiet = (label: string, next: Panel) => (
     <button type="button" className="btn btn-quiet" aria-expanded={panel === next} onClick={() => toggle(next)}>{label}</button>
   );
   const main = (label: string) => (
-    <button type="button" className={followUp ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{label}</button>
+    <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{label}</button>
   );
   const term = termFor(step);
   const actions = (
@@ -125,9 +126,10 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
           <button type="button" className="btn" onClick={() => issue("claim", { wants_claim: false }, "No claim needed. The notice stays on record.")}>No claim needed</button>
         </>
       )}
-      {followUp}
+      {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "outcome" && main(step.disputed ? "It's been decided" : "They've replied")}
       {step.kind === "answer" && main("It's answered")}
+      {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "aware" && <button type="button" className="btn" onClick={() => issue("aware", { on_date: step.aware_on })}>Yes</button>}
       {step.kind === "due" && <button type="button" className="btn btn-primary" onClick={() => deadline("done", `Done: ${step.title}`)}>Mark as done</button>}
       {step.kind === "close" && <button type="button" className="btn" onClick={onClose}>Yes, close it</button>}
@@ -141,6 +143,8 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   );
   return (
     <NextItem title={nextTitle(step)} text={step.text} late={late} holder={step.holder} help={term && <Term name={term} />} actions={actions}>
+      <OwnDates step={step} />
+      <ChasePanels step={step} panel={panel} onDone={() => setPanel("")} />
       {panel === "why" && step.why && <WhyDue why={step.why} deadlineId={step.deadline_id} />}
       {panel === "date" && step.deadline_id && <ChangeDate deadlineId={step.deadline_id} date={step.due_date!} counted={step.date_changed ? step.why?.due ?? null : null} onDone={() => setPanel("")} />}
       {panel === "aware" && <DateForm label="Became aware on" initial={step.aware_on ?? today} save="Save" pending={act.isPending} onSave={(day) => issue("aware", { on_date: day })} />}

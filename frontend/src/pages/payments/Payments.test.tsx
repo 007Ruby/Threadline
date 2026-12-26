@@ -40,7 +40,7 @@ function open(payment: PaymentDetail, extra: Record<string, unknown> = {}) {
   return api;
 }
 const list = (rows: PaymentRow[], steps: unknown[] = [], extra: Record<string, unknown> = {}, totals = { overdue_total: 2400000, refused_total: 930000 }) => {
-  const api = stubApi({ [`GET ${P}/payments/`]: { payments: rows, currency: "AED", next: steps, statement_date_confirmed: true, ...totals }, ...extra });
+  const api = stubApi({ [`GET ${P}/payments/`]: { payments: rows, currency: "AED", next: steps, ...totals }, ...extra });
   renderInProject(<PaymentsPage />, "/payments");
   return api;
 };
@@ -123,7 +123,7 @@ test("the IPC keeps deductions apart from refused work", async () => {
 });
 
 test("late money leads with a follow-up, and money received is recorded", async () => {
-  const api = open(detail({ next: [next({ kind: "money", subject: "AED 2,400,000", due_date: "2026-11-02", follow_up_item_id: "m1" })] }), { [`POST ${P}/payments/o1/received/`]: {} });
+  const api = open(detail({ next: [next({ kind: "money", subject: "AED 2,400,000", due_date: "2026-11-02", follow_up_item_id: "m1", chase: { sent_id: "s1", title: "Claim", sent_on: "2026-11-03", remind_on: null, target: null } })] }), { [`POST ${P}/payments/o1/received/`]: {} });
   expect(await screen.findByRole("heading", { name: "AED 2,400,000, 54 days late" })).toHaveClass("due-text");
   expect(screen.getByRole("link", { name: "Write a follow-up" })).toHaveAttribute("href", "/?item=m1");
   await userEvent.click(screen.getByRole("button", { name: "Record money received" }));

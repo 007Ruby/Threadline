@@ -13,7 +13,7 @@ from tracking.models import Issue, Payment, PaymentLine, PaymentReceipt
 
 class PaymentsView(ProjectAPIView):
     def get(self, request, project_id):
-        run_checks(self.project)  # Makes this month's payment once the statement date is confirmed.
+        run_checks(self.project)  # Makes this month's payment.
         rows = Payment.objects.filter(project=self.project).order_by("-month")
         data = [payments.data(p) for p in rows]
         return Response({
@@ -21,7 +21,6 @@ class PaymentsView(ProjectAPIView):
             "overdue_total": sum((row["overdue"] for row in data), payments.ZERO),
             "refused_total": sum((row["refused"] for row in data), payments.ZERO),
             "next": whats_next.for_payments(self.project, request.user),
-            "statement_date_confirmed": payments.contract_dates.for_due_date(self.project, "monthly_statement") is not None,
         })
 
     def post(self, request, project_id):

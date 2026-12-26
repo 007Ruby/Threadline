@@ -58,6 +58,15 @@ def set_received(actor, sent, received_on):
 
 
 @transaction.atomic
+def remind(actor, sent, on):
+    """Bring this up on Today from a day someone picks, for everyone on the project. None clears it."""
+    before, sent.chase_on = sent.chase_on, on
+    sent.save(update_fields=["chase_on", "updated_at"])
+    record_audit(actor, "document.remind", sent, on={"from": str(before) if before else None, "to": str(on) if on else None})
+    return sent
+
+
+@transaction.atomic
 def unmark(actor, sent):
     """Undo marking as sent: the due date it completed opens again."""
     deadline = sent.completed_deadline

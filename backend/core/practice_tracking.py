@@ -12,7 +12,8 @@ from django.utils import timezone
 from contracts.search import current_chunks
 from core.demo_data import DETAILED_42, NOTICE_28, PAYMENT_56
 from records import services
-from records.models import AISuggestion, Deadline, Event, Item
+from records.quotes import quote_in
+from records.models import AISuggestion, Event, Item
 from tracking import issues, milestones, payments, suggestions
 from tracking.checks import run_checks
 from tracking.models import ContractDate, ContractReading, Issue, Payment, PaymentLine, SentRecord
@@ -27,25 +28,32 @@ EXTRA_EVENTS = [
     "South laydown area not handed over (practice)", "Gate 4 detour, claim agreed (practice)",
 ]
 
-# (rule, state, days, counted from, quote in the contract or "", confirmed). Unconfirmed rows show "Check this".
+# The practice contract's own words, for the periods it sets.
+STATEMENT_MONTHLY = "submit a Statement in six copies to the Engineer after the end of each month"
+IPC_28 = "within 28 days after receiving a Statement"
+SUSPEND_21 = "after giving not less than 21 days' notice, suspend work"
+TERMINATE_14 = "The Contractor may terminate the Contract, after giving 14 days' notice"
+
+# (rule, state, days, counted from, quote in the contract or "", accepted). Every number is one the practice contract
+# gives. Where it's silent the row says so, as the AI's reading would, and nothing is made up.
 CONTRACT_DATES = [
     ("notice", "period", 28, "aware", NOTICE_28, True),
     ("detailed_claim", "period", 42, "aware", DETAILED_42, True),
-    ("interim_claims", "period", 30, "previous_claim", "", True),
-    ("final_claim", "period", 28, "effects_ended", "", True),
-    ("engineer_reply", "period", 42, "claim_received", "", True),
-    ("rfi_reply", "no_fixed_period", None, "rfi_sent", "", True),
-    ("monthly_statement", "period", 7, "month_end", "", True),
-    ("ipc", "period", 28, "statement_received", "", True),
+    ("interim_claims", "not_found", None, "previous_claim", "", True),
+    ("final_claim", "not_found", None, "effects_ended", "", True),
+    ("engineer_reply", "not_found", None, "claim_received", "", True),
+    ("rfi_reply", "not_found", None, "rfi_sent", "", True),
+    ("monthly_statement", "no_fixed_period", None, "month_end", STATEMENT_MONTHLY, True),
+    ("ipc", "period", 28, "statement_received", IPC_28, True),
     ("tax_invoice", "not_found", None, "ipc_certified", "", True),
     ("payment", "period", 56, "statement_received", PAYMENT_56, True),
-    ("suspension_notice", "period", 21, "notice_sent", "", True),
-    ("termination_notice", "period", 14, "notice_sent", "", False),
+    ("suspension_notice", "period", 21, "notice_sent", SUSPEND_21, True),
+    ("termination_notice", "period", 14, "notice_sent", TERMINATE_14, False),
 ]
 
 
 def _chunk(project, quote):
-    return current_chunks(project).filter(text__icontains=quote[:40]).first() if quote else None
+    return next((chunk for chunk in current_chunks(project) if quote_in(chunk.text, quote)), None) if quote else None
 
 
 def _clause(project, quote):
@@ -199,12 +207,11 @@ def seed(user, project, events, noor):
     issues.record_agreed(user, won, 6, "145000")
     issues.settle(user, won, Issue.Outcome.CLAIM_AGREED, today - timedelta(days=4))
 
-    # A question whose answer is late.
+    # A question nobody has answered. The contract sets no time for it, so it's never late, but it's time to chase it.
     waiting = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.QUESTION, started_by=user)
-    waiting.rfi = SentRecord.objects.create(project=project, event=practice, kind=SentRecord.Kind.RFI, title="RFI-29 footpath levels", sent_on=today - timedelta(days=40), marked_by=user)
+    waiting.rfi = SentRecord.objects.create(project=project, event=practice, kind=SentRecord.Kind.RFI, title="RFI-29 footpath levels", sent_on=today - timedelta(days=40),
+                                            chase_on=today, marked_by=user)
     waiting.save()
-    Deadline.objects.create(event=practice, issue=waiting, action="Reply to the RFI", start_date=today - timedelta(days=40), period_days=14,
-                            confirmed_by=user, contract_rule="rfi_reply")
     # Payments. IPC 7: certified short, with refused work and no tax invoice yet.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")
     _sent(noor, statement7, SentRecord.Kind.STATEMENT, payment=seven, title="Interim Statement No. 7")

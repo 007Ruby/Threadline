@@ -66,10 +66,15 @@ def explain(payment, rule):
     days, basis = period
     return {
         "due": calculate_due_date(start, days, basis), "start": start, "counted_from": counted_from,
-        "counted_from_label": STARTS[counted_from], "days": days, "basis": basis,
-        "clause": {"chunk_id": str(date.source_chunk_id) if date.source_chunk_id else None, "label": date.source_label,
-                   "quote": date.source_quote} if (date.source_label or date.source_quote) else None,
+        "counted_from_label": STARTS[counted_from], "days": days, "basis": basis, "entered_by": date.entered_by,
+        "clause": date.clause,
     }
+
+
+def start_of(payment, rule):
+    """The day a period counts from for this payment, or None while its clock hasn't started."""
+    date = ContractDate.objects.filter(project=payment.project, rule=rule).first()
+    return _starts(payment).get((date.counted_from if date else "") or USUAL_START[rule])
 
 
 def statement(payment):
@@ -143,7 +148,9 @@ def status(payment, today=None):
         return "Waiting for payment" if current == "waiting_payment" else "Certified, no tax invoice"
     if current == "waiting_ipc":
         return "IPC late" if due["ipc"] and due["ipc"] < today else "Waiting for the IPC"
-    return "Statement overdue" if due["statement"] and due["statement"] < today else "Statement due"
+    if due["statement"] is None:
+        return "Statement not sent"
+    return "Statement overdue" if due["statement"] < today else "Statement due"
 
 
 def overdue_amount(payment, today=None):
@@ -180,8 +187,12 @@ def refused_amount(payment):
 
 
 def ensure_months(project, today=None):
-    """Make this month's payment, and last month's, once the statement date is confirmed. Never twice."""
-    if contract_dates.for_due_date(project, "monthly_statement") is None:
+    """Make this month's payment, and last month's. Never twice.
+
+    It needs no deadline: only that the contract pays monthly, or that the project already has a payment.
+    """
+    monthly = ContractDate.objects.filter(project=project, rule="monthly_statement", confirmed_by__isnull=False).exclude(state__in=["", ContractDate.State.NOT_FOUND])
+    if not monthly.exists() and not Payment.objects.filter(project=project).exists():
         return []
     today = today or timezone.localdate()
     this = month_start(today)
@@ -257,6 +268,7 @@ def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=No
     payment.certified_on, payment.certified_amount = certified_on, _amount(certified_amount, "certified_amount")
     payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
     keep(actor, payment, item)
+    payment.sent_records.filter(kind=SentRecord.Kind.STATEMENT).update(chase_on=None)  # The reminder was for this IPC.
     # What someone already decided about refused work stays decided when another figure is corrected.
     decided = [(line.kind, line.amount, line.decision) for line in payment.lines.exclude(decision=PaymentLine.Decision.OPEN)]
     payment.lines.all().delete()
