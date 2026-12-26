@@ -31,7 +31,7 @@ class SuggestionActionView(ProjectAPIView):
         result = {}
         if action == "accept":
             ticked = request.data.get("ticked")
-            result = suggestions.accept(request.user, suggestion, ticked if isinstance(ticked, list) else None)
+            result = suggestions.accept(request.user, suggestion, ticked if isinstance(ticked, list) else None, request.data.get("form"))
         elif action == "edit":
             changes = request.data.get("values")
             if not isinstance(changes, dict):

@@ -291,7 +291,7 @@ def for_payment(payment, user, cards=None):
         cards = [c for c in payment_cards(payment.project, user) if c.payment_id == payment.pk or c.event_id == payment.file_id]
     answered = {ANSWERS.get(c.type) for c in cards}
     entries = [item(str(c.pk), "card", (data := suggestions.card(c, user))["title"], data["reason"], card=data, payment=payment_ref(payment),
-                    short=f"{_month(payment)}: {data['title'][0].lower()}{data['title'][1:]}") for c in cards]
+                    short=data["title"] if data["form"] else f"{_month(payment)}: {data['title'][0].lower()}{data['title'][1:]}") for c in cards]
     entries += [s for s in _payment_steps(payment) if s["kind"] not in answered]
     entries += list(_warning_steps(payment, user))
     entries += [{**e, "payment": payment_ref(payment), "short": e["title"]} for e in _loose_due_dates(payment.file, user, set())]

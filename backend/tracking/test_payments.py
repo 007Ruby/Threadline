@@ -46,7 +46,7 @@ def test_the_statement_email_moves_it_without_duplicating(setup, user, monkeypat
     run_checks(setup)
     card = AISuggestion.objects.get(type="statement_sent")
     assert card.payment.month == date(2026, 11, 1)
-    api_client(user).post(f"/api/projects/{setup.pk}/suggestions/{card.pk}/accept/", {}, format="json")
+    api_client(user).post(f"/api/projects/{setup.pk}/suggestions/{card.pk}/accept/", {"form": {"on": "2026-12-02", "amount": None}}, format="json")
     assert Payment.objects.filter(project=setup).count() == 2
     november = Payment.objects.get(month=date(2026, 11, 1))
     assert payments.stage(november) == "waiting_ipc"
