@@ -1,4 +1,5 @@
 """Issues on an event. Anyone on the project can move one on, settle it or reopen it, with their name kept."""
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -32,12 +33,20 @@ def event_issues(event):
 
 
 class IssueActionView(ProjectAPIView):
-    """POST issues/<id>/<action>/: aware, claim, settle, reopen, dispute, answer."""
+    """POST issues/<id>/<action>/: aware, claim, settle, reopen, dispute, agreed, answer.
 
+    settle, dispute and agreed can carry agreed_days and agreed_amount: what the Engineer agreed, in full or in part.
+    """
+
+    @transaction.atomic
     def post(self, request, project_id, issue_id, action):
         issue = get_object_or_404(Issue, pk=issue_id, project=self.project, event__binned_at__isnull=True)
         date = serializers.DateField(required=False, allow_null=True)
-        if action == "aware":
+        if action in ("settle", "dispute", "agreed") and ("agreed_days" in request.data or "agreed_amount" in request.data):
+            issues.record_agreed(request.user, issue, request.data.get("agreed_days"), request.data.get("agreed_amount"))
+        if action == "agreed":
+            pass  # Only what was agreed changes.
+        elif action == "aware":
             issues.confirm_aware(request.user, issue, serializers.DateField().run_validation(request.data.get("on_date")))
         elif action == "claim":
             wants = serializers.BooleanField().run_validation(request.data.get("wants_claim"))
