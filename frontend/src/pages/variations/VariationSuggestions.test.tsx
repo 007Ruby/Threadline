@@ -25,7 +25,7 @@ test("the Engineer's answer opens filled in from the email, and nothing's saved 
   renderInProject(<SuggestionCard card={card({})} />);
   expect(screen.getByRole("link", { name: "Rooftop plant move" })).toHaveAttribute("href", "/events/e1");
   await press("Check and record it");
-  expect(await screen.findByLabelText("What did they say?")).toHaveValue("less");
+  expect(await screen.findByRole("radio", { name: /^Agreed for less/ })).toBeChecked();
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(205000);
   await userEvent.clear(screen.getByLabelText("Extra days (optional)"));
   await userEvent.type(screen.getByLabelText("Extra days (optional)"), "3");

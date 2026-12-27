@@ -79,6 +79,8 @@ test("a notice is started here, or isn't needed", async () => {
 test("the Engineer's answer is recorded where it's waited for", async () => {
   const api = await show({ answer: null, agreed: { amount: null, days: null, on: null } }, [variationStep("reply", { holder: "engineer" })]);
   await press("They've answered");
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("radio", { name: /^Agreed, with/ }));
   await press("Save");
   expect(api.sent(`POST ${V}/answer/`)).toEqual([{ answer: "agreed", answered_on: "2026-12-26", amount: "310000", days: "9" }]);
 });
@@ -128,4 +130,39 @@ test("its details can be changed, and in writing is saved only when it changed",
   await press("Save");
   expect(api.sent(`PATCH ${V}/`)).toEqual([{ title: "Rooftop plant move again", reference: "EI-038", description: "Move the plant to Building C.", instructed_on: "2026-11-09" }]);
   expect(api.sent(`POST ${V}/in-writing/`)).toEqual([]);
+});
+
+test("when they say it isn't a variation, you claim it, keep talking or accept", async () => {
+  const none = { answer: "not_variation" as const, agreed: { amount: null, days: null, on: "2026-12-24" } };
+  const api = await show(none, [variationStep("not_variation")]);
+  expect(screen.getByText(/The Engineer says it isn't a variation\./)).toBeInTheDocument();
+  await press("Keep talking");
+  await press("Undo");
+  await press("Accept their answer");
+  await press("Claim it");
+  expect(api.sent(`POST ${V}/answer/`)).toEqual([{ answer: "discussing", answered_on: "2026-12-26" }, { answer: "not_variation", answered_on: "2026-12-24" }]);
+  expect(api.sent(`POST ${V}/accept-rest/`)).toEqual([{ accepted: true }]);
+  expect(api.sent(`POST ${V}/claim/`)).toEqual([{}]);
+});
+
+test("a cancelled change asks if it already cost you anything", async () => {
+  const api = await show({ answer: "cancelled", agreed: { amount: null, days: null, on: "2026-12-24" } }, [variationStep("cancelled")]);
+  await press("No, it didn't");
+  await press("Yes, claim it");
+  expect(api.sent(`POST ${V}/accept-rest/`)).toEqual([{ accepted: true }]);
+  expect(api.sent(`POST ${V}/claim/`)).toEqual([{}]);
+});
+
+test("while it's still being discussed, you can send a new price", async () => {
+  await show({ answer: null, stage: "answer" }, [variationStep("reply", { holder: "engineer", talking: true })]);
+  await press("Send a new price");
+  expect(screen.getByLabelText("Amount (optional)")).toHaveValue(310000);
+});
+
+test("an answer can come before you've sent a price", async () => {
+  const api = await show({ answer: null, stage: "price" }, [variationStep("price", { document: "price" })]);
+  await press("They've already answered");
+  await userEvent.click(screen.getByRole("radio", { name: /^Not going ahead/ }));
+  await press("Save");
+  expect(api.sent(`POST ${V}/answer/`)).toEqual([{ answer: "cancelled", answered_on: "2026-12-26", amount: "", days: "" }]);
 });
