@@ -23,8 +23,12 @@ DISPUTE = "Refused work: "  # How a claim opened from a payment starts. See paym
 ABOUT_VARIATION = re.compile(r"\b(?:variations?|change orders?|engineer'?s instruction|site instruction|(?:EI|SI|VO|VOR)\s*-?\s*\d+)\b", re.I)
 
 
+def reads_like_a_change(title):
+    return bool(ABOUT_VARIATION.search(title)) and not ABOUT_PAYMENT.search(title)
+
+
 def looks_like_variation(event):
-    return event.type != Event.Type.VARIATION and not event.stays_event and bool(ABOUT_VARIATION.search(event.title)) and not looks_like_payment(event)
+    return event.type != Event.Type.VARIATION and not event.stays_event and reads_like_a_change(event.title)
 
 
 def looks_like_payment(event):

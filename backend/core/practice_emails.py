@@ -3,7 +3,7 @@
 eval_triage sends these through the real intake and scores the AI against "expect":
 - {"type": "existing", "events": [...]}: an existing event, any of those listed.
 - {"type": "existing", "events": [...], "need": "all"}: every event listed. Finding some earns partial credit.
-- {"type": "new", "as": key, "title": ...}: a new event. The evaluation then creates it under that key.
+- {"type": "new", "as": key, "title": ..., "cause": ...}: a new event, and what caused it. The evaluation then creates it under that key.
 - {"type": "not_relevant"}.
 Keep the text the same as the guide, so the scores describe what a person sees in practice.
 """
@@ -35,24 +35,24 @@ EMAILS = [
      "body": "Dear Contracts Manager,\n\nUnder Clause 13 you are instructed to replace the specified 600 x 600 "
              "porcelain tiles in the ground-floor lobbies of Towers A and B with 20 mm honed Omani marble, as shown on "
              "drawing ID-410 rev B. Please submit your proposal under Sub-Clause 13.3.\n\n" + ENGINEER_SIGN,
-     "expect": {"type": "new", "as": "ei047", "title": "Lobby floor change (EI-047)"}},
+     "expect": {"type": "new", "as": "ei047", "title": "Lobby floor change (EI-047)", "cause": "variation"}},
     {"key": "E6", "subject": "Northern access road closed 10 to 14 December",
      "body": "Dear BuildCo team,\n\nSAMA will close the northern access road from Thursday 10 December to Monday 14 "
              "December for the Reem Gardens sales launch. All deliveries must use the southern gate during this "
              "period. Vehicles over 30 tonnes cannot use the southern route.\n\nRegards,\nKhalid Rahman, Development "
              "Director, SAMA Real Estate Development",
-     "expect": {"type": "new", "as": "access", "title": "Northern access road closure"}},
+     "expect": {"type": "new", "as": "access", "title": "Northern access road closure", "cause": "access_delay"}},
     {"key": "E7", "subject": "Rebar price increase from 1 January",
      "body": "Dear Customer,\n\nDue to higher billet costs, our prices for all rebar grades will rise by 12% for "
              "deliveries from 1 January. Orders confirmed in writing before 20 December will be supplied at the "
              "current price.\n\nSales team, Emirates Rebar Trading LLC",
-     "expect": {"type": "new", "as": "rebar", "title": "Rebar price increase"}},
+     "expect": {"type": "new", "as": "rebar", "title": "Rebar price increase", "cause": "other", "cause_name": "Price rise"}},
     {"key": "E8", "subject": "Level 12 transfer slab — still no reinforcement drawings",
      "body": "Hi,\n\nWe still haven't received the IFC reinforcement drawings for the Level 12 transfer slab in Tower "
              "B. We asked for them in RFI-112 three weeks ago. Formwork is up and the pour is planned in 10 days. "
              "Without the drawings we can't order or fix the steel, and the tower's structure stops after Level 12."
              "\n\nHamad, Site team",
-     "expect": {"type": "new", "as": "level12", "title": "Late Level 12 transfer slab drawings"}},
+     "expect": {"type": "new", "as": "level12", "title": "Late Level 12 transfer slab drawings", "cause": "information_delay"}},
     {"key": "E9", "subject": "Invoice INV-2291 — dewatering pump hire, Building D",
      "body": "Dear Sir/Madam,\n\nPlease find our invoice INV-2291 for two 6-inch submersible pumps and one settlement "
              "tank hired to the Building D site for 21 days at AED 2,400 a day: AED 50,400 plus VAT. Payment is due "

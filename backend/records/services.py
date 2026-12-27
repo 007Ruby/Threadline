@@ -121,13 +121,14 @@ def restore_item(actor, item):
 
 
 @transaction.atomic
-def update_event(actor, event, **fields):
+def update_event(actor, event, change=None, **fields):
+    """change is what's known when the event becomes a variation, as in create_event."""
     if "type" in fields and fields["type"] != Event.Type.OTHER:
         fields["type_name"] = ""  # Only Other has a name of its own, so the history shows it going.
     changes = _apply(event, fields)
     event.save()
     record_audit(actor, "event.updated", event, **changes)
-    _follow_change(actor, event)
+    _follow_change(actor, event, change)
     return event
 
 

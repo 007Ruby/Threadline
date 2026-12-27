@@ -140,7 +140,7 @@ def _file_as_expected(user, project, item, expect, events):
         services.mark_not_relevant(user, item)
         return
     if expect["type"] == "new":
-        events[expect["as"]] = services.create_event(user, project, title=expect["title"])
+        events[expect["as"]] = services.create_event(user, project, title=expect["title"], type=expect["cause"], type_name=expect.get("cause_name", ""))
         services.link_item(user, item, events[expect["as"]])
         return
     if expect.get("need") == "all":

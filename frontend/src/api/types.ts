@@ -22,12 +22,20 @@ export interface Member {
   role: "manager" | "member";
 }
 
+/** What caused an event. */
+export type EventType = "variation" | "access_delay" | "information_delay" | "site_conditions" | "other";
+
 export interface EventSummary {
   id: string;
   title: string;
   description: string;
+  // Empty only on an older event nobody has given one. type_name is what the person calls it, when it's Other.
+  type?: EventType | "";
+  type_name?: string;
   occurred_on: string | null;
   status: "open" | "closed";
+  // Where a variation is at, such as "Not agreed". Empty on other events.
+  where?: string;
   item_count: number;
   last_activity: string | null;
   next_due: string | null;
@@ -297,8 +305,13 @@ export interface Suggestion {
   occurred_on: string | null;
   // Every event an existing-event suggestion names, main one first. Meeting minutes can name several.
   events?: EventRef[];
-  // A new event that reads like a change to the work, so the form starts on Variation.
-  is_variation?: boolean;
+  // What caused a suggested new event, and the email's own words that show it. Empty when a person has to pick.
+  cause?: EventType | null;
+  cause_label?: string;
+  cause_name?: string;
+  cause_quote?: string;
+  // False when the email only reports a change that was said out loud.
+  in_writing?: boolean;
 }
 
 export interface EventRef {

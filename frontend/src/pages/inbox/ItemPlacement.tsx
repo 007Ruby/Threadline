@@ -82,7 +82,10 @@ function SuggestionNote({ suggestion }: { suggestion: Suggestion }) {
           ))}. {events.length > 1 ? "They're" : "It's"} ticked below.
         </p>
       ) : (
-        <p>Nothing you have fits. Suggested new {suggestion.is_variation ? "variation" : "event"}: <strong>{suggestion.title}</strong>.</p>
+        <>
+          <p>Nothing you have fits. Suggested new event: <strong>{suggestion.title}</strong>{suggestion.cause_label && ` · ${suggestion.cause_label}`}.</p>
+          {suggestion.cause_quote ? <p className="small">What caused it: <q>{suggestion.cause_quote}</q></p> : <p className="small">The email doesn't make the cause clear, so you'll be asked.</p>}
+        </>
       )}
       <p className="quiet small">{suggestion.reason}</p>
     </div>
@@ -280,7 +283,7 @@ export function ItemPlacement(props: {
           {ticked.length > 1 ? `File in ${ticked.length} places` : "File"}
         </LoadingButton>
         <Link className={suggestsNewEvent ? "btn btn-primary" : "btn"} to={`/events/new?item=${item.id}`}>
-          {suggestsNewEvent ? `Review suggested ${item.suggestion!.is_variation ? "variation" : "event"}` : "New event"}
+          {suggestsNewEvent ? "Review suggested event" : "New event"}
         </Link>
         <button type="button" className="btn btn-quiet" onClick={setItemAside}>Mark not relevant</button>
         {binButton && <span className="push-right">{binButton}</span>}
