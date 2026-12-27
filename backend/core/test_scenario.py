@@ -13,7 +13,7 @@ PART_I = "Part I — General Conditions of Contract"
 
 def scenario(**overrides):
     data = {
-        "EVENTS": [{"key": "e", "title": "Rain", "description": "Storm.", "days_ago": 3}],
+        "EVENTS": [{"key": "e", "title": "Rain", "description": "Storm.", "days_ago": 3, "type": "site_conditions"}],
         "EMAILS": [
             {"key": "a", "subject": "Notice", "body": "We give notice.", "from": "Me <{you}>", "to": "x@y.example",
              "direction": "sent", "days_ago": 2, "event": "e"},
