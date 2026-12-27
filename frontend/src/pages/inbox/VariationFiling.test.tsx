@@ -25,10 +25,11 @@ test("a suggested variation is made with its number, then ticked for the email",
   const api = await openForm();
   expect(screen.getByRole("radio", { name: /^Variation/ })).toBeChecked();
   expect(screen.getByRole("radio", { name: "Verbally" })).toBeChecked();
+  expect(screen.getByLabelText(/When were you told\?/)).toHaveValue("2026-12-14");
   expect(screen.getByRole("status")).toHaveTextContent("First step: confirm the instruction in writing.");
   expect(screen.getByLabelText("Its number (optional)")).toHaveValue("EI-044");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
-  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Podium waterproofing", description: "", occurred_on: "2026-12-14", type: "variation", reference: "EI-044", in_writing: false, suggestion_id: "s1" }]);
+  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Podium waterproofing", description: "", occurred_on: "2026-12-14", type: "variation", reference: "EI-044", in_writing: false, instructed_on: "2026-12-14", suggestion_id: "s1" }]);
   expect(await screen.findByText("At /?item=i1&event=e9")).toBeInTheDocument();
 });
 
@@ -36,5 +37,5 @@ test("the person can say something else caused it", async () => {
   const api = await openForm();
   await userEvent.click(screen.getByRole("radio", { name: /^Information delay/ }));
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
-  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Podium waterproofing", description: "", type: "information_delay", occurred_on: "2026-12-14", suggestion_id: "s1" }]);
+  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Podium waterproofing", description: "", type: "information_delay", occurred_on: "2026-12-14", aware_on: "2026-12-14", suggestion_id: "s1" }]);
 });

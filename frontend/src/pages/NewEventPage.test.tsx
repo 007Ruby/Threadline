@@ -51,7 +51,7 @@ test("a suggested event is filled in, editable, and returns to the inbox ready t
   await userEvent.type(screen.getByLabelText("Title"), "Groundwater, Building D");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(api.sent(`POST ${P}/events/`)).toEqual([
-    { title: "Groundwater, Building D", description: "Water at -4.2 m.", type: "site_conditions", occurred_on: "2026-11-27", suggestion_id: "s1" },
+    { title: "Groundwater, Building D", description: "Water at -4.2 m.", type: "site_conditions", occurred_on: "2026-11-27", aware_on: "2026-11-27", suggestion_id: "s1" },
   ]);
   expect(await screen.findByText("At /?item=a&event=e9")).toBeInTheDocument();
 });
@@ -90,4 +90,15 @@ test("when the email doesn't show the cause, nothing is chosen for you", async (
   expect(await screen.findByText("The email doesn't make this clear, so pick one.")).toBeInTheDocument();
   for (const choice of screen.getAllByRole("radio")) expect(choice).not.toBeChecked();
   expect(screen.getByRole("button", { name: "Save event" })).toBeDisabled();
+});
+
+test("the day you became aware starts from the earlier of the two dates, and can be changed", async () => {
+  const api = stubApi({ [`GET ${P}/items/a/`]: { ...SUGGESTED, suggestion: { ...SUGGESTED.suggestion, occurred_on: "2026-11-24" } }, [`POST ${P}/events/`]: { id: "e9" } });
+  renderAt("/events/new?item=a");
+  const aware = await screen.findByLabelText(/When did you become aware of it\?/);
+  expect(aware).toHaveValue("2026-11-24");
+  await userEvent.clear(aware);
+  await userEvent.type(aware, "2026-11-25");
+  await userEvent.click(screen.getByRole("button", { name: "Save event" }));
+  expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ aware_on: "2026-11-25", occurred_on: "2026-11-24" });
 });
