@@ -33,3 +33,7 @@ def test_a_change_is_kept_in_the_history(project, user):
     services.update_event(user, event, type="other", type_name="Utilities")
     entry = AuditLog.objects.get(action="event.updated")
     assert entry.before_after["type"] == {"from": "site_conditions", "to": "other"}
+
+
+def test_a_new_event_must_say_what_caused_it(manager_api, base):
+    assert "type" in manager_api.post(base, {"title": "Lobby stone"}, format="json").json()

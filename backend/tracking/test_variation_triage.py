@@ -1,5 +1,4 @@
 """Emails about a change to the work find their variation, or suggest a new one for a person to confirm."""
-import json
 from datetime import date
 
 import pytest
@@ -12,7 +11,6 @@ from records.intake import receive_email
 from records.models import AISuggestion
 from records.triage import suggest_placement
 from tracking import variations
-from tracking.models import Variation
 
 
 @pytest.fixture
@@ -48,20 +46,18 @@ def test_the_ai_can_name_a_variation_and_reads_what_is_recorded(project, user, m
     assert "[E1] Podium waterproofing: no description Podium waterproofing: Price not sent." in ai.prompts[0]
 
 
-def test_a_new_change_is_suggested_as_a_variation_for_a_person_to_confirm(project, user, mailbox):
-    item = email(mailbox, "Replace the lobby stone")
-    suggest_placement(item, Script(json.dumps({"decision": "new_variation", "title": "Lobby stone", "description": "Granite replaces marble.", "reason": "It changes the agreed stone."})))
-    [row] = [row for row in api_client(user).get(f"/api/projects/{project.pk}/items/").json() if row["id"] == str(item.pk)]
-    assert row["suggestion"]["is_variation"] is True and row["suggestion"]["title"] == "Lobby stone"
-    assert not Variation.objects.exists()  # Nothing is made until someone says so.
-
-
 def test_filing_under_it_counts_as_following_the_suggestion(project, user, mailbox):
     item = email(mailbox, "Replace the lobby stone")
-    suggestion = suggest_placement(item, Script({"decision": "new_variation", "title": "Lobby stone", "reason": "A change."}))
+    suggestion = suggest_placement(item, Script({"decision": "new_event", "type": "variation", "type_quote": "Replace the lobby stone", "title": "Lobby stone", "reason": "A change."}))
     client, base = api_client(user), f"/api/projects/{project.pk}/"
     made = client.post(base + "events/", {"title": "Lobby stone", "type": "variation", "suggestion_id": str(suggestion.pk)}, format="json").json()
     assert client.post(base + f"items/{item.pk}/link/", {"event_ids": [made["id"]]}, format="json").status_code == 200
     suggestion.refresh_from_db()
     assert suggestion.status == "accepted"
     assert [row["title"] for row in client.get(base + f"events/{made['id']}/").json()["timeline"]] == ["Replace the lobby stone"]
+
+
+def test_minutes_that_mention_several_things_are_left_to_the_ai(project, user, mailbox):
+    variation = variations.add(user, project, "Podium waterproofing", reference="EI-044")
+    minutes = email(mailbox, "Minutes of meeting 18", "Actions: price EI-044. Answer RFI-112. Review the IPC 7 deductions.")
+    assert AISuggestion.objects.get(item=minutes, status="pending").event != variation.event

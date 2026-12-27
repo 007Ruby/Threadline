@@ -17,6 +17,7 @@ const SUGGESTED: Item = {
   suggestion: {
     id: "s1", type: "new_event", reason: "Nothing fits.", event_id: null, event_title: null,
     title: "Unforeseen groundwater at Building D", description: "Water at -4.2 m.", occurred_on: "2026-11-27",
+    cause: "site_conditions", cause_label: "Site conditions", cause_name: "", cause_quote: "water standing at -4.2 m", in_writing: true,
   },
 };
 
@@ -43,11 +44,14 @@ test("a suggested event is filled in, editable, and returns to the inbox ready t
   expect(await screen.findByLabelText("Title")).toHaveValue("Unforeseen groundwater at Building D");
   expect(screen.getByLabelText("Description")).toHaveValue("Water at -4.2 m.");
   expect(screen.getByText(/The AI filled this in/)).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: /^Site conditions/ })).toBeChecked();
+  expect(screen.getByText("water standing at -4.2 m")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("First step: tell the Engineer what you found");
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), "Groundwater, Building D");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(api.sent(`POST ${P}/events/`)).toEqual([
-    { title: "Groundwater, Building D", description: "Water at -4.2 m.", occurred_on: "2026-11-27", suggestion_id: "s1" },
+    { title: "Groundwater, Building D", description: "Water at -4.2 m.", type: "site_conditions", occurred_on: "2026-11-27", suggestion_id: "s1" },
   ]);
   expect(await screen.findByText("At /?item=a&event=e9")).toBeInTheDocument();
 });
@@ -56,6 +60,7 @@ test("without a suggestion, the email's subject is the starting title", async ()
   const api = stubApi({ [`GET ${P}/items/a/`]: EMAIL, [`POST ${P}/events/`]: { id: "e9" } });
   renderAt("/events/new?item=a");
   expect(await screen.findByLabelText("Title")).toHaveValue("Groundwater in Building D excavation");
+  await userEvent.click(screen.getByRole("radio", { name: /^Site conditions/ }));
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(api.sent(`POST ${P}/events/`)[0]).not.toHaveProperty("suggestion_id");
 });
@@ -67,9 +72,22 @@ test("cancel goes back to the item", async () => {
 });
 
 test("a blank new event opens its own page after saving", async () => {
-  stubApi({ [`POST ${P}/events/`]: { id: "e9" } });
+  const api = stubApi({ [`POST ${P}/events/`]: { id: "e9" } });
   renderAt("/events/new");
   await userEvent.type(screen.getByLabelText("Title"), "Crane");
+  expect(screen.getByRole("button", { name: "Save event" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("radio", { name: /^Other/ }));
+  expect(screen.getByRole("button", { name: "Save event" })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText("What would you call it?"), "Plant breakdown");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(await screen.findByText("At /events/e9")).toBeInTheDocument();
+  expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ type: "other", type_name: "Plant breakdown" });
+});
+
+test("when the email doesn't show the cause, nothing is chosen for you", async () => {
+  stubApi({ [`GET ${P}/items/a/`]: { ...SUGGESTED, suggestion: { ...SUGGESTED.suggestion, cause: null, cause_label: "", cause_quote: "" } } });
+  renderAt("/events/new?item=a");
+  expect(await screen.findByText("The email doesn't make this clear, so pick one.")).toBeInTheDocument();
+  for (const choice of screen.getAllByRole("radio")) expect(choice).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Save event" })).toBeDisabled();
 });

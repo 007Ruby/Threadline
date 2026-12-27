@@ -63,7 +63,7 @@ def test_filing_elsewhere_rejects_it(manager_api, project, item, event, user):
 
 def test_a_suggested_new_event_becomes_the_event_it_was_created_as(manager_api, project, item, user):
     suggestion = suggest_placement(item, Scripted(decision="new_event", title="Groundwater", description="Hit water."))
-    response = manager_api.post(url(project, "events/"), {"title": "Groundwater at Building D", "suggestion_id": str(suggestion.pk)}, format="json")
+    response = manager_api.post(url(project, "events/"), {"title": "Groundwater at Building D", "type": "other", "suggestion_id": str(suggestion.pk)}, format="json")
     assert response.status_code == 201
     created = response.json()["id"]
     suggestion.refresh_from_db()
@@ -75,11 +75,11 @@ def test_a_suggested_new_event_becomes_the_event_it_was_created_as(manager_api, 
 
 def test_creating_from_a_suggestion_that_is_not_a_waiting_new_event_is_refused(manager_api, project, item, event, user):
     existing = suggest_placement(item, Scripted(decision="existing_event", event="E1"))
-    response = manager_api.post(url(project, "events/"), {"title": "x", "suggestion_id": str(existing.pk)}, format="json")
+    response = manager_api.post(url(project, "events/"), {"title": "x", "type": "other", "suggestion_id": str(existing.pk)}, format="json")
     assert response.status_code == 400
     decided = suggest_placement(item, Scripted(decision="new_event", title="y"))
     services.mark_not_relevant(user, item)
-    response = manager_api.post(url(project, "events/"), {"title": "x", "suggestion_id": str(decided.pk)}, format="json")
+    response = manager_api.post(url(project, "events/"), {"title": "x", "type": "other", "suggestion_id": str(decided.pk)}, format="json")
     assert response.status_code == 400
 
 
@@ -119,5 +119,5 @@ def test_the_inbox_loads_suggestions_without_a_query_per_item(manager_api, proje
 def test_suggestion_ids_from_other_projects_are_refused(manager_api, project, other_project):
     other_item = services.create_manual_item(other_project.owner, other_project, "Other", "", date(2026, 11, 25))
     foreign = AISuggestion.objects.create(project=other_project, item=other_item, type="new_event", payload={"title": "x"})
-    response = manager_api.post(url(project, "events/"), {"title": "x", "suggestion_id": str(foreign.pk)}, format="json")
+    response = manager_api.post(url(project, "events/"), {"title": "x", "type": "other", "suggestion_id": str(foreign.pk)}, format="json")
     assert response.status_code == 400

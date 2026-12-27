@@ -76,7 +76,7 @@ def test_malformed_event_id_is_a_validation_error(item, base, manager_api):
 
 
 def test_project_cannot_be_chosen_through_the_request(manager_api, base, project, other_project):
-    response = manager_api.post(f"{base}/events/", {"title": "E", "project": str(other_project.pk)}, format="json")
+    response = manager_api.post(f"{base}/events/", {"title": "E", "type": "other", "project": str(other_project.pk)}, format="json")
     assert response.status_code == 201
     assert Event.objects.get(title="E").project == project
 
