@@ -15,7 +15,8 @@ class EventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Event
-        fields = ["id", "title", "description", "type", "type_label", "type_name", "occurred_on", "status", "binned_at"]
+        fields = ["id", "title", "description", "type", "type_label", "type_name", "occurred_on", "aware_on", "notice_not_needed", "first_step_not_needed",
+                  "status", "binned_at"]
         read_only_fields = ["id", "binned_at"]
 
 
@@ -67,9 +68,10 @@ class EventCreateSerializer(EventSerializer):
     # What's known about a change to the work. Only used when the type is Variation.
     reference = serializers.CharField(max_length=50, required=False, allow_blank=True, write_only=True)
     in_writing = serializers.BooleanField(required=False, write_only=True)
+    instructed_on = serializers.DateField(required=False, allow_null=True, write_only=True)
 
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["suggestion_id", "reference", "in_writing"]
+        fields = EventSerializer.Meta.fields + ["suggestion_id", "reference", "in_writing", "instructed_on"]
 
 
 def _suggested_events(suggestion):

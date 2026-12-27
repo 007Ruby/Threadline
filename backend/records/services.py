@@ -67,7 +67,7 @@ def _follow_change(actor, event, change=None):
     if event.type == Event.Type.VARIATION:
         from tracking import variations  # Imported here: tracking builds on records.
 
-        variations.attach(actor, event, **(change or {}))
+        variations.attach(actor, event, **{"instructed_on": event.aware_on, **(change or {})})
 
 
 @transaction.atomic
@@ -125,6 +125,9 @@ def update_event(actor, event, change=None, **fields):
     """change is what's known when the event becomes a variation, as in create_event."""
     if "type" in fields and fields["type"] != Event.Type.OTHER:
         fields["type_name"] = ""  # Only Other has a name of its own, so the history shows it going.
+    if fields.get("type", event.type) != event.type:
+        # A new cause can bring back a notice or a first step that didn't matter before.
+        fields = {"notice_not_needed": False, "first_step_not_needed": False, **fields}
     changes = _apply(event, fields)
     event.save()
     record_audit(actor, "event.updated", event, **changes)

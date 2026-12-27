@@ -212,7 +212,17 @@ def for_event(event, user):
         if any(s["kind"] == "difference" for s in own):
             steps = [s for s in steps if s["kind"] != "want_claim"]
         steps += own
-    asked = {s.get("document") for s in steps}
+    from tracking import event_next  # It builds on this module too.
+
+    # A suggestion quotes the email that calls for it, so it shows in place of the plain step.
+    suggested = {c["type"] for c in cards}
+    early = [{**s, "short": None} for s in event_next.steps(event, user)]
+    if variation is None and T.NOTICE_NEEDED in suggested:
+        early = [s for s in early if s["kind"] != "protect"]
+    if T.RFI_NEEDED in suggested:
+        early = [s for s in early if s["kind"] != "first"]
+    steps += [s for s in early if not (s["kind"] in ("protect", "first") and s["document"] in says_sent)]
+    asked = {s.get("document") for s in steps if s["kind"] != "first"}
     # Once a notice or RFI is under way, the card that suggested it has done its job.
     cards = [c for c in cards if not (c["type"] in ("notice_needed", "late_answer_notice") and "notice" in asked)]
     entries = [

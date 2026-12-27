@@ -442,6 +442,11 @@ def dismiss(actor, suggestion, reason, done_on=None):
                               sent_on=done_on, event=suggestion.event)
     suggestion.status, suggestion.decided_by, suggestion.decided_at = AISuggestion.Status.REJECTED, actor, timezone.now()
     suggestion.dismiss_reason, suggestion.done_on = reason, done_on
+    turned_down = {T.NOTICE_NEEDED: "notice_not_needed", T.RFI_NEEDED: "first_step_not_needed"}.get(suggestion.type)
+    if turned_down and suggestion.event and reason != "already_done":
+        # The plain step says the same thing, so it goes too. "Ask me again" on the event brings it back.
+        setattr(suggestion.event, turned_down, True)
+        suggestion.event.save(update_fields=[turned_down, "updated_at"])
     suggestion.save(update_fields=["status", "decided_by", "decided_at", "dismiss_reason", "done_on"])
     record_audit(actor, "suggestion.dismissed", suggestion, reason=reason, done_on=str(done_on) if done_on else None)
     return suggestion

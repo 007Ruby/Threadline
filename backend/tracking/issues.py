@@ -85,11 +85,11 @@ def earliest_record_date(event):
 
 
 def first_aware(event):
-    """The starting guess for when you became aware: the day you were told to make a change, or the first record."""
+    """When you became aware: the day someone gave, the day you were told to make a change, or the first record's date."""
     from tracking import variations
 
     variation = variations.of(event)
-    return (variation.instructed_on if variation else None) or earliest_record_date(event)
+    return event.aware_on or (variation.instructed_on if variation else None) or earliest_record_date(event) or event.occurred_on
 
 
 def _due(issue, rule, action, start_key, start_date, actor=None, repeat=False):
@@ -164,6 +164,8 @@ def start(actor, event, kind, new=False, aware_on=None):
     issue = Issue.objects.create(project=event.project, event=event, kind=kind, started_by=actor,
                                  aware_on=(aware_on or first_aware(event)) if kind == Issue.Kind.NOTICE else None)
     record_audit(actor, "issue.started", issue, company=event.project.company, kind=kind)
+    if kind == Issue.Kind.NOTICE and aware_on is None and event.aware_on:
+        return confirm_aware(actor, issue, issue.aware_on)  # Someone already gave this day, so it isn't asked again.
     ensure_due_dates(issue, actor)
     return issue
 
