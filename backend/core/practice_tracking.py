@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from contracts.search import current_chunks
-from core import practice_disputes, practice_variations
+from core import practice_disputes, practice_paths, practice_variations
 from core.demo_data import DETAILED_42, NOTICE_28, PAYMENT_56
 from records import services
 from records.quotes import quote_in
@@ -31,6 +31,7 @@ EXTRA_EVENTS = [
     "Crane exclusion zone near the school, in dispute (practice)",
     "Road closed for utility works, claim rejected (practice)",
     *practice_variations.TITLES,
+    *practice_paths.FIRST_EVENTS,
 ]
 
 # The practice contract's own words, for the periods it sets.

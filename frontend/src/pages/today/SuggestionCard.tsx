@@ -23,7 +23,7 @@ const shown = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(val
 function useAct(card: Card) {
   const project = useProject();
   return useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) =>
-    sendJson<{ event_id?: string | null; item_id?: string | null; payment_id?: string | null }>(projectPath(project.id, `suggestions/${card.id}/${action}/`), "POST", body ?? {}),
+    sendJson<{ event_id?: string | null; item_id?: string | null; payment_id?: string | null; link?: string }>(projectPath(project.id, `suggestions/${card.id}/${action}/`), "POST", body ?? {}),
   );
 }
 
@@ -135,6 +135,8 @@ function VariationForm({ card }: { card: Card }) {
   return <AnswerForm {...props} asked={card.form!.asked ?? {}} />;
 }
 
+// Asked as a question, so the way out is "No".
+const YES_OR_NO = ["claim_rejected", "in_writing", "dispute_step", "type_change"];
 const FOR_VARIATIONS = ["variation_priced", "variation_answered"];
 
 /** One suggestion: what, why in a line, the main action, then Why?, changes and Not needed. On its own page (here), it doesn't name it. */
@@ -155,6 +157,8 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
         const draft = await sendJson<Draft>(projectPath(project.id, `events/${result.event_id}/drafts/`), "POST", { kind });
         navigate(`/drafts/${draft.id}`);
       }
+      // A reply is written from the email itself.
+      else if (result.link) navigate(result.link);
       // A payment follow-up answers the email being chased; other payment steps open the payment.
       else if (result.item_id) navigate(`/?item=${result.item_id}`);
       else if (result.payment_id) navigate(`/payments?payment=${result.payment_id}`);
@@ -200,7 +204,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
           )}
           {(card.sources.length > 0 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
           {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
-          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form || card.type === "claim_rejected" ? "No" : "Not needed"}</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form || YES_OR_NO.includes(card.type) ? "No" : "Not needed"}</button>
           {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}
         </div>
       )}

@@ -48,10 +48,13 @@ KINDS = {
     T.IPC_RECEIVED: Kind("Is this the IPC for %s?", "Check and record it", ai=False),
     T.PAYMENT_RECEIVED: Kind("Is this money for %s?", "Check and record it", ai=False),
     # The same for a variation: the price you sent, and the Engineer's answer to it.
-    T.VARIATION_PRICED: Kind("Is this your price for this change?", "Check and record it", ai=False),
-    T.VARIATION_ANSWERED: Kind("Is this the Engineer's answer on your price?", "Check and record it", ai=False),
+    T.VARIATION_PRICED: Kind("Is this your price for this change?", "Check and record it"),
+    T.VARIATION_ANSWERED: Kind("Is this the Engineer's answer on this change?", "Check and record it"),
+    T.IN_WRITING: Kind("Is this instruction in writing now?", "Yes, it is"),
     # The Engineer's reply to a claim. Saying yes only records it: what to do about it is asked next.
-    T.CLAIM_REJECTED: Kind("Did the Engineer reject this claim?", "Yes, record it", edits=("rejected_on",), ai=False),
+    T.CLAIM_REJECTED: Kind("Did the Engineer reject this claim?", "Yes, record it", edits=("rejected_on",)),
+    T.DETAILS_ASKED: Kind("They asked for more on your claim", "Write a reply"),
+    T.DISPUTE_STEP: Kind("Has your dispute moved on?", "Yes, record it", edits=("happened_on",)),
 }
 CARD_TYPES = list(KINDS)
 # The payment step each card is about, as tracking/reading.py names it, and the date its form asks for.
@@ -64,6 +67,10 @@ DOCUMENT_WORDS = {"notice": "notice", "claim": "claim", "interim_claim": "interi
 # "Is this now a variation?": the type a card offers, read in its title.
 NOW = {"variation": "now a variation", "access_delay": "an access delay", "information_delay": "an information delay",
        "site_conditions": "about site conditions", "other": "caused by something else"}
+
+# What a dispute card asks, for the step it has reached. The names are disputes.record's.
+DISPUTE_WORDS = {"raised": "Is this you raising the dispute?", "decided": "Is this the decision on your dispute?", "objected": "Is this your objection to the decision?",
+                 "final": "Has your dispute gone to its final step?"}
 
 DISMISS_REASONS = {
     "already_done": "Already done",
@@ -80,6 +87,7 @@ EDITS = {
     "sent_on": ("Date sent", "date"),
     "ended_on": ("When the effects ended", "date"),
     "rejected_on": ("Rejected on", "date"),
+    "happened_on": ("When it happened", "date"),
     "outcome": ("How it ended", "choice"),
 }
 
@@ -90,6 +98,8 @@ def _change_form(suggestion, item):
 
     found = read_change(item, answering=suggestion.type == T.VARIATION_ANSWERED)
     variation = suggestion.event.variation  # Agreeing starts from what was asked for.
+    if "answer" in suggestion.ai_values:
+        found["answer"] = suggestion.ai_values["answer"]  # The AI read the whole email. Empty when none clearly fits.
     return {"on": item.occurred_at.date().isoformat(), "lines": [], "asked": {"amount": variation.asked_amount, "days": variation.asked_days}, **found}
 
 
@@ -168,6 +178,8 @@ def card(suggestion, user):
         title = f"Has “{suggestion.issue.rfi.title}” been answered?"  # Names it, so it's clear wherever it's shown.
     if suggestion.type == T.TYPE_CHANGE:
         title = kind.title % NOW[suggestion.payload["to"]]
+    if suggestion.type == T.DISPUTE_STEP:
+        title = DISPUTE_WORDS[suggestion.payload["step"]]
     form = None
     if suggestion.type in PAYMENT_STEPS:
         title = kind.title % f"{suggestion.payment.month:%B}"
@@ -192,8 +204,10 @@ def showable(suggestion, user):
     """A card shows when it's pending, has a source the person can see, and isn't put off until later."""
     if suggestion.status != AISuggestion.Status.PENDING or suggestion.type not in KINDS:
         return False
-    if suggestion.type == T.TYPE_CHANGE and suggestion.event.type == suggestion.payload.get("to"):
-        return False  # Someone already changed it.
+    from tracking.suggest_checks import still_fits  # It builds on this module's neighbours.
+
+    if suggestion.event_id and not still_fits(suggestion):
+        return False  # Someone already recorded it.
     if suggestion.remind_at and suggestion.remind_at > timezone.localdate() and not KINDS[suggestion.type].deadline:
         return False
     return bool(visible_sources(suggestion, user)) or not suggestion.sources
@@ -232,6 +246,9 @@ def propose(event, type, *, sources, reason="", clause=None, issue=None, ai_valu
             open_card.sources += added
             open_card.evidence_ids = list({*open_card.evidence_ids, *[a["item_id"] for a in added]})
             open_card.save(update_fields=["sources", "evidence_ids"])
+        if ai_values and not open_card.ai_values:
+            open_card.ai_values = ai_values  # Code noticed the email first, and the AI has now read what it says.
+            open_card.save(update_fields=["ai_values"])
         return open_card
     decided = same.exclude(status=AISuggestion.Status.PENDING).first()
     new_evidence = ""
@@ -338,6 +355,16 @@ def accept(actor, suggestion, ticked=None, given=None):
         from tracking import disputes
 
         disputes.reject(actor, issue, _day(chosen.get("rejected_on"), first.occurred_at.date() if first else today))
+    elif t == T.IN_WRITING:
+        from tracking import variations
+
+        variations.set_in_writing(actor, event.variation, True)
+    elif t == T.DISPUTE_STEP:
+        from tracking import disputes
+
+        disputes.record(actor, issue, suggestion.payload["step"], _day(chosen.get("happened_on"), first.occurred_at.date() if first else today))
+    elif t == T.DETAILS_ASKED and first is not None:
+        result["link"] = f"/?item={first.pk}" if first.owner_id == actor.pk else link_to(first, suggestion)  # Your own email has "Draft response".
     elif t == T.TYPE_CHANGE:
         from records.services import update_event
 
@@ -420,6 +447,10 @@ def _apply_change(actor, suggestion, change):
     when = date.fromisoformat(change["proposed"])
     if change["field"] == "aware_on" and suggestion.issue:
         issues.confirm_aware(actor, suggestion.issue, when)
+    elif change["field"] == "aware_on":
+        from records.services import update_event
+
+        update_event(actor, suggestion.event, aware_on=when)  # No notice yet, so the event itself holds the day.
     elif change["field"] == "effects_ended_on" and suggestion.event:
         existing = milestones.current(suggestion.event, "effects_ended")
         if existing:

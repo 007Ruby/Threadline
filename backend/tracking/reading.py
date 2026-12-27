@@ -95,6 +95,9 @@ NO_TIME = re.compile(r"\bno\s+(?:extension|extra|additional)\s+(?:of\s+)?(?:time
 REFUSES = re.compile(r"\b(?:reject\w*|not\s+(?:agree\w*|accept\w*|approve\w*)|disagree\w*|cannot\s+(?:agree|accept|approve)|assess\w*|reduce\w*|instead)\b", re.I)
 AGREES = re.compile(r"\b(?:agree\w*|accept\w*|approve\w*)\b", re.I)
 
+NOT_VARIATION = re.compile(r"\bnot\s+(?:\w+\s+){0,4}variation\b", re.I)
+CANCELLED = re.compile(r"\b(?:not\s+(?:be\s+|to\s+)?(?:going\s+ahead|proceed\w*)|no\s+longer\s+required|cancel\w*|withdrawn)\b", re.I)
+
 
 def _only(found):
     """The one figure the email gives, with its sentence. Two different ones mean a person has to say which."""
@@ -111,6 +114,8 @@ def read_change(item, answering=False):
     answer = ""
     if answering:
         refusal, agreed = (next((s for s in sentences if pattern.search(s)), "") for pattern in (REFUSES, AGREES))
-        answer = Variation.Answer.LESS if refusal else Variation.Answer.AGREED if agreed else ""
-        quote = quote or refusal or agreed
+        refused, cancelled = (next((s for s in sentences if pattern.search(s)), "") for pattern in (NOT_VARIATION, CANCELLED))
+        found = [(Variation.Answer.CANCELLED, cancelled), (Variation.Answer.NOT_VARIATION, refused), (Variation.Answer.LESS, refusal), (Variation.Answer.AGREED, agreed)]
+        answer, said = next(((kind, sentence) for kind, sentence in found if sentence), ("", ""))
+        quote = quote or said
     return {"amount": str(amount) if amount is not None else None, "days": days, "quote": (quote or days_quote)[:300], "answer": answer}

@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from drafting.models import Draft, Publication
-from core import practice_clinic, practice_data as practice
+from core import practice_clinic, practice_data as practice, practice_paths
 from core.background import finish
 from core.practice_demo import deliver
 from core.practice_tracking import seed as seed_tracking
@@ -98,6 +98,7 @@ class Command(BaseCommand):
         scenario.load()
         # Contract dates, issues, payments and one card of every kind, so each can be tried by hand.
         seed_tracking(user, project, scenario.events, noor)
+        practice_paths.seed_first(user, project, mailbox)
         if every_step:
             practice_clinic.seed(user, noor)
         return deliver(user, project, mailbox, scenario.events, emails, colleague=theirs) if emails != "none" else 0
