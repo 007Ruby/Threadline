@@ -78,7 +78,7 @@ class Scenario:
         for spec in self.data.EVENTS:
             self.events[spec["key"]] = services.create_event(
                 self.user, self.project, title=spec["title"], description=spec["description"],
-                occurred_on=self.day(spec["days_ago"]),
+                occurred_on=self.day(spec["days_ago"]), type=spec["type"], type_name=spec.get("type_name", ""),
             )
 
     def load_payments(self):

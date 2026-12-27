@@ -30,7 +30,7 @@ COLLEAGUE = {"username": "noor", "password": "Practice-Noor-2026", "display_name
 EVENTS = [
     {
         "key": "groundwater",
-        "title": "Unforeseen groundwater at Building D",
+        "title": "Unforeseen groundwater at Building D", "type": "site_conditions",
         "description": (
             "Excavation for the Building D basement struck groundwater at -4.2 m, about 2.5 m higher than the "
             "Employer's geotechnical report shows. Dewatering was needed before work could continue."
@@ -39,13 +39,13 @@ EVENTS = [
     },
     {
         "key": "ei044",
-        "title": "Podium waterproofing change (EI-044)",
+        "title": "Podium waterproofing change (EI-044)", "type": "variation",
         "description": "The Engineer instructed a PVC membrane in place of the bituminous membrane on the podium deck.",
         "days_ago": 12,
     },
     {
         "key": "crane",
-        "title": "Tower crane TC-1 breakdown",
+        "title": "Tower crane TC-1 breakdown", "type": "other", "type_name": "Our own plant",
         "description": "TC-1's slewing gearbox failed. BuildCo's own crane, out of service while a gearbox is shipped.",
         "days_ago": 8,
     },

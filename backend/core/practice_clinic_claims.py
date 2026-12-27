@@ -5,12 +5,20 @@ from tracking import disputes, issues, milestones, sending
 from tracking.models import Issue
 
 K = Issue.Kind
+# What caused each one. The rest are Other.
+CAUSES = {
+    "Late access to the plant room": "access_delay", "Road works at the entrance": "access_delay", "Permit held up": "access_delay",
+    "Ceiling height unclear": "information_delay", "Floor levels don't match": "information_delay", "Door numbers missing": "information_delay",
+    "Water main burst": "site_conditions", "Heritage wall found": "site_conditions", "Basement flooding": "site_conditions", "Ground beam clash": "site_conditions",
+    "Design change to the lobby": "variation", "Extra fireproofing": "variation", "Drainage redesign": "variation",
+}
 
 
 def seed(user, project, ago):
     def event(title, shows, days):
         """An event with its first record, which is when you became aware."""
-        made = services.create_event(user, project, title=title, description=f"Practice: {shows}")
+        kind, _, name = CAUSES.get(title, "other: Outside our control").partition(": ")
+        made = services.create_event(user, project, title=title, description=f"Practice: {shows}", type=kind, type_name=name)
         services.file_item(user, services.create_manual_item(user, project, f"Site diary: {title.lower()}", f"{title}, recorded on site.", ago(days)), [made])
         return made
 

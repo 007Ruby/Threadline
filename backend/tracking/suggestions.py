@@ -41,6 +41,7 @@ KINDS = {
     T.OUT_OF_DATE: Kind("Threadline is out of date", "Update"),
     T.SETTLED_CHECK: Kind("Is this settled?", "Settle it", edits=("outcome",)),
     T.REOPEN_EVENT: Kind("Reopen this event?", "Reopen"),
+    T.TYPE_CHANGE: Kind("Is this %s?", "Yes, change it"),
     T.EFFECTS_ENDED: Kind("Have the effects ended?", "Record the end date", edits=("ended_on",)),
     # Payment cards open the form a person would fill in by hand, already filled in from the email.
     T.STATEMENT_SENT: Kind("Is this your %s statement?", "Check and record it", ai=False),
@@ -59,6 +60,10 @@ PAYMENT_STEPS = {T.STATEMENT_SENT: ("statement", "sent_on"), T.IPC_RECEIVED: ("i
 DOCUMENT_WORDS = {"notice": "notice", "claim": "claim", "interim_claim": "interim claim", "final_claim": "final claim", "rfi": "RFI",
                   "suspension": "notice of suspension", "termination": "notice of termination", "price": "price and time",
                   "confirmation": "confirmation of the instruction"}
+
+# "Is this now a variation?": the type a card offers, read in its title.
+NOW = {"variation": "now a variation", "access_delay": "an access delay", "information_delay": "an information delay",
+       "site_conditions": "about site conditions", "other": "caused by something else"}
 
 DISMISS_REASONS = {
     "already_done": "Already done",
@@ -161,6 +166,8 @@ def card(suggestion, user):
     title = f"Is this your {DOCUMENT_WORDS.get(document, 'document')}?" if document else kind.title
     if suggestion.type == T.RFI_ANSWERED and suggestion.issue and suggestion.issue.rfi:
         title = f"Has “{suggestion.issue.rfi.title}” been answered?"  # Names it, so it's clear wherever it's shown.
+    if suggestion.type == T.TYPE_CHANGE:
+        title = kind.title % NOW[suggestion.payload["to"]]
     form = None
     if suggestion.type in PAYMENT_STEPS:
         title = kind.title % f"{suggestion.payment.month:%B}"
@@ -185,6 +192,8 @@ def showable(suggestion, user):
     """A card shows when it's pending, has a source the person can see, and isn't put off until later."""
     if suggestion.status != AISuggestion.Status.PENDING or suggestion.type not in KINDS:
         return False
+    if suggestion.type == T.TYPE_CHANGE and suggestion.event.type == suggestion.payload.get("to"):
+        return False  # Someone already changed it.
     if suggestion.remind_at and suggestion.remind_at > timezone.localdate() and not KINDS[suggestion.type].deadline:
         return False
     return bool(visible_sources(suggestion, user)) or not suggestion.sources
@@ -329,6 +338,11 @@ def accept(actor, suggestion, ticked=None, given=None):
         from tracking import disputes
 
         disputes.reject(actor, issue, _day(chosen.get("rejected_on"), first.occurred_at.date() if first else today))
+    elif t == T.TYPE_CHANGE:
+        from records.services import update_event
+
+        # A variation counts from the day of the instruction, not from when the event began.
+        update_event(actor, event, change={"instructed_on": first.occurred_at.date()} if first else None, type=suggestion.payload["to"])
     elif t in FORM_ACTIONS:
         FORM_ACTIONS[t](actor, suggestion, first, given)
     elif t == T.REOPEN_EVENT:

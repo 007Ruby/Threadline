@@ -12,7 +12,7 @@ from tracking import issues, sending, suggestions, variations
 from tracking.models import SentRecord
 
 T = AISuggestion.Type
-TITLES = ["Door hardware, Building B", "Rooftop plant move", "Balcony screens", "Extra fire doors", "Basement lighting", "Handrail finish"]
+TITLES = ["Level 3 doors, drawings against specification", "Door hardware, Building B", "Rooftop plant move", "Balcony screens", "Extra fire doors", "Basement lighting", "Handrail finish"]
 
 
 def seed(user, project, events):
@@ -29,9 +29,6 @@ def seed(user, project, events):
         if told:
             record(variation, f"Engineer's Instruction {reference}", told, days)
         return variation
-
-    # EI-044 already has a notice. It's a change to the work, so its price and answer are followed beside that.
-    services.update_event(user, events["ei044"], type="variation")
 
     # Said on site, with nothing in writing yet.
     add("Door hardware, Building B", "", 1, in_writing=False, description="The Engineer asked for heavier door closers on Building B while walking the site.")
@@ -53,6 +50,15 @@ def seed(user, project, events):
     doors = add("Extra fire doors", "EI-035", 60, "Add two fire doors on Level 1 of Building A.")
     variations.record_price(user, doors, ago(52), "76000", 0)
     variations.record_answer(user, doors, "agreed", ago(30))
+
+    # The answer to a question changes the work, so a card asks whether it's now a variation.
+    doors3 = services.create_event(user, project, title=TITLES[0], type="information_delay", occurred_on=ago(12), description="The drawings show timber doors at Level 3 and the specification asks for steel.")
+    question = services.create_manual_item(user, project, "Level 3 doors don't match", "Drawing A-204 shows timber doors at Level 3, but the specification asks for steel. Which is right?", ago(12))
+    reply = services.create_manual_item(user, project, "Answer on the Level 3 doors", "Please change the Level 3 doors to steel, as the specification says.", ago(1))
+    for item in (question, reply):
+        services.file_item(user, item, [doors3])
+    suggestions.propose(doors3, T.TYPE_CHANGE, sources=[{"item_id": str(reply.pk), "quote": "Please change the Level 3 doors to steel"}], payload={"to": "variation"}, key="variation",
+                        reason="The answer changes the doors you priced, so it's a change to the work.")
 
     # Two questions about records that look like a step.
     lighting = add("Basement lighting", "EI-041", 16, "Change the basement lighting to motion sensors.")

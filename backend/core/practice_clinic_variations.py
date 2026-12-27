@@ -62,7 +62,7 @@ def seed(user, project, ago, paid, mailbox):
     # Emails nobody has sorted: a new variation the AI spotted, and one that could be for either project.
     told = _email(user, project, mailbox, "Site Instruction SI-12: hand wash basins", "Please move the hand wash basins in rooms 4 to 7 to the window side.", ago(1))
     AISuggestion.objects.create(project=project, item=told, type=AISuggestion.Type.NEW_EVENT, reason="It tells you to change the agreed work.", payload={
-        "title": "Hand wash basins moved", "description": "The basins in rooms 4 to 7 move to the window side.", "occurred_on": ago(1).isoformat(), "is_variation": True,
+        "title": "Hand wash basins moved", "description": "The basins in rooms 4 to 7 move to the window side.", "occurred_on": ago(1).isoformat(), "type": "variation", "type_quote": "Please move the hand wash basins", "in_writing": True,
     })
     unsure = _email(user, project, mailbox, "Access on Thursday", "Can your team give us access on Thursday morning?", ago(0))
     unsure.project_unsure = True

@@ -292,6 +292,8 @@ class AISuggestion(ProjectOwnedModel):
         VARIATION_PRICED = "variation_priced", "Price for a variation sent"
         VARIATION_ANSWERED = "variation_answered", "Variation answered"
         CLAIM_REJECTED = "claim_rejected", "Claim rejected"
+        # What caused the event turned out to be something else.
+        TYPE_CHANGE = "type_change", "Change the event's type"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
