@@ -13,11 +13,11 @@ pytestmark = pytest.mark.django_db
 TYPES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "types.ts"
 
 
-def kinds_in_the_app():
-    """Every kind of step the app can draw, read from its own list."""
+def kinds_in_the_app(payments=True):
+    """Every kind of step the app can draw, read from its own list. payments=False leaves out a payment's own."""
     found = re.findall(r'interface (?:Next|Payment)Step.*?\n  kind: ([^;]+);', TYPES.read_text(), re.S)
     assert len(found) == 2
-    return {kind for union in found for kind in re.findall(r'"(\w+)"', union)}
+    return {kind for union in (found if payments else found[:1]) for kind in re.findall(r'"(\w+)"', union)}
 
 
 def shown(project):
