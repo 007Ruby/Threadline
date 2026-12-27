@@ -25,10 +25,19 @@ class EventSummarySerializer(EventSerializer):
     next_due = serializers.DateField(read_only=True)
     next_due_id = serializers.UUIDField(read_only=True)
     suggestion_count = serializers.IntegerField(read_only=True)
+    where = serializers.SerializerMethodField()
+
+    def get_where(self, event):
+        """Where a variation is at, such as "Not agreed". Other events have no such steps."""
+        if event.type != Event.Type.VARIATION:
+            return ""
+        from tracking import variations  # Imported here: tracking builds on records.
+
+        return variations.status(event.variation)
 
     class Meta(EventSerializer.Meta):
         fields = EventSerializer.Meta.fields + [
-            "item_count", "last_activity", "next_due", "next_due_id", "suggestion_count",
+            "item_count", "last_activity", "next_due", "next_due_id", "suggestion_count", "where",
         ]
 
 
