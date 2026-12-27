@@ -16,6 +16,9 @@ T = AISuggestion.Type
 FIRST_EVENTS = ["Loading bay locked by the Employer's contractor", "Façade bracket drawing missing", "Old pipe found under Building A", "Stair nosing colour",
                 "Noise limits near the hospital, more asked for", "Late delivery slots, dispute being raised"]
 
+ANSWER_WORDS = {"agreed": "agreed", "less": "agreed for less", "not_variation": "not a variation, but do it anyway", "cancelled": "not going ahead",
+                "discussing": "still discussing it", "other": "something else", "": "not clear"}
+
 
 class Practice:
     """Makes events and emails on one practice project, counted back from today."""
@@ -70,7 +73,7 @@ class Practice:
         item = self.email(subject, body, days, event=event)
         self.card(event, T.VARIATION_ANSWERED, item, quote, reason, ai_values={"answer": answer})
 
-    def inbox(self, subject, body, days, quote="", reason="Nothing you have fits.", **found):
+    def inbox(self, subject, body, days, quote="", reason="It's about something new.", **found):
         """An unsorted email with the new event the AI suggests for it. quote shows the cause, and is empty when it isn't clear."""
         item = self.email(subject, body, days)
         AISuggestion.objects.create(project=self.project, item=item, type=T.NEW_EVENT, reason=reason, payload={
@@ -119,7 +122,7 @@ def seed_every_step(user, project, mailbox):
         ("Door closers", "SI-25", "Please get two more quotes for SI-25 before we look at it again.", "Please get two more quotes", "other", "They want something from you before they answer."),
         ("Ceiling fans", "SI-26", "Noted on SI-26. Let's keep an eye on the programme.", "Noted on SI-26", "", "They replied to your price, but it isn't clear what they decided."),
     ):
-        variation = p.change(title, f"an email looks like this answer: {answer or 'not clear'}.", 16, ref, price=("24000", 2, 12))
+        variation = p.change(title, f"an email looks like this answer: {ANSWER_WORDS[answer]}.", 16, ref, price=("24000", 2, 12))
         p.answer_card(variation.event, f"RE: {ref} {title.lower()}", body, 1, quote, answer, reason)
     changed = p.change("Wall protection rails", "the Engineer changed an answer you'd already recorded.", 30, "SI-27", price=("28000", 2, 26))
     variations.record_answer(user, changed, "not_variation", p.ago(15))

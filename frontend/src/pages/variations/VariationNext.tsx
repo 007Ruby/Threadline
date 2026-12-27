@@ -57,7 +57,7 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
         <button type="button" className="btn" onClick={() => void decide("in-writing", { in_writing: true }, "Marked as in writing.", { action: "in-writing", body: { in_writing: false } })}>It's in writing now</button>
       )}
       {step.talking && <button type="button" className="btn" aria-expanded={panel === "price"} onClick={() => toggle("price")}>Send a new price</button>}
-      {(step.kind === "price" || step.kind === "instruction") && <button type="button" className="btn btn-quiet" aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've already answered</button>}
+      {step.kind === "price" && <button type="button" className="btn btn-quiet" aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've already answered</button>}
       {step.kind === "reply" && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've answered</button>}
       {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "difference" && (

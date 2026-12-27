@@ -5,6 +5,7 @@ import type { EventType, Item } from "../api/types";
 import { LoadingButton } from "../app/LoadingButton";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
+import { toIso } from "../data/dates";
 import { sendJson } from "../lib/api";
 import { EVENT_TYPES } from "./event/types";
 
@@ -17,7 +18,7 @@ function prefill(item: Item | null) {
   return {
     title: suggestion?.title || (item?.title ?? ""), description: suggestion?.description ?? "", type: suggestion?.cause ?? ("" as const), name: suggestion?.cause_name ?? "",
     quote: suggestion?.cause_quote ?? "", inWriting: suggestion?.in_writing ?? true, reference: item?.title.match(NUMBERED)?.[0] ?? "",
-    occurredOn: suggestion?.occurred_on ?? item?.occurred_on ?? "", awareOn: [suggestion?.occurred_on, item?.occurred_on].filter(Boolean).sort()[0] ?? "", suggestionId: suggestion?.id ?? null,
+    occurredOn: suggestion?.occurred_on ?? item?.occurred_on ?? "", awareOn: [suggestion?.occurred_on, item?.occurred_on].filter(Boolean).sort()[0] ?? toIso(new Date()), suggestionId: suggestion?.id ?? null,
   };
 }
 
@@ -43,12 +44,12 @@ function NewForm({ item }: { item: Item | null }) {
   const [description, setDescription] = useState(start.description);
   const [awareOn, setAwareOn] = useState(start.awareOn);
   const told = type === "variation";
-  const ready = title.trim() && type && (type !== "other" || name.trim());
+  const ready = title.trim() && awareOn && type && (type !== "other" || name.trim());
   const create = useProjectMutation(project.id, () =>
     sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", {
-      title: title.trim(), description, type, occurred_on: start.occurredOn || awareOn || null,
+      title: title.trim(), description, type, occurred_on: start.occurredOn || awareOn,
       ...(type === "other" ? { type_name: name.trim() } : {}),
-      ...(told ? { reference: reference.trim(), in_writing: inWriting, instructed_on: awareOn || null } : { aware_on: awareOn || null }),
+      ...(told ? { reference: reference.trim(), in_writing: inWriting, instructed_on: awareOn } : { aware_on: awareOn }),
       ...(start.suggestionId ? { suggestion_id: start.suggestionId } : {}),
     }),
   );

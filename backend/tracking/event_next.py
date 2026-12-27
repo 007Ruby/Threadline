@@ -68,6 +68,8 @@ def _notice(event, user):
         variation = variations.of(event)
         why = SAID.get(variation.answer, "The Engineer hasn't agreed this yet.") if variation else f"You became aware of this on {day(aware)}." if aware else ""
         text = f"{why} {until} You don't have to claim later.".strip()
+        if aware is None:
+            text += " Say when you became aware, so its date can be counted."
     yield item(f"{event.pk}-protect", "protect", f"Protect your right to {what}", text, subject=f"Protect your right to {what},", short=f"{event.title}: give notice",
                due=due, why=why_date.of_notice(event), document="notice", progress=document(event, user, "notice"), aware_on=aware)
 
