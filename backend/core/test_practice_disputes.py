@@ -12,7 +12,7 @@ pytestmark = pytest.mark.django_db
 
 
 def disputed(project):
-    return Issue.objects.get(project=project, rejection_disputed=True)
+    return Issue.objects.get(project=project, rejection_disputed=True, event__title__contains="in dispute (practice)")
 
 
 def test_the_steps_are_the_contracts_own_words(seeded):  # noqa: F811

@@ -24,6 +24,8 @@ def said(monkeypatch, text, **kwargs):
     ("Accepted. Please reply within 14 days.", None, None, "agreed"),
     ("You asked for AED 310,000. We approve AED 205,000.", None, None, "agreed"),  # Two amounts: the person says which.
     ("Thank you, received.", None, None, ""),
+    ("The drains are in the specification, so this is not considered a variation. Please proceed.", None, None, "not_variation"),
+    ("The Employer has decided not to proceed with the canopy.", None, None, "cancelled"),
 ])
 def test_only_what_is_clear_is_filled_in(monkeypatch, text, amount, days, answer):
     found = said(monkeypatch, text, answering=True)
