@@ -4,7 +4,6 @@ import pytest
 from core.test_practice_tracking import seeded  # noqa: F401
 from tracking import variations, whats_next
 from tracking.models import Payment, Variation
-from tracking.variation_next import for_variation
 
 pytestmark = pytest.mark.django_db
 
@@ -12,16 +11,16 @@ pytestmark = pytest.mark.django_db
 def test_there_is_one_at_each_point(seeded):  # noqa: F811
     found = {v.title: v for v in Variation.objects.filter(project=seeded)}
     assert {title: variations.stage(v) for title, v in found.items()} == {
-        "Podium waterproofing": "price", "Door hardware, Building B": "verbal", "Rooftop plant move": "decide", "Balcony screens": "statement",
+        "Podium waterproofing change (EI-044)": "price", "Door hardware, Building B": "verbal", "Rooftop plant move": "decide", "Balcony screens": "statement",
         "Extra fire doors": "statement", "Basement lighting": "price", "Handrail finish": "answer",
     }
-    assert found["Podium waterproofing"].event.title == "Podium waterproofing change (EI-044)" and variations.claimed(found["Balcony screens"])
+    assert found["Podium waterproofing change (EI-044)"].reference == "EI-044" and variations.claimed(found["Balcony screens"])
 
 
 def test_both_cards_open_a_form_that_is_filled_in(seeded):  # noqa: F811
     forms = {}
     for title in ("Basement lighting", "Handrail finish"):
-        [step] = [s for s in for_variation(Variation.objects.get(project=seeded, title=title), seeded.owner)["items"] if s["kind"] == "card"]
+        [step] = [s for s in whats_next.for_event(Variation.objects.get(project=seeded, event__title=title).event, seeded.owner)["items"] if s["kind"] == "card"]
         forms[title] = step["card"]["form"]
     assert (forms["Basement lighting"]["amount"], forms["Basement lighting"]["days"]) == ("42500.00", 3)
     assert (forms["Handrail finish"]["answer"], forms["Handrail finish"]["days"]) == ("agreed", 2)

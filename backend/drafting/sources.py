@@ -87,11 +87,11 @@ def _recorded(event):
     """What code knows about where the draft belongs. The draft still cites the records themselves."""
     if event.is_payment:
         return _payment(event)
-    if event.is_variation:
-        from tracking import variations
+    from tracking import variations
 
-        return f"<variation>\n{variations.words(event.variation)}\n{event.variation.description}\n</variation>"
-    return f"<event>\n{event.title}: {event.description or 'no description'}\n</event>"
+    variation = variations.of(event)
+    said = f"\n<variation>\n{variations.words(variation)}\n</variation>" if variation else ""
+    return f"<event>\n{event.title}: {event.description or 'no description'}\n</event>{said}"
 
 
 def _payment(file):
@@ -124,7 +124,7 @@ def event_sources(draft, provider):
     sources.preface = _recorded(event)
     from tracking.linked_claims import source_of  # Imported here: tracking builds on records.
 
-    source = None if event.is_payment or event.is_variation else source_of(event)
+    source = None if event.is_payment else source_of(event)
     if source is not None:
         sources.preface += f"\n\nThis event was opened from:\n{_recorded(source.file)}"
     chosen = [key for key, item in sources.records.items() if str(item.pk) in required]

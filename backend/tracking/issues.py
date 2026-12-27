@@ -84,6 +84,14 @@ def earliest_record_date(event):
     return link.item.occurred_at.date() if link else None
 
 
+def first_aware(event):
+    """The starting guess for when you became aware: the day you were told to make a change, or the first record."""
+    from tracking import variations
+
+    variation = variations.of(event)
+    return (variation.instructed_on if variation else None) or earliest_record_date(event)
+
+
 def _due(issue, rule, action, start_key, start_date, actor=None, repeat=False):
     """Add the issue's due date for a rule, once (or again, for a repeating one), if the rule is confirmed."""
     if start_date is None or (not repeat and issue.deadlines.filter(contract_rule=rule).exists()):
@@ -154,7 +162,7 @@ def start(actor, event, kind, new=False, aware_on=None):
     if existing:
         return existing
     issue = Issue.objects.create(project=event.project, event=event, kind=kind, started_by=actor,
-                                 aware_on=(aware_on or earliest_record_date(event)) if kind == Issue.Kind.NOTICE else None)
+                                 aware_on=(aware_on or first_aware(event)) if kind == Issue.Kind.NOTICE else None)
     record_audit(actor, "issue.started", issue, company=event.project.company, kind=kind)
     ensure_due_dates(issue, actor)
     return issue
@@ -260,10 +268,9 @@ def on_sent(actor, sent):
     """Marking a document sent moves its issue on, starting the issue when there isn't one yet."""
     if sent.event is None:
         return
-    if sent.event.is_variation and sent.kind != SentRecord.Kind.RFI:
-        from tracking.variations import on_sent as variation_sent
+    from tracking.variations import on_sent as variation_sent
 
-        return variation_sent(actor, sent)  # Only a question is followed on a variation. Its claim is on an event.
+    variation_sent(actor, sent)  # A new price starts the wait for an answer again.
     if sent.event.is_payment and sent.kind not in WARNING_RULES:
         return  # A payment follows its own steps. Only suspension and termination notices are tracked on one.
     if sent.kind == SentRecord.Kind.NOTICE:

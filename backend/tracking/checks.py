@@ -49,21 +49,21 @@ PRICED = re.compile(r"\b(?:proposal|quotation|quote|price|pricing|cost)\b", re.I
 ANSWERED = re.compile(r"\b(?:agree\w*|accept\w*|approve\w*|reject\w*|assess\w*|disagree\w*)\b", re.I)
 
 
-def check_variation(file):
+def check_variation(variation):
     """A sent email that looks like the price, or a received one that looks like the Engineer's answer to it."""
     from tracking import variations
 
-    variation = file.variation
+    event = variation.event
     sent = variations.price(variation)
-    links = ItemEventLink.objects.filter(event=file, unlinked_at__isnull=True, item__sent_record__isnull=True).filter(link_shared())
+    links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True, item__sent_record__isnull=True).filter(link_shared())
     emails = links.exclude(item__email=None).select_related("item", "item__email").order_by("item__occurred_at")
     for item in [link.item for link in emails]:
         on, source = item.occurred_at.date(), [{"item_id": str(item.pk), "quote": ""}]
         if item.email.direction == EmailDetail.Direction.SENT:
             if sent is None and not variation.answer and PRICED.search(item.title):
-                suggestions.propose(file, T.VARIATION_PRICED, sources=source, reason="You sent this, and its subject mentions a price or a proposal.")
+                suggestions.propose(event, T.VARIATION_PRICED, sources=source, reason="You sent this, and its subject mentions a price or a proposal.")
         elif sent is not None and not variation.answer and on >= sent.sent_on and ANSWERED.search(f"{item.title}\n{item.body}"):
-            suggestions.propose(file, T.VARIATION_ANSWERED, sources=source, reason="It arrived after your price went out, and says something about agreeing it.")
+            suggestions.propose(event, T.VARIATION_ANSWERED, sources=source, reason="It arrived after your price went out, and says something about agreeing it.")
 
 
 REJECTS = re.compile(r"\b(?:reject\w*|not\s+(?:accept\w*|agree\w*|entitled)|no\s+entitlement|disallow\w*|disapprove\w*|cannot\s+(?:accept|agree))\b", re.I)
@@ -91,11 +91,14 @@ def check_rejection(event):
 
 def check_event(event):
     """What code can notice on one event."""
+    from tracking import variations
+
     if event.status == Event.Status.OPEN:
         check_unsent(event)
-        if event.is_variation:
-            check_variation(event)
-        elif not event.is_payment:  # Notices are only on events.
+        variation = variations.of(event)
+        if variation is not None:
+            check_variation(variation)
+        if not event.is_payment:  # Notices are only on events.
             check_notice(event)
             check_rejection(event)
 

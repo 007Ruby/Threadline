@@ -52,9 +52,12 @@ class ItemWriteSerializer(serializers.Serializer):
 class EventCreateSerializer(EventSerializer):
     # Set when the event comes from a suggested new event, so the suggestion is recorded as followed.
     suggestion_id = serializers.UUIDField(required=False, write_only=True)
+    # What's known about a change to the work. Only used when the type is Variation.
+    reference = serializers.CharField(max_length=50, required=False, allow_blank=True, write_only=True)
+    in_writing = serializers.BooleanField(required=False, write_only=True)
 
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["suggestion_id"]
+        fields = EventSerializer.Meta.fields + ["suggestion_id", "reference", "in_writing"]
 
 
 def _suggested_events(suggestion):

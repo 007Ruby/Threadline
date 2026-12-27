@@ -19,7 +19,7 @@ from projects.access import ProjectAPIView
 from records.models import Event, Item
 from records.selectors import visible_links
 from records.visibility import links_for_audience
-from tracking.models import Payment, Variation
+from tracking.models import Payment
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
@@ -36,8 +36,11 @@ def summary(draft):
     }
 
 
+FOR_A_CHANGE = (Draft.Kind.PRICE, Draft.Kind.CONFIRMATION)
+
+
 class StartSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI])
+    kind = serializers.ChoiceField(choices=[Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI, *FOR_A_CHANGE])
     # Optional records the document must use. Only the event's shared records, since others may read it.
     required_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list, max_length=20)
 
@@ -79,30 +82,8 @@ class PaymentDraftsView(ProjectAPIView):
         return Response(draft_data(draft, request.user), status=201)
 
 
-class VariationStartSerializer(serializers.Serializer):
-    """What can be written on a variation. Its notice and claim are on the event that claims for it."""
-
-    kind = serializers.ChoiceField(choices=[Draft.Kind.PRICE, Draft.Kind.CONFIRMATION, Draft.Kind.RFI])
-
-
-class VariationDraftsView(ProjectAPIView):
-    """Write a price, a confirmation of what you were told, or an RFI on a variation, and list your drafts there."""
-
-    def get_file(self, variation_id):
-        return get_object_or_404(Variation.objects.select_related("file"), pk=variation_id, project=self.project, file__binned_at__isnull=True).file
-
-    def get(self, request, project_id, variation_id):
-        return Response(own_drafts(request.user, self.get_file(variation_id)))
-
-    def post(self, request, project_id, variation_id):
-        serializer = VariationStartSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        draft = services.start_draft(request.user, serializer.validated_data["kind"], event=self.get_file(variation_id))
-        return Response(draft_data(draft, request.user), status=201)
-
-
 class EventDraftsView(ProjectAPIView):
-    """Write a claim or RFI on an event, and list your own."""
+    """Write a document on an event, and list your own. A price or a confirmation is only for a variation."""
 
     def get_event(self, event_id):
         return get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
@@ -115,6 +96,8 @@ class EventDraftsView(ProjectAPIView):
         serializer = StartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         event = self.get_event(event_id)
+        if serializer.validated_data["kind"] in FOR_A_CHANGE and event.type != Event.Type.VARIATION:
+            raise ValidationError({"kind": "Only a variation has this."})
         wanted = set(serializer.validated_data["required_item_ids"])
         shared = set(
             visible_links().filter(event=event).filter(links_for_audience()).filter(item_id__in=wanted).values_list("item_id", flat=True)
@@ -284,16 +267,6 @@ class PaymentPublishedView(PaymentDraftsView):
 
     def get(self, request, project_id, payment_id):
         file = self.get_payment(payment_id).file
-        return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, file)])
-
-
-class VariationPublishedView(VariationDraftsView):
-    """The same, on a variation."""
-
-    http_method_names = ["get", "options"]
-
-    def get(self, request, project_id, variation_id):
-        file = self.get_file(variation_id)
         return Response([publication_data(p, request.user, full=False) for p in publishing.published_for(self.project, file)])
 
 

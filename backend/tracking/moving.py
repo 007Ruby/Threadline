@@ -1,4 +1,4 @@
-"""Move an event that is really a monthly payment or a variation to its own page, with its emails.
+"""Move an event that is really a monthly payment to its own page, with its emails, and spot one that is really a variation.
 
 It can happen when an event was made before those pages existed, or an email was given an event of its own. A person
 always decides: some events are about a payment but are claims in their own right, and those stay.
@@ -11,9 +11,8 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records import services as record_services
-from records.models import Deadline, ItemEventLink
-from records.references import find_references
-from tracking.models import Issue, Payment, PaymentLine, Variation
+from records.models import Deadline, Event, ItemEventLink
+from tracking.models import Issue, Payment, PaymentLine
 from tracking.payments import number
 from tracking.reading import number_in
 
@@ -25,7 +24,7 @@ ABOUT_VARIATION = re.compile(r"\b(?:variations?|change orders?|engineer'?s instr
 
 
 def looks_like_variation(event):
-    return not event.stays_event and bool(ABOUT_VARIATION.search(event.title)) and not Variation.objects.filter(event=event).exists() and not looks_like_payment(event)
+    return event.type != Event.Type.VARIATION and not event.stays_event and bool(ABOUT_VARIATION.search(event.title)) and not looks_like_payment(event)
 
 
 def looks_like_payment(event):
@@ -69,35 +68,6 @@ def move_to_payment(actor, event, payment):
     record_services.bin_event(actor, event)
     record_audit(actor, "event.moved_to_payment", event, payment=str(payment.pk), records=moved)
     return payment
-
-
-def _join(actor, event, file):
-    """The event's records are filed under the file too, each as private or shared as it was."""
-    for link in ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).select_related("item"):
-        ItemEventLink.objects.get_or_create(item=link.item, event=file, unlinked_at=None, defaults={"linked_by": actor})
-
-
-@transaction.atomic
-def track_as_variation(actor, event):
-    """Follow the change on its own page. An event with a notice, claim or RFI stays, linked to it. An empty one goes to the Bin."""
-    from tracking import variations
-
-    if event.is_payment or event.is_variation or Variation.objects.filter(event=event).exists():
-        raise ValidationError({"detail": "This is already tracked."})
-    first = event.item_links.filter(unlinked_at__isnull=True, item__private=False).select_related("item").order_by("item__occurred_at").first()
-    named = [ref for ref in find_references(event.title) if ref.startswith(("EI-", "SI-", "VO-", "VOR-"))]
-    variation = variations.add(actor, event.project, event.title, reference=named[0] if named else "", description=event.description,
-                               instructed_on=event.occurred_on or (first.item.occurred_at.date() if first else None))
-    _join(actor, event, variation.file)
-    if blocker(event):
-        variation.event = event
-        variation.save()
-    else:
-        ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).update(unlinked_at=timezone.now())
-        event.deadlines.filter(status=Deadline.Status.OPEN).update(event=variation.file)  # Dates someone added still matter.
-        record_services.bin_event(actor, event)
-    record_audit(actor, "event.tracked_as_variation", event, variation=str(variation.pk), linked=variation.event_id is not None)
-    return variation
 
 
 def keep_as_event(actor, event):

@@ -1,6 +1,5 @@
 import re
 
-from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -29,6 +28,7 @@ from records.serializers import (
     ItemWriteSerializer,
     DuplicateSerializer, LinkSerializer, PrivacySerializer, UnlinkSerializer,
 )
+from tracking import variations
 from tracking.linked_claims import came_from
 from tracking.homes import reference
 from tracking.suggest_ai import refresh_event_suggestions
@@ -55,7 +55,8 @@ class EventListView(ProjectAPIView):
             ).first()
             if suggestion is None:
                 raise ValidationError({"suggestion_id": "This suggestion doesn't exist or was already decided."})
-        event = services.create_event(request.user, self.project, from_suggestion=suggestion, **data)
+        change = {key: data.pop(key) for key in ("reference", "in_writing") if key in data}
+        event = services.create_event(request.user, self.project, from_suggestion=suggestion, change=change, **data)
         return Response(EventSerializer(event).data, status=201)
 
 
@@ -74,9 +75,9 @@ class EventDetailView(ProjectAPIView):
         return get_object_or_404(events, pk=event_id)
 
     def get(self, request, project_id, event_id):
-        file = Event.files.filter(Q(is_payment=True) | Q(is_variation=True), project=self.project, pk=event_id).first()
+        file = Event.files.filter(is_payment=True, project=self.project, pk=event_id).first()
         if file is not None:
-            return Response(reference(file))  # The app opens the payment or variation instead.
+            return Response(reference(file))  # The app opens the payment instead.
         event = self.get_event(event_id, include_binned=True)
         return Response({
             **EventSerializer(event).data,
@@ -84,6 +85,7 @@ class EventDetailView(ProjectAPIView):
             "suggested_due_dates": selectors.due_date_suggestions(event, request.user),
             "references": selectors.event_references(event, request.user),
             "came_from": came_from(event),
+            "variation": variations.data(found) if (found := variations.of(event)) else None,
         })
 
     def patch(self, request, project_id, event_id):
@@ -101,8 +103,7 @@ class EventDetailView(ProjectAPIView):
 class EventRestoreView(EventDetailView):
     def post(self, request, project_id, event_id):
         require_manager(self)
-        # A variation goes to the Bin and back the same way, through its file.
-        event = get_object_or_404(Event.files, pk=event_id, project=self.project, binned_at__isnull=False)
+        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=False)
         return Response(EventSerializer(services.restore_event(request.user, event)).data)
 
 

@@ -6,9 +6,7 @@ import pytest
 from rest_framework.exceptions import ValidationError
 
 from records import services
-from records.models import Event
-from tracking import payments, variations
-from tracking.linked_claims import came_from
+from tracking import issues, payments, variations
 from tracking.models import ContractDate, Issue, Payment, SentRecord
 
 
@@ -24,7 +22,7 @@ def answered(user, variation, answer="less", amount="205000", days=0):
 
 def test_it_moves_on_with_what_is_recorded(user, project):
     found = variations.add(user, project, "Door hardware", instructed_on=date(2026, 12, 23), in_writing=False)
-    assert variations.stage(found) == "verbal" and found.file.milestones.get().kind == "instructed"
+    assert variations.stage(found) == "verbal" and found.event.milestones.get().kind == "instructed"
     variations.set_in_writing(user, found, True)
     assert variations.stage(found) == "price"
     variations.record_price(user, found, date(2026, 12, 24), "40000", 2)
@@ -49,21 +47,19 @@ def test_not_agreed_waits_for_a_decision(user, variation):
     assert variations.stage(variation) == "decide"
 
 
-def test_claiming_the_rest_opens_one_linked_event(user, variation):
+def test_claiming_the_rest_stays_on_the_same_event(user, variation):
     answered(user, variation)
-    event = variations.claim(user, variation)
-    assert variations.claim(user, variation) == event and event.title == "Rooftop plant move: claim"
-    assert event.issues.get().kind == Issue.Kind.NOTICE and event.issues.get().aware_on == date(2026, 12, 24)
-    assert came_from(event) == {"kind": "variation", "title": "Rooftop plant move", "link": f"/variations/{variation.pk}"}
-    assert variations.status(variation) == "Not agreed, claimed in an event"
-    services.bin_event(user, event)
-    variation.refresh_from_db()
-    assert variations.stage(variation) == "decide"
+    issue = variations.claim(user, variation)
+    assert variations.claim(user, variation) == issue and issue.event == variation.event
+    assert issue.kind == Issue.Kind.NOTICE and issue.wants_claim and issue.aware_on == date(2026, 11, 9)
+    assert variations.status(variation) == "Not agreed, and claimed" and variations.stage(variation) == "statement"
 
 
-def test_a_notice_before_any_answer_counts_from_the_instruction(user, variation):
-    event = variations.claim(user, variation)
-    assert event.issues.get().aware_on == date(2026, 11, 9) and variations.unanswered_notice(variation) is False
+def test_a_notice_alone_is_not_a_claim(user, variation):
+    issues.start(user, variation.event, Issue.Kind.NOTICE)
+    assert variations.unanswered_notice(variation) is False
+    answered(user, variation)
+    assert not variations.claimed(variation) and variations.stage(variation) == "decide"
 
 
 @pytest.mark.parametrize("settled", ["no days", "not needed", "agreed"])
@@ -82,8 +78,8 @@ def test_a_new_price_starts_the_wait_again_and_keeps_the_old_one(user, variation
     answered(user, variation)
     variations.record_price(user, variation, date(2026, 12, 26), "250000", 4)
     assert variations.stage(variation) == "answer" and variation.answer == "" and variation.asked_amount == 250000
-    assert variation.file.sent_records.filter(kind=SentRecord.Kind.PRICE).count() == 2
-    assert not variation.file.milestones.filter(kind="variation_less", undone_at__isnull=True).exists()
+    assert variation.event.sent_records.filter(kind=SentRecord.Kind.PRICE).count() == 2
+    assert not variation.event.milestones.filter(kind="variation_less", undone_at__isnull=True).exists()
 
 
 def test_agreed_money_goes_in_the_next_statement_only(user, project, variation):
@@ -105,7 +101,7 @@ def test_what_was_recorded_can_be_corrected(user, variation):
     variations.change_price(user, variation, date(2026, 11, 13), "300000", "8")
     assert variations.price(variation).sent_on == date(2026, 11, 13) and variation.asked_days == 8
     variations.change(user, variation, instructed_on=date(2026, 11, 8), title="Rooftop plant and duct move")
-    assert Event.files.get(pk=variation.file_id).title == "Rooftop plant and duct move"
+    assert variation.event.title == "Rooftop plant and duct move"
     for wrong in ({"days": "two"}, {"amount": "-5"}):
         with pytest.raises(ValidationError):
             variations.change_price(user, variation, date(2026, 11, 13), **wrong)
@@ -119,10 +115,9 @@ def test_dates_come_only_from_confirmed_contract_dates(user, project, variation)
 
 
 def test_closing_can_be_undone(user, variation):
-    variations.set_closed(user, variation, True)
-    assert variations.stage(variation) == "closed" and Event.files.get(pk=variation.file_id).status == "closed"
-    assert list(variations.for_filing(variation.project)) == []
-    variations.set_closed(user, variation, False)
+    services.update_event(user, variation.event, status="closed")
+    assert variations.stage(variation) == "closed" and list(variations.for_filing(variation.project)) == []
+    services.update_event(user, variation.event, status="open")
     assert variations.stage(variation) == "price"
 
 

@@ -66,11 +66,9 @@ def _claim_stage(event):
 
 
 def _followed(event):
-    """The documents whose replies and dates are followed here. A price is followed by the variation's own steps."""
+    """The documents whose replies and dates are followed as an issue. A price is followed by the variation's own steps."""
     if event.is_payment:
         return (Draft.Kind.SUSPENSION, Draft.Kind.TERMINATION)
-    if event.is_variation:
-        return (Draft.Kind.RFI,)
     return (Draft.Kind.NOTICE, Draft.Kind.CLAIM, Draft.Kind.RFI)
 
 

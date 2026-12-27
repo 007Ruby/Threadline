@@ -13,6 +13,7 @@ from tracking.models import EVENT_MILESTONES, PAYMENT_CHOICES, Milestone, Paymen
 
 K = SentRecord.Kind
 EVENT_KINDS = [K.NOTICE, K.CLAIM, K.INTERIM_CLAIM, K.FINAL_CLAIM, K.RFI, K.RESPONSE]
+VARIATION_KINDS = [K.PRICE, K.CONFIRMATION]  # As well as an event's own.
 PAYMENT_KINDS = [K.STATEMENT, K.INVOICE, K.RESPONSE, K.SUSPENSION, K.TERMINATION]
 
 
@@ -33,7 +34,8 @@ def sent_data(sent):
 
 
 class EventSentView(ProjectAPIView):
-    kinds = EVENT_KINDS
+    def kinds(self, event):
+        return EVENT_KINDS + (VARIATION_KINDS if event.type == Event.Type.VARIATION else [])
 
     def get_event(self, event_id):
         return get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
@@ -55,7 +57,7 @@ class EventSentView(ProjectAPIView):
                 item = get_object_or_404(visible_items(request.user, self.project), pk=data["item_id"])
             if "kind" not in data:
                 raise serializers.ValidationError({"kind": "Say what kind of document it was."})
-            if data["kind"] not in self.kinds:
+            if data["kind"] not in self.kinds(event):
                 raise serializers.ValidationError({"kind": "That kind of document doesn't belong here."})
             kind, title = data["kind"], data.get("title") or (item.title if item else "")
             if not title:
@@ -70,7 +72,8 @@ class EventSentView(ProjectAPIView):
 class PaymentSentView(EventSentView):
     """The same, for a payment's documents."""
 
-    kinds = PAYMENT_KINDS
+    def kinds(self, event):
+        return PAYMENT_KINDS
 
     def get_event(self, payment_id):
         return get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project).file

@@ -178,6 +178,13 @@ def _agreed(issue):
                        "asked_for_in": payment_ref(issue.asked_for_in) if issue.asked_for_in else None}}
 
 
+def _finished(event, variation, found, open_issues):
+    """Whether closing is worth suggesting. A variation is finished once its answer is dealt with and any money is asked for."""
+    if open_issues or event.status != "open":
+        return False
+    return variations.stage(variation) == "finish" if variation else bool(found)
+
+
 def for_event(event, user):
     """The event's list, most urgent first, with what's settled so it can be reopened."""
     if event.binned_at is not None:
@@ -195,6 +202,16 @@ def for_event(event, user):
     # "Did the Engineer reject this claim?" answers "Waiting for the Engineer's reply" too.
     rejected = {s["issue_id"] for s in cards if s["type"] == T.CLAIM_REJECTED}
     steps = [s for s in steps if not (s["kind"] == "outcome" and s["issue_id"] in rejected)]
+    variation = variations.of(event)
+    if variation is not None:
+        from tracking import variation_next  # It builds on this module.
+
+        # A question about an email replaces the step it answers, and "What now?" also asks whether to claim.
+        answered = {variation_next.ANSWERS.get(c["type"]) for c in cards}
+        own = [{**s, "short": None} for s in variation_next.steps(variation, user) if s["kind"] not in answered]
+        if any(s["kind"] == "difference" for s in own):
+            steps = [s for s in steps if s["kind"] != "want_claim"]
+        steps += own
     asked = {s.get("document") for s in steps}
     # Once a notice or RFI is under way, the card that suggested it has done its job.
     cards = [c for c in cards if not (c["type"] in ("notice_needed", "late_answer_notice") and "notice" in asked)]
@@ -202,7 +219,7 @@ def for_event(event, user):
         item(c["id"], "card", c["title"], c["reason"], due=c["due_date"], card=c) for c in cards
     ] + steps + list(_loose_due_dates(event, user, asked | ({"claim"} if any(s["kind"] == "want_claim" for s in steps) else set())))
     rule = next((r for r in (issues.rule_needed(i) for i in open_issues) if r), None)
-    if rule:
+    if rule and not any(s["kind"] == "contract_date" and s["rule"] == rule for s in steps):
         entries.append(item(f"rule-{rule}", "contract_date", "", rule=rule))
     if can_manage(user, event.project) and looks_like_payment(event) and not blocker(event):
         likely = likely_payment(event)
@@ -211,11 +228,10 @@ def for_event(event, user):
                             choices=[{"id": str(p.pk), "month": f"{p.month:%B %Y}"} for p in Payment.objects.filter(project=event.project).order_by("-month")],
                             payment_id=str(likely.pk) if likely else None))
     if can_manage(user, event.project) and looks_like_variation(event):
-        stays = "Its notice and claim stay here, linked to it." if blocker(event) else "Its records move there with it."
         entries.append(item("variation", "is_variation", "Is this a change to the work?",
-                            f"A variation has its own page, for its price, the Engineer's answer and when it's paid. {stays}"))
-    if found and not open_issues and event.status == "open" and not cards:
-        entries.append(item("close", "close", "Close this event?", "Everything here is settled."))
+                            "As a variation, Threadline also follows its price, the Engineer's answer and when it's paid. Nothing already here is lost."))
+    if _finished(event, variation, found, open_issues) and not cards:
+        entries.append(item("close", "close", "Close this event?", "There's nothing left to do here." if variation else "Everything here is settled."))
     in_dispute = next((issue for issue in open_issues if issue.rejection_disputed), None)
     return {
         "items": sorted(entries, key=order), "dispute": disputes.progress(in_dispute) if in_dispute else None,
@@ -265,7 +281,7 @@ def _payment_steps(payment, user):
         for variation in variations.to_ask_for(payment):
             yield item(f"{variation.pk}-variation", "variation", f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",
                        f"The Engineer agreed this variation. If you did the work in {month}, ask for the money in this statement.",
-                       short=f"{month} statement: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "title": variation.title}, **base)
+                       short=f"{month} statement: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "event_id": str(variation.event_id), "title": variation.title}, **base)
     elif stage == "waiting_ipc":
         asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
         text = f"{asked}Your statement went out {ago(sent.sent_on)}, and the Engineer hasn't certified it yet."

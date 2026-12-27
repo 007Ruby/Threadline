@@ -40,14 +40,14 @@ def thread(project, user):
         people = ("ruby@gulf.test", "l@engineer.example") if sent else ("l@engineer.example", "ruby@gulf.test")
         raw = f"From: {people[0]}\nTo: {people[1]}\nSubject: {subject}\nMessage-ID: <{day}@x>\nDate: {day} 2026 08:00:00 +0400\n\n{body}"
         item, _ = receive_email(box, raw.encode())
-        services.file_item(user, item, [variation.file])
+        services.file_item(user, item, [variation.event])
         return item
 
-    return SimpleNamespace(variation=variation, email=email, url=f"/api/projects/{project.pk}/variations/{variation.pk}/", client=api_client(user), project=project)
+    return SimpleNamespace(variation=variation, email=email, url=f"/api/projects/{project.pk}/events/{variation.event_id}/next/", client=api_client(user), project=project)
 
 
 def top(thread):
-    return thread.client.get(thread.url).json()["next"]["items"]
+    return thread.client.get(thread.url).json()["items"]
 
 
 def accept(thread, card, form):
@@ -58,12 +58,12 @@ def test_your_price_then_the_answer_are_each_checked_and_recorded(thread):
     thread.email("Proposal for the rooftop plant", "Our price is AED 310,000 with 9 additional days.", "12 Nov", sent=True)
     card = next(s for s in top(thread) if s["kind"] == "card")["card"]
     assert card["type"] == "variation_priced" and card["form"]["amount"] == "310000.00" and card["form"]["days"] == 9
-    assert card["form"]["quote"] == "Our price is AED 310,000 with 9 additional days." and card["event"]["variation_id"] == str(thread.variation.pk)
+    assert card["form"]["quote"] == "Our price is AED 310,000 with 9 additional days." and card["event"]["id"] == str(thread.variation.event_id)
     assert not any(s["kind"] == "price" for s in top(thread))  # The question stands in for the step.
     assert accept(thread, card, {"on": "2026-11-12", "amount": "310000", "days": 9}).status_code == 200
     thread.email("RE: Proposal", "We assess the change at AED 205,000. No extra time is agreed.", "24 Dec")
     card = next(s for s in top(thread) if s["kind"] == "card")["card"]
-    assert card["type"] == "variation_answered" and card["form"]["answer"] == "less"
+    assert card["type"] == "variation_answered" and card["form"]["answer"] == "less" and card["form"]["asked"] == {"amount": 310000.0, "days": 9}
     accept(thread, card, {"on": "2026-12-24", "amount": "205000", "days": 0, "answer": "less"})
     thread.variation.refresh_from_db()
     assert variations.stage(thread.variation) == "decide" and thread.variation.agreed_days == 0
