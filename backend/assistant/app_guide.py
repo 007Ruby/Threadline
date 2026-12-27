@@ -43,10 +43,13 @@ What's next
 - A suggestion shows the email it's about, with a link to it and its own words. "With the Engineer" or "With the Employer"
   marks something that isn't your turn: the Engineer certifies and answers, and the Employer pays.
 - Steps and due dates are worked out from what's been sent and the confirmed contract dates, with no AI. The AI adds
-  suggestions from a fixed list: give notice, ask an RFI, an RFI answered, mark as sent, out of date, is this
-  settled, reopen the event, or have the effects ended. Each quotes the email, and the clause where a contract rule
-  applies, and Threadline checks both word for word. The same thing in several emails is one suggestion with several
-  sources. The AI never suggests a notice of suspension or termination.
+  suggestions from a fixed list. Starting: give notice, ask an RFI, the event's type has changed. Something the user sent:
+  their notice, RFI, price, confirmation, claim or an update to it. Something they received: an answer to an RFI, the
+  Engineer's answer on a change, an instruction now in writing, a claim rejected, more asked for on a claim, or a dispute
+  moving on. Finishing: effects ended, a claim settled, reopen the event. It also says when a date Threadline holds is wrong.
+  Each quotes the email, and the clause where a contract rule applies, and Threadline checks both word for word. The same
+  thing in several emails is one suggestion with several sources. The AI never suggests a notice of suspension or termination.
+- A suggestion that doesn't fit what's recorded is dropped, so an answer that's already recorded isn't asked about again.
 - "Give notice" is suggested only when the Employer, the Engineer or something outside anyone's control caused the
   problem, and a clause may give more time or money for it. "Why?" shows both. The contractor's own plant, staff,
   suppliers and subcontractors are its own risk, so they never lead to one; "Notice" is still there to write by hand.
@@ -97,6 +100,18 @@ Payments
   mark one sent, a countdown runs from the confirmed notice period; a reply isn't a fix. If it isn't fixed by the end, a
   suspension says "You may now be able to suspend work" and a termination says to get legal advice. Threadline never says you
   can terminate.
+
+Events and their types
+- An event is anything that goes wrong or changes on the job. Each has one type, for what caused it: Variation, Access delay,
+  Information delay, Site conditions, or Other with a name of the user's own. The chips above the list filter by type, and a
+  variation's row says where it's at, such as "Not agreed".
+- "Type" at the top of an event changes it. Every record stays. When a later email changes the cause, the AI asks first.
+- "New event" asks what caused it and when the contractor became aware. When it comes from an email the AI fills these in,
+  with the words that show the cause. When the email doesn't make the cause clear, it's left for the user to pick.
+- An event of the first four types starts with its first step (tell the Engineer, or ask with an RFI) and "Protect your right to"
+  claim. That notice counts from the day the contractor became aware, uses only this contract's own period, and doesn't wait
+  for anyone's answer. "Change when you became aware" corrects the day. Either step can be turned down with "Not needed",
+  and "Ask me again" brings it back. An event of type Other gets a notice suggestion only when a record shows lost time or cost.
 
 A change to the work
 - A variation is an event like any other, for one change to the work, such as EI-044. Its price, the Engineer's answer, its

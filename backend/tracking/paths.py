@@ -1,0 +1,103 @@
+"""Every way things can go on an event, and what Threadline suggests for each.
+
+This is the list the practice projects and the tests are held to: each path has an example to try, and no suggestion or
+step exists without a path here (core/test_practice_paths.py). "ai" reads the emails, "code" works it out from what's
+recorded, and either way a person decides. Threadline never suggests suspending work or ending the contract.
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Path:
+    when: str
+    suggests: str
+    by: str  # "ai", "code", or "both" when code notices it with the AI off.
+    shows: str  # What the app shows, as core/test_practice_paths.py names it.
+
+
+GROUPS = {
+    "An email arrives": [
+        Path("It tells you to change the work, in writing", "A new variation, with its name, number and date", "ai", "inbox:new_event:variation:written"),
+        Path("It says you were told to change something verbally", "A new variation marked as told verbally", "ai", "inbox:new_event:variation:verbal"),
+        Path("You can't get in", "A new access delay", "ai", "inbox:new_event:access_delay"),
+        Path("A drawing is missing, or doesn't match the specification", "A new information delay", "ai", "inbox:new_event:information_delay"),
+        Path("Something unexpected was found on site", "A new site conditions event", "ai", "inbox:new_event:site_conditions"),
+        Path("Something else went wrong", "A new event of type Other, with a name for it", "ai", "inbox:new_event:other"),
+        Path("A new problem, but the email doesn't show the cause", "A new event with the cause left for you to pick", "ai", "inbox:new_event:unclear"),
+    ],
+    "Starting an event": [
+        Path("You can't get in", "Tell the Engineer what's blocked and since when", "code", "step:first:access_delay"),
+        Path("Information is missing or doesn't match", "Ask the Engineer with an RFI", "code", "step:first:information_delay"),
+        Path("You found something on site", "Tell the Engineer, and ask what to do", "code", "step:first:site_conditions"),
+        Path("A change you were told about verbally", "Get the instruction in writing", "code", "step:instruction"),
+        Path("A change you were told about in writing", "Send your price and time", "code", "step:price"),
+        Path("Any of the four named causes", "Protect your right to claim, counted from the day you became aware", "code", "step:protect"),
+        Path("A record shows lost time or extra cost", "Give notice, quoting the email and both clauses", "ai", "card:notice_needed"),
+        Path("An instruction or drawing is unclear", "Ask the Engineer with an RFI", "ai", "card:rfi_needed"),
+        Path("Your contract's notice period isn't confirmed", "Check what your contract says", "code", "step:contract_date"),
+    ],
+    "The cause changes": [
+        Path("An answer or a site find turns into a change to the work", "Change the type to Variation, keeping every record", "ai", "card:type_change:variation"),
+        Path("An event's name reads like a change", "Say it's a variation", "code", "step:is_variation"),
+        Path("An event is really a monthly payment", "Move it to Payments", "code", "step:is_payment"),
+    ],
+    "You sent something": [
+        Path("Your notice", "Mark it as sent", "both", "card:mark_sent:notice"),
+        Path("Your RFI", "Mark it as sent", "ai", "card:mark_sent:rfi"),
+        Path("Your letter confirming a verbal instruction", "Mark it as sent", "ai", "card:mark_sent:confirmation"),
+        Path("Your price and time", "Check the figures and record it", "both", "card:variation_priced"),
+        Path("Your fully detailed claim", "Mark it as sent", "ai", "card:mark_sent:claim"),
+        Path("An update to a claim while the effects continue", "Mark it as sent", "ai", "card:mark_sent:interim_claim"),
+        Path("Your final claim", "Mark it as sent", "ai", "card:mark_sent:final_claim"),
+    ],
+    "The Engineer answers a variation": [
+        Path("A written instruction arrives after a verbal one", "Mark the instruction as in writing", "ai", "card:in_writing"),
+        Path("They agree the price and time", "Record it. The money goes into the next payment and any notice is settled", "both", "card:variation_answered:agreed"),
+        Path("They agree less, or none of it", "Record it", "both", "card:variation_answered:less"),
+        Path("They say it isn't a variation", "Record it", "ai", "card:variation_answered:not_variation"),
+        Path("They say it isn't going ahead", "Record it", "ai", "card:variation_answered:cancelled"),
+        Path("They're still discussing price or time", "Record it. Your notice and claim dates keep running", "ai", "card:variation_answered:discussing"),
+        Path("They say something none of those cover", "Keep it as a note", "ai", "card:variation_answered:other"),
+        Path("They answered, but it isn't clear which way", "You pick the answer, and it says why it's asking", "ai", "card:variation_answered:unclear"),
+        Path("They change an answer they gave before", "Record the new answer", "ai", "card:variation_answered:changed"),
+        Path("They haven't answered yet", "Write a follow-up, or be reminded", "code", "step:reply"),
+        Path("They agreed less", "Claim the rest, send a new price or accept", "code", "step:difference"),
+        Path("They said it isn't a variation", "Claim it, keep talking or accept", "code", "step:not_variation"),
+        Path("It isn't going ahead", "Say whether it already cost you time or money", "code", "step:cancelled"),
+        Path("The money is agreed", "Include it in a month's statement", "code", "step:in_payments"),
+    ],
+    "Questions and answers": [
+        Path("An RFI is under way", "Send your RFI", "code", "step:write:rfi"),
+        Path("An RFI hasn't been answered", "Write a follow-up, or be reminded", "code", "step:answer"),
+        Path("An email answers your RFI", "Mark it as answered", "ai", "card:rfi_answered"),
+        Path("The answer came late", "Give notice for the lateness", "ai", "card:late_answer_notice"),
+    ],
+    "Notice and claim": [
+        Path("A notice is under way", "Send your notice", "code", "step:write:notice"),
+        Path("The date you became aware was only a guess", "Confirm or change it", "code", "step:aware"),
+        Path("An email shows a date Threadline holds is wrong", "Update the date", "ai", "card:out_of_date"),
+        Path("The notice has gone out", "Say whether you want to claim", "code", "step:want_claim"),
+        Path("You're claiming", "Send the fully detailed claim, then updates, then the final claim", "code", "step:write:claim"),
+        Path("The effects have ended, such as access given or a drawing received", "Record the end date", "ai", "card:effects_ended"),
+        Path("They ask for more on your claim", "Write a reply", "ai", "card:details_asked"),
+        Path("They haven't replied to your claim", "Write a follow-up, or be reminded", "code", "step:outcome"),
+        Path("They reject the claim, or part of it", "Record it", "both", "card:claim_rejected"),
+        Path("The claim is agreed or dropped", "Settle it", "ai", "card:settled_check:claim_agreed"),
+    ],
+    "A rejected claim and a dispute": [
+        Path("Your claim was rejected", "Keep talking, dispute it or accept it", "code", "step:rejected"),
+        Path("You're disputing it", "Follow each step your contract sets", "code", "step:dispute"),
+        Path("Your contract's dispute steps aren't confirmed", "Check how your contract settles a dispute", "code", "step:dispute_route"),
+        Path("You sent the notice of dispute", "Record that it's been raised", "ai", "card:dispute_step:raised"),
+        Path("A decision arrived", "Record the decision", "ai", "card:dispute_step:decided"),
+        Path("You sent an objection to the decision", "Record the objection", "ai", "card:dispute_step:objected"),
+        Path("It went to arbitration or court", "Record it", "ai", "card:dispute_step:final"),
+        Path("The dispute ended", "Settle it, with what was won", "ai", "card:settled_check:dispute_ended"),
+    ],
+    "Finishing": [
+        Path("Everything is settled, or its effects ended with nothing open", "Close the event", "code", "step:close"),
+        Path("Something new happens after it was closed", "Reopen the event", "ai", "card:reopen_event"),
+        Path("A due date you added yourself comes up", "Mark it as done", "code", "step:due"),
+    ],
+}
+PATHS = [path for group in GROUPS.values() for path in group]
