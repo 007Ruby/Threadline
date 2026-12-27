@@ -1,8 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import type { NextStep, PaymentDetail, PaymentStep, SuggestionCard as Card } from "../../api/types";
+import type { PaymentDetail, PaymentStep, SuggestionCard as Card } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
 import { stubApi } from "../../test/stubApi";
@@ -13,19 +12,18 @@ import { SuggestionCard } from "../today/SuggestionCard";
 
 const P = "/api/projects/p1";
 afterEach(() => vi.unstubAllGlobals());
-const Where = () => <p>At {useLocation().pathname}</p>;
 const card = (overrides: Partial<Card>): Card => ({
   id: "s1", type: "variation_answered", title: "Is this the Engineer's answer?", action: "Check and record it", small: false, reason: "It arrived after your price.", new_evidence: "",
-  event: { id: "f1", title: "Rooftop plant move", variation_id: "v1" }, issue_id: null, clause: null, changes: [], edits: [], edited: false, due_date: null, can_remind: true, remind_at: null, dismiss_reasons: [],
-  sources: [{ item_id: "i1", title: "EI-038, our assessment", date: "2026-12-24", quote: "We assess this change at AED 205,000", link: "/variations/v1?item=i1" }],
-  form: { on: "2026-12-24", amount: "205000.00", days: 0, answer: "less", quote: "We assess this change at AED 205,000", lines: [] }, ...overrides,
+  event: { id: "e1", title: "Rooftop plant move" }, issue_id: null, clause: null, changes: [], edits: [], edited: false, due_date: null, can_remind: true, remind_at: null, dismiss_reasons: [],
+  sources: [{ item_id: "i1", title: "EI-038, our assessment", date: "2026-12-24", quote: "We assess this change at AED 205,000", link: "/events/e1?item=i1" }],
+  form: { on: "2026-12-24", amount: "205000.00", days: 0, answer: "less", quote: "We assess this change at AED 205,000", lines: [], asked: { amount: 310000, days: 9 } }, ...overrides,
 });
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 test("the Engineer's answer opens filled in from the email, and nothing's saved until you check it", async () => {
-  const api = stubApi({ [`GET ${P}/variations/v1/`]: VARIATION, [`POST ${P}/suggestions/s1/accept/`]: {} });
+  const api = stubApi({ [`POST ${P}/suggestions/s1/accept/`]: {} });
   renderInProject(<SuggestionCard card={card({})} />);
-  expect(screen.getByRole("link", { name: "Rooftop plant move" })).toHaveAttribute("href", "/variations/v1");
+  expect(screen.getByRole("link", { name: "Rooftop plant move" })).toHaveAttribute("href", "/events/e1");
   await press("Check and record it");
   expect(await screen.findByLabelText("What did they say?")).toHaveValue("less");
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(205000);
@@ -45,22 +43,21 @@ test("a price the email doesn't give is asked for, never guessed", async () => {
   expect(api.sent(`POST ${P}/suggestions/s1/accept/`)).toEqual([{ form: { on: "2026-11-12", amount: "310000", days: "" } }]);
 });
 
-test("an event that reads like a change can become a variation, or stay an event", async () => {
-  const api = stubApi({ [`POST ${P}/events/e1/track-as-variation/`]: { variation_id: "v1" }, [`POST ${P}/events/e1/move-to-payment/`]: {} });
-  const step = { ...variationStep("due"), kind: "is_variation", title: "Is this a change to the work?" } as unknown as NextStep;
-  renderInProject(<ToastProvider><Routes><Route path="/" element={<Step step={step} home="events/e1" />} /><Route path="*" element={<Where />} /></Routes></ToastProvider>);
-  await press("No, it's an event");
-  await press("Yes, follow it as a variation");
-  expect(await screen.findByText("At /variations/v1")).toBeInTheDocument();
+test("an event that reads like a change can become a variation, or not", async () => {
+  const api = stubApi({ [`PATCH ${P}/events/e1/`]: {}, [`POST ${P}/events/e1/move-to-payment/`]: {} });
+  renderInProject(<Step step={variationStep("is_variation", { title: "Is this a change to the work?" })} home="events/e1" />);
+  await press("No");
+  await press("Yes, it's a variation");
   expect(api.sent(`POST ${P}/events/e1/move-to-payment/`)).toEqual([{ stays_event: true }]);
+  expect(api.sent(`PATCH ${P}/events/e1/`)).toEqual([{ type: "variation" }]);
 });
 
 test("a statement can include what was agreed, and take it back out", async () => {
-  const api = stubApi({ [`POST ${P}/variations/v1/payment/`]: VARIATION });
-  const step = { ...variationStep("due"), kind: "variation", title: "Include the AED 205,000 agreed for “Rooftop plant move”?", payment: { id: "o1", title: "", month: "December" } } as unknown as PaymentStep;
+  const api = stubApi({ [`POST ${P}/events/e1/variation/payment/`]: VARIATION });
+  const step = { ...variationStep("due"), kind: "variation", title: "Include the AED 205,000 agreed for “Rooftop plant move”?", payment: { id: "o1", title: "", month: "December" }, variation: { id: "v1", event_id: "e1", title: "Rooftop plant move" } } as unknown as PaymentStep;
   renderInProject(<ToastProvider><PaymentNext payment={{ id: "o1", next: [step], closed_on: null, dates: {} } as unknown as PaymentDetail} /></ToastProvider>);
-  expect(screen.getByRole("link", { name: "Open the variation" })).toHaveAttribute("href", "/variations/v1");
+  expect(screen.getByRole("link", { name: "Open the event" })).toHaveAttribute("href", "/events/e1");
   await press("It's in this statement");
   await press("Undo");
-  expect(api.sent(`POST ${P}/variations/v1/payment/`)).toEqual([{ payment_id: "o1", included: true }, { payment_id: "o1", included: false }]);
+  expect(api.sent(`POST ${P}/events/e1/variation/payment/`)).toEqual([{ payment_id: "o1", included: true }, { payment_id: "o1", included: false }]);
 });

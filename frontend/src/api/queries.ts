@@ -23,9 +23,7 @@ import type {
   MyReport,
   Note,
   PaymentDetail,
-  VariationDetail,
   DisputeRoute,
-  Variations,
   Payments,
   Publication,
   Project,
@@ -112,10 +110,8 @@ export function usePayment(projectId: string, paymentId: string | null) {
 }
 
 export const useDisputeRoute = (projectId: string) => useProjectQuery<DisputeRoute>(projectId, "dispute-route/");
-export const useVariations = (projectId: string) => useProjectQuery<Variations>(projectId, "variations/");
-export const useVariation = (projectId: string, variationId: string, enabled = true) => useProjectQuery<VariationDetail>(projectId, `variations/${variationId}/`, enabled);
 
-// home is where they belong: "events/<id>", "payments/<id>" or "variations/<id>".
+// home is where they belong: "events/<id>" or "payments/<id>".
 export const useDrafts = (projectId: string, home: string) => useProjectQuery<DraftSummary[]>(projectId, `${home}/drafts/`);
 
 export const useItemResponses = (projectId: string, itemId: string, enabled: boolean) =>

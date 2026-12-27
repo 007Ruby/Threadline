@@ -39,12 +39,12 @@ test("figures already typed or read are kept when the answer changes", async () 
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(205000);
 });
 
-test("adding one needs only a name, and says when nothing's in writing", async () => {
+test("the details need only a name, and say when nothing's in writing", async () => {
   const onSave = vi.fn();
-  render(<DetailsForm adding onSave={onSave} />);
-  expect(screen.getByRole("button", { name: "Add this variation" })).toBeDisabled();
+  render(<DetailsForm onSave={onSave} />);
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("What's changing"), " Door hardware ");
   await userEvent.click(screen.getByRole("checkbox"));
-  await save("Add this variation");
+  await save();
   expect(onSave).toHaveBeenCalledWith({ title: "Door hardware", reference: "", description: "", instructed_on: null, in_writing: false });
 });

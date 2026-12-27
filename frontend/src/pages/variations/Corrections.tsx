@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { TimelineEntry, VariationDetail } from "../../api/types";
+import type { EventDetail, TimelineEntry, VariationDetails } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { sendJson } from "../../lib/api";
 import { useMoney } from "../payments/money";
@@ -9,20 +9,25 @@ import { changeFigures } from "./figures";
 import { AnswerForm, DetailsForm, PriceForm } from "./VariationForms";
 import { answerBody, priceBody, useVariationAction } from "./VariationNext";
 
+/** An event that's known to be a variation. */
+export type ChangeEvent = EventDetail & { variation: VariationDetails };
+
 /** What it's called, when you were told and whether that was in writing. */
-export function DetailsChange({ variation, onDone }: { variation: VariationDetail; onDone: () => void }) {
+export function DetailsChange({ event, onDone }: { event: ChangeEvent; onDone: () => void }) {
   const project = useProject();
-  const act = useVariationAction(variation.id);
-  const save = useProjectMutation(project.id, (words: unknown) => sendJson(projectPath(project.id, `variations/${variation.id}/`), "PATCH", words));
+  const { variation } = event;
+  const act = useVariationAction(event.id);
+  const save = useProjectMutation(project.id, (words: unknown) => sendJson(projectPath(project.id, `events/${event.id}/variation/`), "PATCH", words));
   return (
-    <DetailsForm start={variation} pending={save.isPending || act.isPending} error={save.error ?? act.error}
+    <DetailsForm start={{ ...variation, title: event.title, description: event.description }} pending={save.isPending || act.isPending} error={save.error ?? act.error}
       onSave={({ in_writing, ...words }) => void save.mutateAsync(words)
         .then(() => (in_writing === variation.in_writing ? null : act.mutateAsync({ action: "in-writing", body: { in_writing } }))).then(onDone, () => undefined)} />
   );
 }
 
-function AnswerChange({ variation, onDone }: { variation: VariationDetail; onDone: () => void }) {
-  const act = useVariationAction(variation.id);
+function AnswerChange({ event, onDone }: { event: ChangeEvent; onDone: () => void }) {
+  const act = useVariationAction(event.id);
+  const { variation } = event;
   const { answer, agreed } = variation;
   return (
     <div className="stack">
@@ -33,8 +38,9 @@ function AnswerChange({ variation, onDone }: { variation: VariationDetail; onDon
   );
 }
 
-function PriceChange({ variation, onDone }: { variation: VariationDetail; onDone: () => void }) {
-  const act = useVariationAction(variation.id);
+function PriceChange({ event, onDone }: { event: ChangeEvent; onDone: () => void }) {
+  const act = useVariationAction(event.id);
+  const { variation } = event;
   return <PriceForm start={variation.asked} save="Save changes" pending={act.isPending} error={act.error} onSave={(price) => act.mutate({ action: "price-change", body: priceBody(price) }, { onSuccess: onDone })} />;
 }
 
@@ -43,16 +49,16 @@ function Said({ lead, amount, days, none }: { lead: string; amount: number | nul
   return <p>{words ? `${lead} ${words}.` : none}</p>;
 }
 
-/** What a row recorded on this variation, and the form to correct it. null leaves the row as it is on an event. */
-export function correctionFor(variation: VariationDetail, entry: TimelineEntry): ReactNode {
-  const { asked, agreed } = variation;
-  const latest = variation.timeline.find((row) => row.sent_as?.document_kind === "price"); // Newest first: an earlier price is history.
+/** What a row recorded on this variation, and the form to correct it. null leaves the row as it is on any other event. */
+export function correctionFor(event: ChangeEvent, entry: TimelineEntry): ReactNode {
+  const { asked, agreed } = event.variation;
+  const latest = event.timeline.find((row) => row.sent_as?.document_kind === "price"); // Newest first: an earlier price is history.
   if (entry.id === latest?.id) {
-    return <Change name="the price" figures={<Said lead="You asked for" {...asked} none="What you asked for isn't recorded." />} form={(close) => <PriceChange variation={variation} onDone={close} />} />;
+    return <Change name="the price" figures={<Said lead="You asked for" {...asked} none="What you asked for isn't recorded." />} form={(close) => <PriceChange event={event} onDone={close} />} />;
   }
   if (entry.milestone_kind === "variation_agreed" || entry.milestone_kind === "variation_less") {
-    return <Change name="the answer" figures={<Said lead="The Engineer agreed" {...agreed} none="No amount or days are recorded as agreed." />} form={(close) => <AnswerChange variation={variation} onDone={close} />} />;
+    return <Change name="the answer" figures={<Said lead="The Engineer agreed" {...agreed} none="No amount or days are recorded as agreed." />} form={(close) => <AnswerChange event={event} onDone={close} />} />;
   }
-  if (entry.milestone_kind === "instructed") return <Change name="the details" form={(close) => <DetailsChange variation={variation} onDone={close} />} />;
+  if (entry.milestone_kind === "instructed") return <Change name="the details" form={(close) => <DetailsChange event={event} onDone={close} />} />;
   return null;
 }

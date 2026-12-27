@@ -29,20 +29,20 @@ export function BinPage() {
     <>
       <div className="page-head">
         <h1>Bin</h1>
-        <p>Events, variations and records moved out of the way. Nothing here is deleted, and restoring puts it back where it was.</p>
+        <p>Events and records moved out of the way. Nothing here is deleted, and restoring puts it back where it was.</p>
       </div>
       {failure && <Failed error={failure} />}
       {events.length === 0 && items.length === 0 && <p className="quiet bin-empty">The Bin is empty.</p>}
       {events.length > 0 && (
         <section className="bin-section" aria-label="Binned events">
-          <h2>{events.some((event) => event.variation_id) ? "Events and variations" : "Events"}</h2>
+          <h2>Events</h2>
           <ul className="bin-list">
             {events.map((event) => (
               <li key={event.id} className="bin-row">
                 <div className="bin-text">
                   <Link to={homeLink(event)} className="bin-title">{event.title}</Link>
                   <p className="quiet small">
-                    {event.variation_id && "Variation · "}{event.item_count} {event.item_count === 1 ? "record" : "records"} · {binnedOn(event.binned_at, event.binned_by)}
+                    {event.item_count} {event.item_count === 1 ? "record" : "records"} · {binnedOn(event.binned_at, event.binned_by)}
                   </p>
                 </div>
                 {canRestore && (
@@ -85,7 +85,7 @@ export function BinPage() {
         </section>
       )}
       {!canRestore && events.length > 0 && (
-        <p className="quiet small">Only project managers can restore events and variations from the Bin.</p>
+        <p className="quiet small">Only project managers can restore events from the Bin.</p>
       )}
     </>
   );

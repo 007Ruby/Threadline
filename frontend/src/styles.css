@@ -642,13 +642,6 @@ a.bin-title:hover { color: var(--line); }
 .health-cell > span { display: block; font-weight: 600; }
 .health-cell > .quiet { font-weight: 400; }
 .payments-table tbody th a { font-weight: 700; }
-/* Words rather than figures, so every column reads from the left. */
-.variations-table { min-width: 38rem; }
-.variations-table th, .variations-table td { padding-right: 1.75rem; }
-.variations-table td { text-align: left; white-space: normal; }
-.variations-table td:nth-child(2) { white-space: nowrap; }
-.variations-table .small { display: block; }
-.variations-table tbody th a { font-weight: 700; }
 @media (max-width: 560px) { .thread-steps { font-size: 0.875rem; } .thread-steps strong { overflow-wrap: anywhere; hyphens: auto; } }
 
 /* While the AI writes: the thread forms the words, pulled through from left to right. */

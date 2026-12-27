@@ -13,6 +13,7 @@ import { useStartDraft } from "./EventNext";
 
 const STATUS = { writing: "being written", ready: "draft", failed: "couldn't be written" } as const;
 const KINDS = [{ id: "notice", label: "Notice" }, { id: "claim", label: "Claim" }, { id: "rfi", label: "RFI" }] as const;
+export const VARIATION_WRITES = [...KINDS, { id: "price", label: "Price and time" }] as const;
 
 /** Write a document whenever you like, whatever What's next says. An event offers a notice, claim or RFI. */
 export function WriteButtons({ home, kinds = KINDS }: { home: string; kinds?: readonly { id: TermName & keyof typeof KIND_LABEL; label: string }[] }) {

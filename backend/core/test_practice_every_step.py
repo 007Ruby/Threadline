@@ -15,9 +15,9 @@ TYPES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "type
 
 def kinds_in_the_app():
     """Every kind of step the app can draw, read from its own list."""
-    found = re.findall(r'interface (?:Next|Payment|Variation)Step.*?\n  kind: ([^;]+);', TYPES.read_text(), re.S)
-    assert len(found) == 3
-    return {kind for union in found for kind in re.findall(r'"(\w+)"', union)} - {"finish"}  # Closing is now the event's own step.
+    found = re.findall(r'interface (?:Next|Payment)Step.*?\n  kind: ([^;]+);', TYPES.read_text(), re.S)
+    assert len(found) == 2
+    return {kind for union in found for kind in re.findall(r'"(\w+)"', union)}
 
 
 def shown(project):

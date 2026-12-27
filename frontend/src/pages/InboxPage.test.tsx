@@ -54,7 +54,7 @@ test("a new event is made on its own page for this item", async () => {
   setup([item("a", "action")]);
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Record a/ }));
-  expect(within(reader()).getByRole("link", { name: "New event or variation" })).toHaveAttribute("href", "/events/new?item=a");
+  expect(within(reader()).getByRole("link", { name: "New event" })).toHaveAttribute("href", "/events/new?item=a");
 });
 
 test("a suggested event is ticked and filed with one click", async () => {

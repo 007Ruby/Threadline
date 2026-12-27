@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Failed } from "../../app/Status";
 import { toIso } from "../../data/dates";
-import type { ChangeFigures, VariationRow } from "../../api/types";
+import type { ChangeFigures } from "../../api/types";
 
 interface FormProps<T> { pending?: boolean; error?: unknown; save?: string; onSave: (checked: T) => void }
 /** What a form starts with. unclear: read from an email that doesn't give an amount. */
@@ -81,8 +81,8 @@ export function AnswerForm({ start, asked, pending, error, save = "Save", onSave
   );
 }
 
-/** What the change is and when you were told to make it. Used to add one and to correct it. */
-export function DetailsForm({ start, adding = false, pending, error, onSave }: FormProps<VariationWords> & { start?: Partial<VariationRow> | undefined; adding?: boolean }) {
+/** What the change is and when you were told to make it. Used to correct it. */
+export function DetailsForm({ start, pending, error, onSave }: FormProps<VariationWords> & { start?: Partial<VariationWords> | undefined }) {
   const [title, setTitle] = useState(start?.title ?? "");
   const [reference, setReference] = useState(start?.reference ?? "");
   const [description, setDescription] = useState(start?.description ?? "");
@@ -90,7 +90,7 @@ export function DetailsForm({ start, adding = false, pending, error, onSave }: F
   const [verbal, setVerbal] = useState(start?.in_writing === false);
   return (
     <form
-      className="stack" aria-label={adding ? "Add a variation" : "Change the details"}
+      className="stack" aria-label="Change the details"
       onSubmit={(event) => { event.preventDefault(); onSave({ title: title.trim(), reference: reference.trim(), description: description.trim(), instructed_on: instructedOn || null, in_writing: !verbal }); }}
     >
       <div className="next-form">
@@ -100,7 +100,7 @@ export function DetailsForm({ start, adding = false, pending, error, onSave }: F
       </div>
       <label className="field">More about it (optional)<textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       <label className="row"><input type="checkbox" checked={verbal} onChange={(event) => setVerbal(event.target.checked)} /> I was only told out loud, with nothing in writing</label>
-      <div><button type="submit" className="btn btn-primary" disabled={!title.trim() || pending}>{adding ? "Add this variation" : "Save"}</button></div>
+      <div><button type="submit" className="btn btn-primary" disabled={!title.trim() || pending}>Save</button></div>
       {Boolean(error) && <Failed error={error} />}
     </form>
   );
