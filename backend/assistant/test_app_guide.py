@@ -39,5 +39,5 @@ def test_guide_covers_drafting_and_publishing():
 
 
 def test_guide_covers_variations_and_disputes():
-    for phrase in ["Get this instruction in writing", "Protect your right to", "It's in this statement", "Dispute it", "How a dispute is settled", "get legal advice before each step"]:
+    for phrase in ["Get this instruction in writing", "Not a variation, but do it anyway", "Protect your right to", "It's in this statement", "Dispute it", "How a dispute is settled", "get legal advice before each step"]:
         assert phrase in APP_GUIDE
