@@ -12,6 +12,8 @@ export function changeSentence({ asked, answer, agreed }: VariationDetails, mone
   const wanted = changeFigures(money, asked.amount, asked.days);
   const given = changeFigures(money, agreed.amount, agreed.days);
   const said = wanted ? [`You asked for ${wanted}.`] : [];
-  if (answer) said.push(given ? `The Engineer agreed ${given}.` : answer === "agreed" ? "The Engineer agreed." : "The Engineer didn't agree any of it.");
+  if (answer === "not_variation") said.push("The Engineer says it isn't a variation.");
+  else if (answer === "cancelled") said.push("The change isn't going ahead.");
+  else if (answer) said.push(given ? `The Engineer agreed ${given}.` : answer === "agreed" ? "The Engineer agreed." : "The Engineer didn't agree any of it.");
   return said.join(" ");
 }

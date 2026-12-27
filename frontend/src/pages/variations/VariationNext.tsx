@@ -5,7 +5,7 @@ import type { NextStep, VariationDetails } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
-import { daysUntil } from "../../data/dates";
+import { daysUntil, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { DocumentButtons } from "../event/DocumentButtons";
 import { nextTitle, useStartDraft } from "../event/EventNext";
@@ -31,7 +31,7 @@ export const answerBody = ({ on, ...figures }: AnswerGiven) => ({ answered_on: o
 type Panel = "" | ChasePanel | "sent" | "answer" | "why" | "price";
 
 // The steps only a variation has. The rest are the event's own.
-const OWN = ["instruction", "price", "reply", "difference", "in_payments"];
+const OWN = ["instruction", "price", "reply", "difference", "not_variation", "cancelled", "in_payments"];
 export const isVariationStep = (step: NextStep) => OWN.includes(step.kind);
 
 /** One step on a variation. Each one is a suggestion: every step can be done, corrected or turned down. */
@@ -56,6 +56,8 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
       {step.kind === "instruction" && (
         <button type="button" className="btn" onClick={() => void decide("in-writing", { in_writing: true }, "Marked as in writing.", { action: "in-writing", body: { in_writing: false } })}>It's in writing now</button>
       )}
+      {step.talking && <button type="button" className="btn" aria-expanded={panel === "price"} onClick={() => toggle("price")}>Send a new price</button>}
+      {(step.kind === "price" || step.kind === "instruction") && <button type="button" className="btn btn-quiet" aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've already answered</button>}
       {step.kind === "reply" && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've answered</button>}
       {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "difference" && (
@@ -63,6 +65,19 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
           <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ action: "claim" })}>Claim the rest</button>
           <button type="button" className="btn" aria-expanded={panel === "price"} onClick={() => toggle("price")}>Send a new price</button>
           <button type="button" className="btn" disabled={act.isPending} onClick={() => void decide("accept-rest", { accepted: true }, "Accepted their answer.", { action: "accept-rest", body: { accepted: false } })}>Accept their answer</button>
+        </>
+      )}
+      {step.kind === "not_variation" && (
+        <>
+          <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ action: "claim" })}>Claim it</button>
+          <button type="button" className="btn" disabled={act.isPending} onClick={() => void decide("answer", { answer: "discussing", answered_on: toIso(new Date()) }, "Still open. Your claim dates keep running.", { action: "answer", body: { answer: "not_variation", answered_on: variation.agreed.on } })}>Keep talking</button>
+          <button type="button" className="btn" disabled={act.isPending} onClick={() => void decide("accept-rest", { accepted: true }, "Accepted their answer.", { action: "accept-rest", body: { accepted: false } })}>Accept their answer</button>
+        </>
+      )}
+      {step.kind === "cancelled" && (
+        <>
+          <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ action: "claim" })}>Yes, claim it</button>
+          <button type="button" className="btn" disabled={act.isPending} onClick={() => void decide("accept-rest", { accepted: true }, "Nothing to claim.", { action: "accept-rest", body: { accepted: false } })}>No, it didn't</button>
         </>
       )}
       {step.kind === "in_payments" && <Link className="btn" to="/payments">Open Payments</Link>}
@@ -105,7 +120,7 @@ export function Decided({ eventId, variation }: { eventId: string; variation: Va
   const { stage, answer, payment } = variation;
   const closed = stage === "closed";
   const rows = [
-    ...(answer === "less" && variation.rest_accepted && !closed ? [{ words: "You accepted the Engineer's answer.", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
+    ...(answer && answer !== "agreed" && variation.rest_accepted && !closed ? [{ words: answer === "cancelled" ? "You said the cancelled change cost you nothing." : "You accepted the Engineer's answer.", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
     ...(payment ? [{ words: <>Its money is in <Link to={`/payments?payment=${payment.id}`}>{payment.month}'s statement</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: payment.id, included: false } }] : []),
   ];
   return (
