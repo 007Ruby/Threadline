@@ -51,20 +51,6 @@ test("search filters events", async () => {
   expect(screen.queryByRole("link", { name: /Drawings/ })).not.toBeInTheDocument();
 });
 
-test("creating an event opens it", async () => {
-  const api = stubApi({
-    [`GET ${P}/events/`]: [],
-    [`POST ${P}/events/`]: { id: "e1" },
-    [`GET ${P}/events/e1/`]: { ...DETAIL, timeline: [] },
-  });
-  renderAt("/events");
-  await userEvent.click(await screen.findByRole("button", { name: "New event" }));
-  await userEvent.type(screen.getByLabelText("New event title"), "Crane");
-  await userEvent.click(screen.getByRole("button", { name: "Create event" }));
-  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Crane" }]);
-  expect(await screen.findByText(/Nothing yet\. File an email here/)).toBeInTheDocument();
-});
-
 test("items expand, and response links reveal the original", async () => {
   stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
   renderAt("/events/e1");

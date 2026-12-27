@@ -35,5 +35,11 @@ def test_a_change_is_kept_in_the_history(project, user):
     assert entry.before_after["type"] == {"from": "site_conditions", "to": "other"}
 
 
+def test_the_list_says_where_a_variation_is_at(manager_api, base):
+    for title, kind in (("Lobby stone", "variation"), ("Crane", "other")):
+        manager_api.post(base, {"title": title, "type": kind}, format="json")
+    assert {row["title"]: row["where"] for row in manager_api.get(base).json()} == {"Lobby stone": "Price not sent", "Crane": ""}
+
+
 def test_a_new_event_must_say_what_caused_it(manager_api, base):
     assert "type" in manager_api.post(base, {"title": "Lobby stone"}, format="json").json()
