@@ -30,8 +30,20 @@ class Event(ProjectOwnedModel):
         OPEN = "open", "Open"
         CLOSED = "closed", "Closed"
 
+    class Type(models.TextChoices):
+        """What caused it, not what it led to. A find on site that closes an area is still Site conditions."""
+
+        VARIATION = "variation", "Variation"
+        ACCESS_DELAY = "access_delay", "Access delay"
+        INFORMATION_DELAY = "information_delay", "Information delay"
+        SITE_CONDITIONS = "site_conditions", "Site conditions"
+        OTHER = "other", "Other"
+
     title = models.CharField(max_length=300)
     description = models.TextField(blank=True)
+    # Empty on a payment's file. An event has one type, which can be changed without touching its records.
+    type = models.CharField(max_length=20, choices=Type.choices, blank=True)
+    type_name = models.CharField(max_length=60, blank=True)  # What the person calls it, when it's Other.
     occurred_on = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     # True for a payment's file. Its payment is event.payment (see tracking.models.Payment.file).

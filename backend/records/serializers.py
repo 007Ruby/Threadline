@@ -8,9 +8,13 @@ from records.selectors import item_tab
 
 
 class EventSerializer(serializers.ModelSerializer):
+    # Once chosen, a type can be changed but never emptied.
+    type = serializers.ChoiceField(choices=Event.Type.choices, required=False)
+    type_label = serializers.CharField(source="get_type_display", read_only=True)
+
     class Meta:
         model = Event
-        fields = ["id", "title", "description", "occurred_on", "status", "binned_at"]
+        fields = ["id", "title", "description", "type", "type_label", "type_name", "occurred_on", "status", "binned_at"]
         read_only_fields = ["id", "binned_at"]
 
 
