@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Item } from "../api/types";
+import { toIso } from "../data/dates";
 import { renderInProject } from "../test/project";
 import { stubApi } from "../test/stubApi";
 import { NewEventPage } from "./NewEventPage";
@@ -81,7 +82,7 @@ test("a blank new event opens its own page after saving", async () => {
   await userEvent.type(screen.getByLabelText("What would you call it?"), "Plant breakdown");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(await screen.findByText("At /events/e9")).toBeInTheDocument();
-  expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ type: "other", type_name: "Plant breakdown" });
+  expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ aware_on: toIso(new Date()), type: "other", type_name: "Plant breakdown" });
 });
 
 test("when the email doesn't show the cause, nothing is chosen for you", async () => {

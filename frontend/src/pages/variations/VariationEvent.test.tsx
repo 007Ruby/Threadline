@@ -160,7 +160,8 @@ test("while it's still being discussed, you can send a new price", async () => {
 });
 
 test("an answer can come before you've sent a price", async () => {
-  const api = await show({ answer: null, stage: "price" }, [variationStep("price", { document: "price" })]);
+  const api = await show({ answer: null, stage: "price" }, [variationStep("price", { document: "price" }), variationStep("instruction", { document: "confirmation" })]);
+  expect(screen.getAllByRole("button", { name: "They've already answered" })).toHaveLength(1);
   await press("They've already answered");
   await userEvent.click(screen.getByRole("radio", { name: /^Not going ahead/ }));
   await press("Save");
