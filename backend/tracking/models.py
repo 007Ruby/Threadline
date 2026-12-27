@@ -247,6 +247,8 @@ class Variation(ProjectOwnedModel):
     class Answer(models.TextChoices):
         AGREED = "agreed", "Agreed"
         LESS = "less", "Not agreed"
+        NOT_VARIATION = "not_variation", "Not accepted as a variation"  # Usually "do it anyway".
+        CANCELLED = "cancelled", "Not going ahead"
 
     # Kept if the event's type changes, so changing it back loses nothing.
     event = models.OneToOneField("records.Event", on_delete=models.CASCADE, related_name="variation")
@@ -258,11 +260,11 @@ class Variation(ProjectOwnedModel):
     asked_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     asked_days = models.PositiveIntegerField(null=True, blank=True)
     # The Engineer's answer, and what they agreed: all of it, or their own figures.
-    answer = models.CharField(max_length=10, choices=Answer.choices, blank=True)
+    answer = models.CharField(max_length=20, choices=Answer.choices, blank=True)
     answered_on = models.DateField(null=True, blank=True)
     agreed_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     agreed_days = models.PositiveIntegerField(null=True, blank=True)
-    # A person decided to take the Engineer's figures.
+    # A person decided to claim no more: they took the Engineer's answer, or a cancelled change cost them nothing.
     rest_accepted = models.BooleanField(default=False)
     # The notice that agreeing settled, so taking the answer back opens it again.
     settled_notice = models.ForeignKey("Issue", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -349,6 +351,9 @@ class Milestone(ProjectOwnedModel):
         INSTRUCTED = "instructed", "Told to make the change"
         VARIATION_AGREED = "variation_agreed", "Price and time agreed"
         VARIATION_LESS = "variation_less", "Not agreed"
+        VARIATION_REFUSED = "variation_refused", "Not accepted as a variation"
+        VARIATION_CANCELLED = "variation_cancelled", "The change isn't going ahead"
+        VARIATION_DISCUSSING = "variation_discussing", "Price or time still being discussed"
         DISPUTE_RAISED = "dispute_raised", "Dispute raised"
         DISPUTE_DECIDED = "dispute_decided", "Dispute decided"
         DISPUTE_OBJECTED = "dispute_objected", "Objection sent"

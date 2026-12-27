@@ -209,7 +209,7 @@ def for_event(event, user):
         # A question about an email replaces the step it answers, and "What now?" also asks whether to claim.
         answered = {variation_next.ANSWERS.get(c["type"]) for c in cards}
         own = [{**s, "short": None} for s in variation_next.steps(variation, user) if s["kind"] not in answered]
-        if any(s["kind"] == "difference" for s in own):
+        if any(s["kind"] in ("difference", "not_variation", "cancelled") for s in own):
             steps = [s for s in steps if s["kind"] != "want_claim"]
         steps += own
     from tracking import event_next  # It builds on this module too.

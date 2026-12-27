@@ -108,6 +108,9 @@ A change to the work
   answered". When an email looks like the price or the answer, "Check and record it" opens a form filled in from it.
 - Until the Engineer agrees, "Protect your right to" the extra days suggests a notice, counted from the day the
   contractor was told. "Not needed" turns it down.
+- "They've answered" offers everything the Engineer can say, and each says what follows. Agreed: the money goes into the next
+  payment. Not a variation, but do it anyway: claim it, keep talking or accept. Not going ahead: the app asks whether it already
+  cost time or money, and that can be claimed. Still discussing, or something else: it stays open and no dates change.
 - If the Engineer agrees less, the contractor can claim the rest, send a new price or accept their answer. Agreeing settles the
   notice, and taking the answer back opens it again.
 - Money the Engineer agreed can be paid even while the rest is claimed. Once the work is done, the next monthly

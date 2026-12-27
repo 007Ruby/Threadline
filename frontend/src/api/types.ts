@@ -118,7 +118,7 @@ export interface Chase { sent_id: string; title: string; sent_on: string; remind
 export interface NextStep {
   id: string;
   kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "dispute" | "dispute_route"
-    | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "in_payments";
+    | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "not_variation" | "cancelled" | "in_payments";
   title: string;
   subject?: string;
   text: string;
@@ -154,6 +154,8 @@ export interface NextStep {
   payment_id?: string | null;
   // Money the Engineer agreed on a variation, which can be paid whatever happens to the rest.
   paid_anyway?: string | null;
+  // The Engineer said the price or time is still being discussed.
+  talking?: boolean;
 }
 
 /** The same, on a payment. short names the month too, for a list of several. */
@@ -709,7 +711,9 @@ export interface VariationDetails {
   stage: "verbal" | "price" | "answer" | "decide" | "statement" | "finish" | "closed";
   status: string;
   asked: ChangeFigures;
-  answer: "agreed" | "less" | null;
+  answer: "agreed" | "less" | "not_variation" | "cancelled" | null;
+  // The day the Engineer last said it's still being discussed.
+  discussed_on?: string | null;
   agreed: ChangeFigures;
   rest_accepted: boolean;
   // What isn't agreed is being claimed on this event.
