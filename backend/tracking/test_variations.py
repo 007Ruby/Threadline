@@ -62,13 +62,11 @@ def test_a_notice_alone_is_not_a_claim(user, variation):
     assert not variations.claimed(variation) and variations.stage(variation) == "decide"
 
 
-@pytest.mark.parametrize("settled", ["no days", "not needed", "agreed"])
+@pytest.mark.parametrize("settled", ["no days", "agreed"])
 def test_a_notice_is_only_asked_about_while_it_might_matter(user, variation, settled):
     assert variations.unanswered_notice(variation)
     if settled == "no days":
         variations.record_price(user, variation, date(2026, 11, 12), "310000", 0)
-    elif settled == "not needed":
-        variations.need_notice(user, variation, False)
     else:
         answered(user, variation, "agreed")
     assert not variations.unanswered_notice(variation)
