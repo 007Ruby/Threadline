@@ -95,7 +95,7 @@ export function EventDetailPage() {
         {!open && !binned && <p className="quiet">This event is closed.</p>}
         <References references={event.references?.filter((reference) => reference !== variation?.reference)} />
       </header>
-      {!binned && <EventNext eventId={event.id} variation={variation} onClose={close} />}
+      {!binned && <EventNext event={event} onClose={close} />}
       {!binned && <WriteButtons home={home} {...(variation ? { kinds: VARIATION_WRITES } : {})} />}
       <Documents home={home} readOnly={binned} />
       <section className="happened" aria-label="What's happened">

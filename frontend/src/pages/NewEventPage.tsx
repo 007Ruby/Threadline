@@ -11,12 +11,13 @@ import { EVENT_TYPES } from "./event/types";
 // How letters number a change: EI-044, SI 12, VO-3.
 const NUMBERED = /\b(?:EI|SI|VO|VOR)\s*-?\s*\d+\b/i;
 
+// awareOn is the earlier of when it happened and when the email came: the safe guess for a day a notice counts from.
 function prefill(item: Item | null) {
   const suggestion = item?.suggestion?.type === "new_event" ? item.suggestion : null;
   return {
     title: suggestion?.title || (item?.title ?? ""), description: suggestion?.description ?? "", type: suggestion?.cause ?? ("" as const), name: suggestion?.cause_name ?? "",
     quote: suggestion?.cause_quote ?? "", inWriting: suggestion?.in_writing ?? true, reference: item?.title.match(NUMBERED)?.[0] ?? "",
-    occurredOn: suggestion?.occurred_on ?? item?.occurred_on ?? "", suggestionId: suggestion?.id ?? null,
+    occurredOn: suggestion?.occurred_on ?? item?.occurred_on ?? "", awareOn: [suggestion?.occurred_on, item?.occurred_on].filter(Boolean).sort()[0] ?? "", suggestionId: suggestion?.id ?? null,
   };
 }
 
@@ -40,13 +41,14 @@ function NewForm({ item }: { item: Item | null }) {
   const [inWriting, setInWriting] = useState(start.inWriting);
   const [reference, setReference] = useState(start.reference);
   const [description, setDescription] = useState(start.description);
-  const [occurredOn, setOccurredOn] = useState(start.occurredOn);
+  const [awareOn, setAwareOn] = useState(start.awareOn);
+  const told = type === "variation";
   const ready = title.trim() && type && (type !== "other" || name.trim());
   const create = useProjectMutation(project.id, () =>
     sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", {
-      title: title.trim(), description, type, occurred_on: occurredOn || null,
+      title: title.trim(), description, type, occurred_on: start.occurredOn || awareOn || null,
       ...(type === "other" ? { type_name: name.trim() } : {}),
-      ...(type === "variation" ? { reference: reference.trim(), in_writing: inWriting } : {}),
+      ...(told ? { reference: reference.trim(), in_writing: inWriting, instructed_on: awareOn || null } : { aware_on: awareOn || null }),
       ...(start.suggestionId ? { suggestion_id: start.suggestionId } : {}),
     }),
   );
@@ -66,7 +68,6 @@ function NewForm({ item }: { item: Item | null }) {
         </p>
       )}
       <label className="field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label className="field">Date it started<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
       <fieldset className="event-picker">
         <legend>What caused it?</legend>
         {start.quote && type === start.type && <p className="small">From the email: <q>{start.quote}</q></p>}
@@ -77,8 +78,13 @@ function NewForm({ item }: { item: Item | null }) {
           ))}
         </div>
       </fieldset>
+      <label className="field">
+        {told ? "When were you told?" : "When did you become aware of it?"}
+        <input type="date" value={awareOn} onChange={(event) => setAwareOn(event.target.value)} />
+        <span className="quiet small">A notice counts from this day.</span>
+      </label>
       {type === "other" && <label className="field">What would you call it?<input value={name} maxLength={60} placeholder="Such as Storm damage" onChange={(event) => setName(event.target.value)} /></label>}
-      {type === "variation" && (
+      {told && (
         <>
           <fieldset className="event-picker">
             <legend>How were you told?</legend>
@@ -91,7 +97,7 @@ function NewForm({ item }: { item: Item | null }) {
         </>
       )}
       <label className="field">Description<textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-      {type && <p role="status"><strong>First step:</strong> {firstStep(type, inWriting)}</p>}
+      {type && <p role="status"><strong>First step:</strong> {firstStep(type, inWriting)}{type !== "other" && " A notice comes up too, so you don't lose the right to claim."}</p>}
       {create.isError && <Failed error={create.error} />}
       <div className="row">
         <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!ready}>Save event</LoadingButton>
