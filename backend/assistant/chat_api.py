@@ -37,7 +37,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "role", "content", "created_at", "citations", "rating", "private_in_reach"]
+        fields = ["id", "role", "content", "created_at", "citations", "rating", "private_in_reach", "unsourced"]
 
 
 class AskSerializer(serializers.Serializer):

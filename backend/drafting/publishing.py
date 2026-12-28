@@ -1,12 +1,13 @@
 """Publishing a claim or RFI, or sharing a response, with a warning instead of a block.
 
-Before anything is published the server checks two things, every time, whatever the screen sent:
+Before anything is published the server checks four things, every time, whatever the screen sent:
 
 - Private wording: words copied from a record that isn't shared, such as a private email pasted into a comment. The
   warning shows the exact words, their record and who will see them. The author can go back, or publish anyway; an
   override is recorded in the audit history, with the private details shown only to the author.
 - Unshared citations: a cited record that isn't shared (any more). Its owner can share it now; otherwise the
   published text keeps the sentence but loses the link, and exports leave the record out.
+- Figures with no source, and wording that could cost you (see drafting/checks.py). Both can be published anyway.
 
 Publishing the text never shares a record by itself.
 """
@@ -16,6 +17,7 @@ from django.db import transaction
 
 from audit.models import AuditLog
 from audit.services import record_audit
+from drafting import checks
 from drafting.models import Draft, DraftFact, Publication
 from drafting.services import changes_since_last_version
 from drafting.sources import clause_label
@@ -119,7 +121,8 @@ def check(draft, actor):
         item = draft.item
         if item.private or not item.event_links.filter(unlinked_at__isnull=True).exists():
             raise CannotPublish("File and share the email first. A response is shared with the event its email is filed under.")
-    return {"private_wording": private_wording(draft, actor), "unshared": unshared_citations(draft, actor), "audience": audience(draft)}
+    return {"private_wording": private_wording(draft, actor), "unshared": unshared_citations(draft, actor), "audience": audience(draft),
+            "figures": checks.figures(draft)[:MAX_WARNINGS], "wording": checks.wording(draft)[:MAX_WARNINGS]}
 
 
 def _snapshot(draft, removed):
@@ -152,21 +155,22 @@ def publish(actor, draft, override=False, share_items=()):
     for item in Item.objects.filter(pk__in=[i for i in map(str, share_items) if i in shareable]):
         record_services.set_private(actor, item, False)
     warnings = check(draft, actor)
-    if (warnings["private_wording"] or warnings["unshared"]) and not override:
+    noticed = [key for key in ("private_wording", "unshared", "figures", "wording") if warnings[key]]
+    if noticed and not override:
         raise NeedsConfirmation(warnings)
     removed = {u["item_id"] for u in warnings["unshared"]}
     version, content, facts = _snapshot(draft, removed)
     publication = Publication.objects.create(
         project=draft.project, draft=draft, number=draft.publications.count() + 1, version=version, title=draft.title,
-        content=content, facts=facts, published_by=actor, overridden=bool(warnings["private_wording"] or warnings["unshared"]),
+        content=content, facts=facts, published_by=actor, overridden=bool(noticed),
         cited_items=sorted({f["item_id"] for f in facts.values() if f["item_id"]}),
     )
     record_audit(
         actor, "draft.published", draft, publication=publication.number, version=version.number,
-        warning_count=len(warnings["private_wording"]) + len(warnings["unshared"]),
+        warning_count=sum(len(warnings[key]) for key in noticed),
         # The private details are kept for the author only; see history().
         private_to=str(actor.pk) if publication.overridden else None,
-        private_details={"private_wording": warnings["private_wording"], "unshared": warnings["unshared"]} if publication.overridden else None,
+        private_details={key: warnings[key] for key in ("private_wording", "unshared", "figures", "wording")} if publication.overridden else None,
     )
     return publication
 
