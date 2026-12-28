@@ -48,7 +48,7 @@ def test_overdue_money_is_never_asked_for_again(payment, user, today):  # noqa: 
     send(user, payment, 70, today)
     payments.record_ipc(user, payment, today - timedelta(days=40), "400000")
     [text] = said(this_month(user, payment, today), user)
-    assert text.startswith("Leave out the AED 400,000 overdue") and "ask the Employer" in text
+    assert text.startswith("Leave out the overdue AED 400,000 for") and "ask the Employer" in text
 
 
 def test_interest_is_only_offered_when_the_contract_allows_it(payment, user, today, monkeypatch):  # noqa: F811
