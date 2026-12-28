@@ -217,6 +217,8 @@ def for_event(event, user):
         own = [{**s, "short": None} for s in variation_next.steps(variation, user) if s["kind"] not in answered]
         if any(s["kind"] in ("difference", "not_variation", "cancelled") for s in own):
             steps = [s for s in steps if s["kind"] != "want_claim"]
+        if T.VARIATION_ANSWERED in {c["type"] for c in cards}:
+            own = [s for s in own if s["kind"] not in ("difference", "not_variation", "cancelled")]  # They may have changed their answer.
         steps += own
     from tracking import event_next  # It builds on this module too.
 

@@ -137,3 +137,9 @@ def test_a_notice_tells_the_engineer_but_doesnt_ask_for_a_drawing(opened, projec
     event = opened(kind)
     sending.mark_sent(user, project, kind="notice", title="Notice", sent_on=date(2026, 12, 5), event=event)
     assert ("first" in steps(event, user)) is still
+
+
+def test_without_a_day_it_asks_for_one(opened, user):
+    event = opened(aware_on=None)
+    step = steps(event, user)["protect"]
+    assert step["due_date"] is None and "Say when you became aware" in step["text"]

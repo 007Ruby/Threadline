@@ -716,9 +716,9 @@ a.bin-title:hover { color: var(--line); }
 .type-filter span { font-weight: 400; font-variant-numeric: tabular-nums; }
 .type-picker, .type-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .type-picker label { color: var(--ink-soft); }
-.type-picker select { margin-left: 0.35rem; color: var(--ink); font-weight: 600; }
+.type-picker select { min-height: 2.25rem; margin-left: 0.35rem; padding: 0.25rem 0.5rem; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--sheet); font: inherit; color: var(--ink); font-weight: 600; }
 .cause-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 8px; }
-.cause-options label { display: flex; align-items: flex-start; gap: 10px; padding: 0.7rem 0.9rem; border: 1px solid var(--rule); border-radius: var(--radius-control); cursor: pointer; }
+.cause-options label { display: flex; align-items: flex-start; gap: 10px; padding: 0.7rem 0.9rem; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--sheet); cursor: pointer; }
 .cause-options label:has(input:checked) { border-color: var(--ink); background: var(--line-tint); }
 .cause-options input { margin-top: 0.3rem; accent-color: var(--ink); }
 .cause-options strong { display: block; }

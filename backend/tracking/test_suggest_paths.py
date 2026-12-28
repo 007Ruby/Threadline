@@ -95,7 +95,9 @@ def test_a_later_email_can_change_the_answer_but_not_repeat_it(variation, user, 
     variations.record_answer(user, variation, "not_variation", date(2026, 12, 20))
     email(variation.event, "On review, we accept this as a variation.")
     assert ask(variation.event, "On review, we accept", "variation_answered", answer="not_variation")[0] == []
+    assert "not_variation" in {step["kind"] for step in whats_next.for_event(variation.event, user)["items"]}
     assert len(ask(variation.event, "On review, we accept", "variation_answered", answer="agreed")[0]) == 1
+    assert "not_variation" not in {step["kind"] for step in whats_next.for_event(variation.event, user)["items"]}  # The new answer comes first.
     variations.record_answer(user, variation, "agreed", date(2026, 12, 24))
     assert "variation_answered" not in cards(variation.event, user)  # Someone recorded it by hand.
 

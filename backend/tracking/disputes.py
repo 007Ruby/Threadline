@@ -29,8 +29,10 @@ REPLIED = "They replied to the claim."
 
 def dates(issue):
     """The day each thing happened, or None. These are the event's own milestones."""
-    found = {name: milestones.current(issue.event, kind) for name, kind in RECORDS.items()}
-    return {name: entry.on_date if entry else None for name, entry in found.items()}
+    # One lookup for all five, as Today asks this of every claim. The latest of each kind is last, so it wins.
+    rows = issue.event.milestones.filter(kind__in=RECORDS.values(), undone_at__isnull=True).order_by("on_date", "created_at")
+    found = {row.kind: row.on_date for row in rows}
+    return {name: found.get(kind) for name, kind in RECORDS.items()}
 
 
 def explain(issue, rule, usual_start):
