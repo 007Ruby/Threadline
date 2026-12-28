@@ -37,4 +37,4 @@ def seed(user, project):
     reply = services.create_manual_item(user, project, "Engineer's response to your road closure claim", REJECTION, today - timedelta(days=2))
     services.file_item(user, reply, [road.event])
     suggestions.propose(road.event, AISuggestion.Type.CLAIM_REJECTED, issue=road, sources=[{"item_id": str(reply.pk), "quote": REJECTION}],
-                        ai_values={"rejected_on": reply.occurred_at.date().isoformat()}, reason="It arrived after your claim went out, and says it's turned down.")
+                        ai_values={"rejected_on": reply.day.isoformat()}, reason="It arrived after your claim went out, and says it's turned down.")

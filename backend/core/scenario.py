@@ -175,7 +175,7 @@ class Scenario:
             project=self.project, event=self.events[spec["event"]], item=item, type=AISuggestion.Type.DUE_DATE,
             reason=spec["reason"],
             payload={
-                "action": spec["action"], "start_date": item.occurred_at.date().isoformat(),
+                "action": spec["action"], "start_date": item.day.isoformat(),
                 "period_days": spec["period_days"], "day_basis": "calendar", "chunk_id": str(chunk.pk),
                 "clause_label": f"{chunk.part.name}, {chunk.heading}", "quote": spec["quote"],
             },

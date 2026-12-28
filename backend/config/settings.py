@@ -33,7 +33,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-au"
-TIME_ZONE = "UTC"
+# Every date is a day in this time zone, so an email at 1am in Dubai counts as that day, not the day before.
+TIME_ZONE = os.environ.get("TIME_ZONE", "Asia/Dubai")
 USE_TZ = True
 
 REST_FRAMEWORK = {

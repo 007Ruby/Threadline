@@ -93,7 +93,7 @@ class Command(BaseCommand):
             user.company.email_domains = [practice.COMPANY_DOMAIN]
             user.company.save(update_fields=["email_domains"])
         scenario = Scenario(
-            practice, user, project, mailbox, timezone.now().date(), id_prefix=f"practice-{project.pk}", mailboxes={"noor": theirs},
+            practice, user, project, mailbox, timezone.localdate(), id_prefix=f"practice-{project.pk}", mailboxes={"noor": theirs},
         )
         scenario.load()
         # Contract dates, issues, payments and one card of every kind, so each can be tried by hand.

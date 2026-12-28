@@ -101,6 +101,11 @@ class Item(ProjectOwnedModel):
     # project", seen only by its owner, and is kept in their first mailbox's project until they choose.
     project_unsure = models.BooleanField(default=False)
 
+    @property
+    def day(self):
+        """The day it happened, where the project is. Midnight in Dubai is still the day before in UTC."""
+        return timezone.localtime(self.occurred_at).date()
+
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]
 

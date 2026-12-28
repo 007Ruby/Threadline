@@ -191,7 +191,7 @@ class ItemSerializer(serializers.ModelSerializer):
         return None
 
     def get_occurred_on(self, item):
-        return item.occurred_at.date()
+        return item.day
 
     def get_event_id(self, item):
         return str(item.active_event_id) if item.active_event_id else None

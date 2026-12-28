@@ -113,7 +113,7 @@ def _source(item, words=12):
 
 def _sent(user, item, kind, event=None, payment=None, title=None):
     return SentRecord.objects.create(project=item.project, event=event, payment=payment, kind=kind, item=item, marked_by=user,
-                                     title=title or item.title, sent_on=item.occurred_at.date(), method=SentRecord.Method.EMAIL)
+                                     title=title or item.title, sent_on=item.day, method=SentRecord.Method.EMAIL)
 
 
 def seed(user, project, events, noor):
@@ -125,7 +125,7 @@ def seed(user, project, events, noor):
     # Groundwater: the notice went out and you're claiming, so the fully detailed claim is next.
     site, notice = _item(project, "Building D excavation — groundwater at -4.2 m"), _item(project, "Notice under Sub-Clauses 4.12 and 20.1 — groundwater at Building D")
     gw = Issue.objects.create(project=project, event=groundwater, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
-                              aware_on=site.occurred_at.date())
+                              aware_on=site.day)
     gw.notice = _sent(user, notice, SentRecord.Kind.NOTICE, event=groundwater)
     gw.save()
     issues.ensure_due_dates(gw, user)
@@ -137,7 +137,7 @@ def seed(user, project, events, noor):
                                        "which was due to us on Monday. Formwork deliveries for Building C have nowhere to go.", today - timedelta(days=6))
     services.file_item(user, held, [laydown])
     suggestions.propose(laydown, T.NOTICE_NEEDED, sources=_source(held, 11), clause=_clause(project, NOTICE_28),
-                        ai_values={"aware_on": held.occurred_at.date().isoformat()}, payload={"cause": "employer", "entitlement": _clause(project, ACCESS)},
+                        ai_values={"aware_on": held.day.isoformat()}, payload={"cause": "employer", "entitlement": _clause(project, ACCESS)},
                         reason="The Employer hasn't given you this part of the Site, which holds up Building C.")
 
     # EI-044: the instruction leaves the membrane detail unclear, so an RFI is suggested.
@@ -154,10 +154,10 @@ def seed(user, project, events, noor):
     suggestions.propose(ei044, T.OUT_OF_DATE, sources=[{"item_id": str(instruction.pk), "quote": "you are instructed to replace the specified bituminous membrane"}],
                         issue=variation, reason="The instruction arrived two days before the date Threadline holds.",
                         changes=[{"field": "aware_on", "label": "Became aware", "current": variation.aware_on.isoformat(),
-                                  "proposed": instruction.occurred_at.date().isoformat()}])
+                                  "proposed": instruction.day.isoformat()}])
 
     # Something you added yourself, which the contract says nothing about.
-    services.add_deadline(user, ei044, action="Proposal for EI-044", start_date=instruction.occurred_at.date(), period_days=21, source_item=instruction)
+    services.add_deadline(user, ei044, action="Proposal for EI-044", start_date=instruction.day, period_days=21, source_item=instruction)
 
     # A practice event holding the cards that need an issue at a later step.
     practice = services.create_event(user, project, title=EXTRA_EVENTS[0], type="other", type_name="Damage by others",
@@ -172,11 +172,11 @@ def seed(user, project, events, noor):
     rfi = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.QUESTION, started_by=user)
     rfi.rfi = SentRecord.objects.create(project=project, event=practice, kind=SentRecord.Kind.RFI, title="RFI-31 hoarding line", sent_on=today - timedelta(days=29), marked_by=user)
     rfi.save()
-    suggestions.propose(practice, T.RFI_ANSWERED, sources=_source(late_answer, 10), issue=rfi, ai_values={"answered_on": late_answer.occurred_at.date().isoformat()},
+    suggestions.propose(practice, T.RFI_ANSWERED, sources=_source(late_answer, 10), issue=rfi, ai_values={"answered_on": late_answer.day.isoformat()},
                         reason="This email answers RFI-31.")
     suggestions.propose(practice, T.LATE_ANSWER_NOTICE, sources=_source(late_answer), clause=_clause(project, NOTICE_28),
                         payload={"cause": "engineer", "entitlement": _clause(project, LATE_ANSWER)},
-                        ai_values={"aware_on": late_answer.occurred_at.date().isoformat()}, reason="The answer came late, which may itself delay the works.")
+                        ai_values={"aware_on": late_answer.day.isoformat()}, reason="The answer came late, which may itself delay the works.")
 
     claim = Issue.objects.create(project=project, event=practice, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
                                  aware_on=today - timedelta(days=90), aware_confirmed=True)
@@ -185,14 +185,14 @@ def seed(user, project, events, noor):
     claim.save()
     issues.ensure_due_dates(claim, user)  # Interim claims due, as the effects continue.
     repaired = record("Hoarding repaired and handed back", "The damaged hoarding panels were replaced and the footpath reopened today.", 1)
-    suggestions.propose(practice, T.EFFECTS_ENDED, sources=_source(repaired), issue=claim, ai_values={"ended_on": repaired.occurred_at.date().isoformat()},
+    suggestions.propose(practice, T.EFFECTS_ENDED, sources=_source(repaired), issue=claim, ai_values={"ended_on": repaired.day.isoformat()},
                         reason="The hoarding is repaired, so the effects may have ended.")
     agreed = record("Engineer's determination — hoarding claim", "The Engineer agrees the extension of time claimed for the hoarding damage.", 1)
     suggestions.propose(practice, T.SETTLED_CHECK, sources=_source(agreed), issue=claim, ai_values={"outcome": "claim_agreed"},
                         reason="The Engineer agreed the claim, so this may be settled.")
 
     sent_letter = record("Letter: notice of delay to hoarding works", "We write to notify you of a delay to the hoarding works on Al Reem Street.", 2)
-    suggestions.propose(practice, T.MARK_SENT, sources=_source(sent_letter), ai_values={"sent_on": sent_letter.occurred_at.date().isoformat()},
+    suggestions.propose(practice, T.MARK_SENT, sources=_source(sent_letter), ai_values={"sent_on": sent_letter.day.isoformat()},
                         payload={"kind": "notice"}, reason="This letter looks like the notice going out.")
 
     closed = services.create_event(user, project, title=EXTRA_EVENTS[1], type="access_delay")
@@ -240,7 +240,7 @@ def seed(user, project, events, noor):
     _sent(noor, statement7, SentRecord.Kind.STATEMENT, payment=seven, title="Interim Statement No. 7")
     seven.asked_amount = Decimal("4850000")
     seven.save()
-    payments.record_ipc(noor, seven, ipc7_cert.occurred_at.date(), "3920000",
+    payments.record_ipc(noor, seven, ipc7_cert.day, "3920000",
                         [{"kind": "refused", "amount": "610000"}, {"kind": "refused", "amount": "320000"}])
 
     def before(month):
@@ -284,11 +284,11 @@ def seed(user, project, events, noor):
     if last_month and payments.statement(last_month) is None:
         statement8 = filed(last_month, "Interim Statement No. 8", "Please find attached Interim Statement No. 8 for AED 3,150,000.", 2)
         suggestions.propose(None, T.STATEMENT_SENT, sources=_source(statement8), payment=last_month,
-                            ai_values={"sent_on": statement8.occurred_at.date().isoformat()}, reason=payments.why_matched(last_month, statement8, "statement"))
+                            ai_values={"sent_on": statement8.day.isoformat()}, reason=payments.why_matched(last_month, statement8, "statement"))
     certificate = filed(waiting_ipc, "Interim Payment Certificate No. 6", "IPC 6 is certified at AED 2,470,000, after AED 290,000 retention. AED 140,000 of blockwork is not certified until it is re-measured.", 3)
     suggestions.propose(None, T.IPC_RECEIVED, sources=_source(certificate), payment=waiting_ipc,
-                        ai_values={"certified_on": certificate.occurred_at.date().isoformat()}, reason=payments.why_matched(waiting_ipc, certificate, "ipc"))
+                        ai_values={"certified_on": certificate.day.isoformat()}, reason=payments.why_matched(waiting_ipc, certificate, "ipc"))
     remittance = filed(late, "Remittance advice — IPC 5", "Payment of AED 1,000,000 was made today against IPC 5.", 10)
     suggestions.propose(None, T.PAYMENT_RECEIVED, sources=_source(remittance), payment=late,
-                        ai_values={"received_on": remittance.occurred_at.date().isoformat()}, reason=payments.why_matched(late, remittance, "receipt"))
+                        ai_values={"received_on": remittance.day.isoformat()}, reason=payments.why_matched(late, remittance, "receipt"))
     return PaymentLine.objects.filter(payment__project=project).count()

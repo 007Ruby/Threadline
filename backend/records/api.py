@@ -349,7 +349,7 @@ class ItemPrivacyView(ItemActionView):
 
 class BriefView(ProjectAPIView):
     def get(self, request, project_id):
-        return Response(selectors.morning_brief(self.project, timezone.now().date(), request.user))
+        return Response(selectors.morning_brief(self.project, timezone.localdate(), request.user))
 
 
 class CalendarView(ProjectAPIView):

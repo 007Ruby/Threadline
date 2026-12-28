@@ -81,7 +81,7 @@ def earliest_record_date(event):
         ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(link_shared())
         .select_related("item").order_by("item__occurred_at").first()
     )
-    return link.item.occurred_at.date() if link else None
+    return link.item.day if link else None
 
 
 def first_aware(event):

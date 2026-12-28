@@ -59,6 +59,7 @@ Add these lines to `backend/.env`. The placeholders are enough for the tests.
 
 ```
 FRONTEND_URL=http://localhost:5173
+TIME_ZONE=Asia/Dubai
 MICROSOFT_CLIENT_ID=replace-me
 MICROSOFT_CLIENT_SECRET=replace-me
 ```

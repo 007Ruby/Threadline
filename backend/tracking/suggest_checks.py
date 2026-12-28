@@ -55,7 +55,7 @@ def _sent(event, item, proposal):
         return {"type": T.VARIATION_PRICED} if price_fits(event, item) else None
     if not _can_be_sent(event, document):
         return None
-    return {"payload": {"kind": document}, "key": f"{document}-{item.pk}", "ai_values": {"sent_on": item.occurred_at.date().isoformat()}}
+    return {"payload": {"kind": document}, "key": f"{document}-{item.pk}", "ai_values": {"sent_on": item.day.isoformat()}}
 
 
 def price_fits(event, item):
@@ -66,9 +66,9 @@ def price_fits(event, item):
     if variations.price(variation) is None:
         return not variation.answer
     if variation.changes_asked_on:
-        return item.occurred_at.date() >= variation.changes_asked_on
+        return item.day >= variation.changes_asked_on
     since = variation.answered_on or variations.discussed(variation)
-    return since is not None and item.occurred_at.date() > since
+    return since is not None and item.day > since
 
 
 def answer_fits(event, item, answer=""):
@@ -84,7 +84,7 @@ def answer_fits(event, item, answer=""):
         return False  # There's no proposal to change, or they've already asked.
     if not variation.answer:
         return True
-    return variation.answered_on is not None and item.occurred_at.date() > variation.answered_on and answer != variation.answer
+    return variation.answered_on is not None and item.day > variation.answered_on and answer != variation.answer
 
 
 def _answered(event, item, proposal):
@@ -104,7 +104,7 @@ def _claim_sent(issue):
 def _rejected(event, item, proposal, issue):
     if not _claim_sent(issue) or disputes.dates(issue)["rejected"] or not _to_you(item):
         return None
-    return {"ai_values": {"rejected_on": item.occurred_at.date().isoformat()}}
+    return {"ai_values": {"rejected_on": item.day.isoformat()}}
 
 
 def _details(event, item, proposal, issue):
@@ -117,7 +117,7 @@ def _in_dispute(event, item, proposal, issue):
     """Either side can say it's in dispute, once the claim has gone out."""
     if not _claim_sent(issue) or disputes.stage(issue) == "in_dispute":
         return None
-    on, rejected = item.occurred_at.date(), disputes.dates(issue)["rejected"]
+    on, rejected = item.day, disputes.dates(issue)["rejected"]
     return None if rejected and on < rejected else {"ai_values": {"disputed_on": on.isoformat()}}
 
 
@@ -132,7 +132,7 @@ def _settled(event, item, proposal, issue):
 
 def _amendment(event, item, proposal):
     """Each email is its own question, and one already added isn't asked about again."""
-    return None if event.amendments.filter(versions__processing_status="ready", signed_on__gte=item.occurred_at.date()).exists() else {"key": f"amendment-{item.pk}"}
+    return None if event.amendments.filter(versions__processing_status="ready", signed_on__gte=item.day).exists() else {"key": f"amendment-{item.pk}"}
 
 
 ON_THE_EVENT = {T.MARK_SENT: _sent, T.VARIATION_ANSWERED: _answered, T.IN_WRITING: _in_writing, T.AMENDMENT: _amendment}

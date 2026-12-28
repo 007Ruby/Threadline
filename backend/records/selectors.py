@@ -4,6 +4,7 @@ Functions that show items take the person asking, and show only what records/vis
 """
 from datetime import date, timedelta
 
+from django.utils import timezone
 from django.db.models import Count, Exists, F, Max, Min, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 
@@ -55,7 +56,7 @@ def _record(item, fallback_event_id, user):
     link = item.event_links.filter(unlinked_at__isnull=True).first()
     return {
         "item_id": str(item.pk), "event_id": str(link.event_id if link else fallback_event_id),
-        "title": item.title, "date": item.occurred_at.date(),
+        "title": item.title, "date": item.day,
     }
 
 
@@ -193,7 +194,7 @@ def build_timeline(event, user):
         {
             "id": str(link.item_id),
             "kind": link.item.type,
-            "date": link.item.occurred_at.date(),
+            "date": link.item.day,
             "title": link.item.title,
             "body": link.item.body,
             "responds_to_id": str(link.item.responds_to_id) if link.item.responds_to_id else None,
@@ -248,7 +249,7 @@ def bin_contents(project, user):
         "items": [
             {
                 "id": str(i.pk), "title": i.title, "binned_at": i.binned_at, "binned_by": who(i.binned_by),
-                "kind": "email" if hasattr(i, "email") else i.type, "occurred_on": i.occurred_at.date(),
+                "kind": "email" if hasattr(i, "email") else i.type, "occurred_on": i.day,
             }
             for i in items
         ],
@@ -326,11 +327,11 @@ def calendar_month(project, year, month, user):
         event__binned_at__isnull=True,
     ).filter(link_visible_to(user)).annotate(item_title=F("item__title"), occurred_at=F("item__occurred_at"))
     for link in actions:
-        day(link.occurred_at.date())["entries"].append(
+        day(timezone.localtime(link.occurred_at).date())["entries"].append(
             {"id": str(link.item_id), "kind": "action", "label": link.item_title, "event_id": str(link.event_id)}
         )
     for item in inbox_items(project, user).filter(occurred_at__date__range=(first, last)):
-        day(item.occurred_at.date())["items"].append(
+        day(item.day)["items"].append(
             {"id": str(item.pk), "title": item.title, "event_id": str(item.active_event_id) if item.active_event_id else None}
         )
     return days

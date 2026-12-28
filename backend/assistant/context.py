@@ -81,7 +81,7 @@ class ContextBuilder:
         return (
             f"<project>\nName: {p.name}\nEmployer: {p.employer_name or 'not recorded'}\n"
             f"Contractor: {p.contractor_name or 'not recorded'}\nEngineer: {p.engineer_name or 'not recorded'}\n"
-            f"Today's date: {timezone.now().date().isoformat()}\n</project>"
+            f"Today's date: {timezone.localdate().isoformat()}\n</project>"
         )
 
     def _priority(self):
@@ -181,7 +181,7 @@ class ContextBuilder:
                 "I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk), private=item.private,
             )
             mark = f" {PRIVATE_MARK}" if item.private else ""
-            lines.append(f"[{item_key}]{mark} {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
+            lines.append(f"[{item_key}]{mark} {item.day} {item.get_type_display()}: {item.title}\n{body}")
         for deadline in event.deadlines.order_by("due_date"):
             lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
         return "\n".join(lines)
@@ -212,7 +212,7 @@ class ContextBuilder:
             else:
                 source = f"email from {sender.from_to_cc.get('from', '')}"
             warning = f" (flagged as possible phishing: {item.suspicious_reason})" if item.suspicious_reason else ""
-            lines.append(f"[{key}] {PRIVATE_MARK} {item.occurred_at.date()} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
+            lines.append(f"[{key}] {PRIVATE_MARK} {item.day} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
         if not lines:
             return ""
         return "<inbox>\nItems in Action required, waiting for an event decision:\n" + "\n\n".join(lines) + "\n</inbox>"

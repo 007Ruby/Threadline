@@ -3,6 +3,7 @@
 Built on the record timeline (records/selectors.py build_timeline), which already applies who can see what. Drafts
 and suggestions never appear. A published document shows as "Published, not marked as sent" until someone marks it.
 """
+from django.utils import timezone
 from django.db.models import Q
 
 from tracking.models import Milestone, PaymentReceipt, SentRecord
@@ -65,7 +66,7 @@ def extend(event, user, entries):
         })
     for publication in _published(event):
         entries.append({
-            "id": str(publication.pk), "kind": "published", "date": publication.created_at.date(), "title": publication.title,
+            "id": str(publication.pk), "kind": "published", "date": timezone.localtime(publication.created_at).date(), "title": publication.title,
             "document_kind": publication.draft.kind, "body": "", "status": None, "responds_to_id": None,
             "publication_id": str(publication.pk),
         })

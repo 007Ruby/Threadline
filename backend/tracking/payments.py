@@ -572,8 +572,8 @@ def matching(item, create=False):
         return None
     if step == "statement":
         if create:
-            return for_month(item.project, item.occurred_at.date()), step
-        month = month_start(month_start(item.occurred_at.date()) - timedelta(days=1))
+            return for_month(item.project, item.day), step
+        month = month_start(month_start(item.day) - timedelta(days=1))
         payment = Payment.objects.filter(project=item.project, month=month).first()
         return (payment, step) if payment else None
     payment = _by_number(waiting_for(item.project, step), number_in(item.title))
@@ -585,7 +585,7 @@ def likeliest(item):
     email = getattr(item, "email", None)
     if email is None or _step(item, email.direction) is None:
         return None
-    return Payment.objects.filter(project=item.project, closed_on__isnull=True, month__lte=item.occurred_at.date()).order_by("-month").first()
+    return Payment.objects.filter(project=item.project, closed_on__isnull=True, month__lte=item.day).order_by("-month").first()
 
 
 def waiting_for(project, step):

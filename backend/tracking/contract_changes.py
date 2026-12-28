@@ -94,14 +94,14 @@ def _record_for(event, on, amount, reference):
     links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(link_shared()).select_related("item").order_by("item__occurred_at")
     figure = f"{amount:,.0f}" if amount else None
     # The sentence with the amount says most. Failing that, one that names the order on the day it came.
-    says = (lambda item, sentence: bool(figure) and figure in sentence and item.occurred_at.date() >= on,
-            lambda item, sentence: bool(reference) and reference in find_references(sentence) and item.occurred_at.date() == on) if on else ()
+    says = (lambda item, sentence: bool(figure) and figure in sentence and item.day >= on,
+            lambda item, sentence: bool(reference) and reference in find_references(sentence) and item.day == on) if on else ()
     for test in says:
         for link in links:
             item = link.item
             for sentence in _sentences(f"{item.title}.\n{item_text(item)}"):
                 if test(item, sentence):
-                    return {"title": item.title, "date": item.occurred_at.date(), "quote": sentence[:300], "link": record_link(home_of(event), item.pk)}
+                    return {"title": item.title, "date": item.day, "quote": sentence[:300], "link": record_link(home_of(event), item.pk)}
     return None
 
 
