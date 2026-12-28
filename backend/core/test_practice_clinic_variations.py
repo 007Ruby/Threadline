@@ -19,5 +19,5 @@ def test_there_is_a_variation_at_every_step(clinic):  # noqa: F811
 
 
 def test_the_unsorted_emails_wait_in_the_inbox(clinic):  # noqa: F811
-    assert Item.objects.get(project=clinic, title__startswith="Site Instruction SI-12").suggestions.get().payload["is_variation"]
+    assert Item.objects.get(project=clinic, title__startswith="Site Instruction SI-12").suggestions.get().payload["type"] == "variation"
     assert Item.objects.filter(project=clinic, project_unsure=True).count() == 1

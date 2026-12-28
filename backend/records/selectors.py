@@ -31,7 +31,7 @@ def events_with_summary(project, user):
     )
     # Only records this person can see count, so a colleague's private record leaves no trace.
     seen = ACTIVE_LINK & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
-    return Event.objects.filter(project=project, binned_at__isnull=True).annotate(
+    return Event.objects.filter(project=project, binned_at__isnull=True).select_related("variation__asked_for_in").annotate(
         item_count=Count("item_links", filter=seen, distinct=True),
         last_activity=Max("item_links__item__occurred_at", filter=seen),
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),

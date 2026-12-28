@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from rest_framework import serializers
 
 from records.duplicates import find_duplicate
+from records.event_types import label
 from records.visibility import can_see
 from records.models import Deadline, Event, Item
 from records.selectors import item_tab
@@ -24,10 +25,19 @@ class EventSummarySerializer(EventSerializer):
     next_due = serializers.DateField(read_only=True)
     next_due_id = serializers.UUIDField(read_only=True)
     suggestion_count = serializers.IntegerField(read_only=True)
+    where = serializers.SerializerMethodField()
+
+    def get_where(self, event):
+        """Where a variation is at, such as "Not agreed". Other events have no such steps."""
+        if event.type != Event.Type.VARIATION:
+            return ""
+        from tracking import variations  # Imported here: tracking builds on records.
+
+        return variations.status(event.variation)
 
     class Meta(EventSerializer.Meta):
         fields = EventSerializer.Meta.fields + [
-            "item_count", "last_activity", "next_due", "next_due_id", "suggestion_count",
+            "item_count", "last_activity", "next_due", "next_due_id", "suggestion_count", "where",
         ]
 
 
@@ -50,6 +60,8 @@ class ItemWriteSerializer(serializers.Serializer):
 
 
 class EventCreateSerializer(EventSerializer):
+    # Every new event says what caused it. A suggestion can leave it open, but a person can't.
+    type = serializers.ChoiceField(choices=Event.Type.choices)
     # Set when the event comes from a suggested new event, so the suggestion is recorded as followed.
     suggestion_id = serializers.UUIDField(required=False, write_only=True)
     # What's known about a change to the work. Only used when the type is Variation.
@@ -165,7 +177,11 @@ class ItemSerializer(serializers.ModelSerializer):
                     "event_title": suggestion.event.title if suggestion.event else None,
                     "title": suggestion.payload.get("title", ""), "description": suggestion.payload.get("description", ""),
                     "occurred_on": suggestion.payload.get("occurred_on"),
-                    "events": _suggested_events(suggestion), "is_variation": bool(suggestion.payload.get("is_variation")),
+                    "events": _suggested_events(suggestion),
+                    # What caused it, with the words that show it. Empty when the email doesn't say, so a person picks.
+                    "cause": suggestion.payload.get("type"), "cause_label": label(suggestion.payload.get("type"), suggestion.payload.get("type_name", "")),
+                    "cause_name": suggestion.payload.get("type_name", ""), "cause_quote": suggestion.payload.get("type_quote", ""),
+                    "in_writing": suggestion.payload.get("in_writing", True),
                 }
         return None
 

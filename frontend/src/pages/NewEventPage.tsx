@@ -1,79 +1,101 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { projectPath, useItem, useProjectMutation } from "../api/queries";
-import type { Item } from "../api/types";
+import type { EventType, Item } from "../api/types";
+import { LoadingButton } from "../app/LoadingButton";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { sendJson } from "../lib/api";
-import { LoadingButton } from "../app/LoadingButton";
+import { EVENT_TYPES } from "./event/types";
 
 // How letters number a change: EI-044, SI 12, VO-3.
 const NUMBERED = /\b(?:EI|SI|VO|VOR)\s*-?\s*\d+\b/i;
 
 function prefill(item: Item | null) {
   const suggestion = item?.suggestion?.type === "new_event" ? item.suggestion : null;
-  const reference = item?.title.match(NUMBERED)?.[0] ?? "";
-  if (suggestion) {
-    return {
-      kind: suggestion.is_variation ? "variation" as const : "event" as const, title: suggestion.title, description: suggestion.description, reference,
-      occurredOn: suggestion.occurred_on ?? item!.occurred_on, suggestionId: suggestion.id,
-    };
-  }
-  return { kind: "event" as const, title: item?.title ?? "", description: "", reference, occurredOn: item?.occurred_on ?? "", suggestionId: null };
+  return {
+    title: suggestion?.title || (item?.title ?? ""), description: suggestion?.description ?? "", type: suggestion?.cause ?? ("" as const), name: suggestion?.cause_name ?? "",
+    quote: suggestion?.cause_quote ?? "", inWriting: suggestion?.in_writing ?? true, reference: item?.title.match(NUMBERED)?.[0] ?? "",
+    occurredOn: suggestion?.occurred_on ?? item?.occurred_on ?? "", suggestionId: suggestion?.id ?? null,
+  };
 }
 
-/** A new event or variation. The AI picks which to start on, and the person can change it. */
+/** What the first step will be, so choosing a type never feels like a leap. */
+function firstStep(type: EventType, inWriting: boolean) {
+  if (type === "variation") return inWriting ? "send your price and time." : "confirm the instruction in writing.";
+  return {
+    access_delay: "ask the Engineer when you'll get in, saying what's blocked and since when.", information_delay: "ask for it with an RFI.",
+    site_conditions: "tell the Engineer what you found, and ask what to do.", other: "nothing yet. Threadline watches for lost time or extra cost.",
+  }[type];
+}
+
+/** A new event. The AI fills in what the email says, and anything can be changed before saving. */
 function NewForm({ item }: { item: Item | null }) {
   const project = useProject();
   const navigate = useNavigate();
   const start = prefill(item);
-  const [kind, setKind] = useState<"event" | "variation">(start.kind);
   const [title, setTitle] = useState(start.title);
+  const [type, setType] = useState<EventType | "">(start.type);
+  const [name, setName] = useState(start.name);
+  const [inWriting, setInWriting] = useState(start.inWriting);
   const [reference, setReference] = useState(start.reference);
   const [description, setDescription] = useState(start.description);
   const [occurredOn, setOccurredOn] = useState(start.occurredOn);
-  const changing = kind === "variation";
+  const ready = title.trim() && type && (type !== "other" || name.trim());
   const create = useProjectMutation(project.id, () =>
     sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", {
-      title: title.trim(),
-      description,
-      occurred_on: occurredOn || null,
-      ...(changing ? { type: "variation", reference: reference.trim() } : {}),
+      title: title.trim(), description, type, occurred_on: occurredOn || null,
+      ...(type === "other" ? { type_name: name.trim() } : {}),
+      ...(type === "variation" ? { reference: reference.trim(), in_writing: inWriting } : {}),
       ...(start.suggestionId ? { suggestion_id: start.suggestionId } : {}),
     }),
   );
-  const back = item ? `/?item=${item.id}` : "/events";
-
   return (
     <form
       className="panel stack narrow"
       onSubmit={(event) => {
         event.preventDefault();
-        create.mutate(undefined, {
-          // Straight back to the item, with the new one chosen and ready to save.
-          onSuccess: (created) => navigate(item ? `/?item=${item.id}&event=${created.id}` : `/events/${created.id}`),
-        });
+        // Straight back to the item, with the new event chosen and ready to save.
+        create.mutate(undefined, { onSuccess: (created) => navigate(item ? `/?item=${item.id}&event=${created.id}` : `/events/${created.id}`) });
       }}
     >
-      <h1>{changing ? "New variation" : "New event"}</h1>
+      <h1>New event</h1>
       {item && (
         <p className="quiet">
           For “{item.title}”. {start.suggestionId ? "The AI filled this in from the email. " : ""}Change anything you like, then save.
         </p>
       )}
-      <fieldset className="event-picker">
-        <legend>What is it?</legend>
-        <label className="event-option"><input type="radio" name="kind" checked={!changing} onChange={() => setKind("event")} /><span>An event<span className="quiet small"> Something that happened, such as a delay or late drawings.</span></span></label>
-        <label className="event-option"><input type="radio" name="kind" checked={changing} onChange={() => setKind("variation")} /><span>A variation<span className="quiet small"> You were told to change the work.</span></span></label>
-      </fieldset>
       <label className="field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      {changing && <label className="field">Its number (optional)<input value={reference} onChange={(event) => setReference(event.target.value)} /></label>}
+      <label className="field">Date it started<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
+      <fieldset className="event-picker">
+        <legend>What caused it?</legend>
+        {start.quote && type === start.type && <p className="small">From the email: <q>{start.quote}</q></p>}
+        {start.suggestionId && !start.type && !type && <p className="small">The email doesn't make this clear, so pick one.</p>}
+        <div className="cause-options">
+          {EVENT_TYPES.map((entry) => (
+            <label key={entry.id}><input type="radio" name="type" checked={type === entry.id} onChange={() => setType(entry.id)} /><span><strong>{entry.label}</strong><span className="quiet small">{entry.help}</span></span></label>
+          ))}
+        </div>
+      </fieldset>
+      {type === "other" && <label className="field">What would you call it?<input value={name} maxLength={60} placeholder="Such as Storm damage" onChange={(event) => setName(event.target.value)} /></label>}
+      {type === "variation" && (
+        <>
+          <fieldset className="event-picker">
+            <legend>How were you told?</legend>
+            <div className="cause-options">
+              <label><input type="radio" name="told" checked={inWriting} onChange={() => setInWriting(true)} /><strong>In writing</strong></label>
+              <label><input type="radio" name="told" checked={!inWriting} onChange={() => setInWriting(false)} /><strong>Verbally</strong></label>
+            </div>
+          </fieldset>
+          <label className="field">Its number (optional)<input value={reference} placeholder="Such as EI-044" onChange={(event) => setReference(event.target.value)} /></label>
+        </>
+      )}
       <label className="field">Description<textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-      <label className="field">{changing ? "When you were told" : "Date it started"}<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
+      {type && <p role="status"><strong>First step:</strong> {firstStep(type, inWriting)}</p>}
       {create.isError && <Failed error={create.error} />}
       <div className="row">
-        <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!title.trim()}>{changing ? "Save variation" : "Save event"}</LoadingButton>
-        <Link className="btn" to={back}>Cancel</Link>
+        <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!ready}>Save event</LoadingButton>
+        <Link className="btn" to={item ? `/?item=${item.id}` : "/events"}>Cancel</Link>
       </div>
     </form>
   );

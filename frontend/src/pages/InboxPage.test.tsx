@@ -89,11 +89,13 @@ test("after filing, a toast confirms it and the next item opens", async () => {
 });
 
 test("a suggested new event links to its prefilled form", async () => {
-  const suggestion = { id: "s1", type: "new_event" as const, reason: "Nothing fits.", event_id: null, event_title: null, title: "Groundwater at Building D", description: "", occurred_on: null };
+  const suggestion = { id: "s1", type: "new_event" as const, reason: "Nothing fits.", event_id: null, event_title: null, title: "Groundwater at Building D", description: "", occurred_on: null, cause: "site_conditions" as const, cause_label: "Site conditions", cause_quote: "water at -4.2 m" };
   setup([item("a", "action", { suggestion })]);
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Suggested new event/ }));
   expect(screen.getByText("Groundwater at Building D")).toBeInTheDocument();
+  expect(screen.getByText(/· Site conditions/)).toBeInTheDocument();
+  expect(screen.getByText("water at -4.2 m")).toBeInTheDocument();
   expect(within(reader()).getByRole("link", { name: "Review suggested event" })).toHaveAttribute("href", "/events/new?item=a");
   expect(within(reader()).queryByRole("checkbox", { checked: true })).not.toBeInTheDocument();
 });

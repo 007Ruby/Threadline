@@ -707,3 +707,18 @@ a.bin-title:hover { color: var(--line); }
 .key-line { width: 22px; border-top: 1.5px solid var(--ink); }
 .key-mark { width: 14px; height: 14px; border-radius: 3px; }
 .health-now { padding: 0.9rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
+
+/* What caused an event: chips to filter the list by, and a small choice on the event itself. */
+.type-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.25rem; }
+.type-filter button { min-height: 2.5rem; padding: 0.35rem 1rem; border: 1px solid var(--edge); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.type-filter button:hover { border-color: var(--ink); }
+.type-filter button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.type-filter span { font-weight: 400; font-variant-numeric: tabular-nums; }
+.type-picker, .type-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.type-picker label { color: var(--ink-soft); }
+.type-picker select { margin-left: 0.35rem; color: var(--ink); font-weight: 600; }
+.cause-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 8px; }
+.cause-options label { display: flex; align-items: flex-start; gap: 10px; padding: 0.7rem 0.9rem; border: 1px solid var(--rule); border-radius: var(--radius-control); cursor: pointer; }
+.cause-options label:has(input:checked) { border-color: var(--ink); background: var(--line-tint); }
+.cause-options input { margin-top: 0.3rem; accent-color: var(--ink); }
+.cause-options strong { display: block; }

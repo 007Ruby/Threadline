@@ -134,7 +134,7 @@ def seed(user, project, events, noor):
 
     # The Employer hasn't handed over part of the Site, so a notice is suggested. The TC-1 breakdown gets none: it's
     # BuildCo's own crane, and a contractor carries the risk of its own plant.
-    laydown = services.create_event(user, project, title=EXTRA_EVENTS[3], description="SAMA's landscaping contractor is still using the south laydown area.")
+    laydown = services.create_event(user, project, title=EXTRA_EVENTS[3], type="access_delay", description="SAMA's landscaping contractor is still using the south laydown area.")
     held = services.create_manual_item(user, project, "South laydown area still occupied", "SAMA's landscaping contractor is still in the south laydown area, "
                                        "which was due to us on Monday. Formwork deliveries for Building C have nowhere to go.", today - timedelta(days=6))
     services.file_item(user, held, [laydown])
@@ -162,7 +162,7 @@ def seed(user, project, events, noor):
     services.add_deadline(user, ei044, action="Proposal for EI-044", start_date=instruction.occurred_at.date(), period_days=21, source_item=instruction)
 
     # A practice event holding the cards that need an issue at a later step.
-    practice = services.create_event(user, project, title=EXTRA_EVENTS[0],
+    practice = services.create_event(user, project, title=EXTRA_EVENTS[0], type="other", type_name="Damage by others",
                                      description="A practice event with one card for each later step.")
 
     def record(title, body, days_ago, sent=False):
@@ -197,7 +197,7 @@ def seed(user, project, events, noor):
     suggestions.propose(practice, T.MARK_SENT, sources=_source(sent_letter), ai_values={"sent_on": sent_letter.occurred_at.date().isoformat()},
                         payload={"kind": "notice"}, reason="This letter looks like the notice going out.")
 
-    closed = services.create_event(user, project, title=EXTRA_EVENTS[1])
+    closed = services.create_event(user, project, title=EXTRA_EVENTS[1], type="access_delay")
     later = services.create_manual_item(user, project, "Access road closed again", "The access road was closed again this morning for utility works.", today - timedelta(days=1))
     services.file_item(user, later, [closed])
     closed.status = Event.Status.CLOSED
@@ -205,7 +205,7 @@ def seed(user, project, events, noor):
     suggestions.propose(closed, T.REOPEN_EVENT, sources=_source(later), reason="The road was closed again after the event was closed.")
 
     # A finished event: effects ended, so the final claim is next.
-    slab = services.create_event(user, project, title=EXTRA_EVENTS[2])
+    slab = services.create_event(user, project, title=EXTRA_EVENTS[2], type="other", type_name="Supply stopped")
     pour = services.create_manual_item(user, project, "Concrete supply stopped — Level 3 pour", "The ready-mix plant stopped supply for the Level 3 pour.", today - timedelta(days=70))
     services.file_item(user, pour, [slab])
     final = Issue.objects.create(project=project, event=slab, kind=Issue.Kind.NOTICE, started_by=user, wants_claim=True,
@@ -216,7 +216,7 @@ def seed(user, project, events, noor):
     milestones.add(user, slab, "effects_ended", today - timedelta(days=5))
 
     # A claim the Engineer agreed. Its money goes in the next statement due.
-    detour = services.create_event(user, project, title=EXTRA_EVENTS[4], description="The Employer moved the site entrance, so deliveries took a longer route.")
+    detour = services.create_event(user, project, title=EXTRA_EVENTS[4], type="access_delay", description="The Employer moved the site entrance, so deliveries took a longer route.")
     moved = services.create_manual_item(user, project, "Site entrance moved to Gate 4", "SAMA moved the site entrance to Gate 4 this morning.", today - timedelta(days=95))
     decision = services.create_manual_item(user, project, "Engineer's determination, Gate 4 detour", "The Engineer agrees AED 145,000 and 6 days for the Gate 4 detour.", today - timedelta(days=4))
     for item in (moved, decision):

@@ -10,6 +10,8 @@ import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
 import { Documents, VARIATION_WRITES, WriteButtons } from "./event/EventDrafts";
 import { EventNext } from "./event/EventNext";
+import { TypePicker } from "./event/TypePicker";
+import { typeLabel } from "./event/types";
 import { AddDueDateForm, AddMilestoneForm, AddNoteForm, DOCUMENT_KINDS, MarkSentForm, VARIATION_DOCUMENTS } from "./event/TrailActions";
 import { useMoney } from "./payments/money";
 import { AddPanel } from "./trail/AddPanel";
@@ -84,6 +86,7 @@ export function EventDetailPage() {
       {error && <Failed error={error} />}
       {change && editing && !binned && <div className="add-panel"><DetailsChange event={change} onDone={() => setEditing(false)} /></div>}
       <header className="record-header">
+        {binned ? event.type && <p className="quiet">{typeLabel(event.type, event.type_name)}</p> : <TypePicker event={event} />}
         <h1>{event.title}</h1>
         {variation?.reference && <p className="quiet">{variation.reference}</p>}
         {event.came_from && <p>Came from the <Link to={event.came_from.link}>{event.came_from.title}</Link></p>}

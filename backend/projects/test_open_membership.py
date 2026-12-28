@@ -50,7 +50,7 @@ def test_non_members_from_other_companies_still_get_404(manager_api, project, ot
 
 def test_records_keep_the_projects_company(manager_api, project, other_project, company):
     ProjectMembership.objects.create(project=project, user=other_project.owner)
-    response = api_client(other_project.owner).post(f"/api/projects/{project.pk}/events/", {"title": "E"}, format="json")
+    response = api_client(other_project.owner).post(f"/api/projects/{project.pk}/events/", {"title": "E", "type": "other"}, format="json")
     assert response.status_code == 201
     from records.models import Event
 

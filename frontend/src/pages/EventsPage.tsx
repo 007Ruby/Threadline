@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { projectPath, useEvents, useProjectMutation } from "../api/queries";
-import type { EventSummary } from "../api/types";
+import { Link, useSearchParams } from "react-router-dom";
+import { useEvents } from "../api/queries";
+import type { EventSummary, EventType } from "../api/types";
 import { useProject } from "../app/ProjectContext";
-import { LoadingButton } from "../app/LoadingButton";
 import { SearchExpand } from "../app/SearchExpand";
 import { Segmented } from "../app/Segmented";
 import { Failed, Loading } from "../app/Status";
 import { dayLabel, daysUntil, formatDate, timeLeft } from "../data/dates";
-import { sendJson } from "../lib/api";
+import { EVENT_TYPES, typeLabel } from "./event/types";
 
 type Sort = "activity" | "deadline" | "review";
 const SORTS: { id: Sort; label: string }[] = [
@@ -33,28 +32,15 @@ function NextDue({ event }: { event: EventSummary }) {
   );
 }
 
-/** Start an event from its title. The rest is filled in on its own page. */
-function NewEvent() {
-  const project = useProject();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const create = useProjectMutation(project.id, () => sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", { title: title.trim() }));
-  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>New event</button>;
+/** Every type, with how many events have it. One at a time, and All shows everything. */
+function TypeFilter({ events, value, onChange }: { events: EventSummary[]; value: EventType | ""; onChange: (type: EventType | "") => void }) {
+  const chips = [{ id: "" as const, label: "All", count: events.length }, ...EVENT_TYPES.map(({ id, label }) => ({ id, label, count: events.filter((event) => event.type === id).length }))];
   return (
-    <form
-      className="add-panel next-form"
-      aria-label="New event"
-      onSubmit={(event) => {
-        event.preventDefault();
-        create.mutate(undefined, { onSuccess: (created) => navigate(`/events/${created.id}`) });
-      }}
-    >
-      <label className="field field-wide">New event title<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!title.trim()}>Create event</LoadingButton>
-      <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>Cancel</button>
-      {create.isError && <Failed error={create.error} />}
-    </form>
+    <div className="type-filter" role="group" aria-label="Filter by type">
+      {chips.map(({ id, label, count }) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{label} <span>{count}</span></button>
+      ))}
+    </div>
   );
 }
 
@@ -65,6 +51,7 @@ function Row({ event }: { event: EventSummary }) {
       <Link to={`/events/${event.id}${waiting(event) ? "#next" : ""}`} className={event.status === "closed" ? "event-row event-row-closed" : "event-row"}>
         <div>
           <h2>{event.title}</h2>
+          <p className="small">{[typeLabel(event.type, event.type_name) || "No type yet", event.where].filter(Boolean).join(" · ")}</p>
           <p className="quiet small">
             {event.item_count} {event.item_count === 1 ? "item" : "items"}{event.last_activity && `, last activity ${dayLabel(event.last_activity.slice(0, 10))}`}
           </p>
@@ -82,6 +69,9 @@ export function EventsPage() {
   const project = useProject();
   const events = useEvents(project.id);
   const [query, setQuery] = useState("");
+  // In the address, so a filtered list can be linked to and the Back button returns to it.
+  const [params, setParams] = useSearchParams();
+  const type = EVENT_TYPES.find((entry) => entry.id === params.get("type"))?.id ?? "";
   const [sort, setSort] = useState<Sort>("activity");
 
   if (events.isPending) return <Loading />;
@@ -91,6 +81,7 @@ export function EventsPage() {
   const comingUp = open.filter((event) => event.next_due && daysUntil(event.next_due) <= COMING_UP_DAYS).length;
   // Closed events come last, however the list is sorted.
   const rows = events.data
+    .filter((event) => !type || event.type === type)
     .filter((event) => event.title.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
       if (a.status !== b.status && (a.status === "closed" || b.status === "closed")) return a.status === "closed" ? 1 : -1;
@@ -104,15 +95,16 @@ export function EventsPage() {
     <div className="page record-page">
       <header className="record-header">
         <h1>Events</h1>
-        <p className="purpose">Anything that goes wrong or changes on the job, and what you do about it. Monthly money is in Payments.</p>
+        <p className="purpose">Anything that goes wrong or changes on the job, from the first email to a claim if it needs one. Monthly money is in Payments.</p>
         <p className="lede">{open.length} open, {comingUp} with a due date in the next {COMING_UP_DAYS} days.</p>
       </header>
       <div className="events-toolbar">
         <Segmented label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <SearchExpand label="Search events" value={query} onChange={setQuery} />
-        <NewEvent />
+        <Link className="btn" to="/events/new">New event</Link>
       </div>
-      {rows.length === 0 && <p className="quiet">No events to show. Create an event, or clear the search.</p>}
+      <TypeFilter events={events.data} value={type} onChange={(next) => setParams(next ? { type: next } : {}, { replace: true })} />
+      {rows.length === 0 && <p className="quiet">{type && !query ? `No ${typeLabel(type)} events yet.` : "No events to show. Create an event, or clear the search."}</p>}
       <ul className="event-rows">{rows.map((event) => <Row key={event.id} event={event} />)}</ul>
     </div>
   );

@@ -53,7 +53,7 @@ def test_a_method_statement_is_not_a_payment_statement(october, mailbox):
 
 
 def test_the_ai_is_told_payments_are_not_events():
-    assert "Payments\nare never events." in INSTRUCTIONS
+    assert "Payments are never events." in INSTRUCTIONS
 
 
 def test_minutes_that_only_mention_an_ipc_are_not_a_certificate():

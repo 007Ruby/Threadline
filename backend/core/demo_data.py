@@ -34,19 +34,19 @@ SITE = "Site team <site@buildco.example>"
 EVENTS = [
     {
         "key": "access",
-        "title": "Late access to Zone C",
+        "title": "Late access to Zone C", "type": "access_delay",
         "description": "SAMA's sales pavilion occupied the Building C footprint until handover, six weeks late. Piling for Building C was delayed.",
         "days_ago": 165,
     },
     {
         "key": "drawings",
-        "title": "Late basement MEP drawings",
+        "title": "Late basement MEP drawings", "type": "information_delay",
         "description": "Coordinated basement MEP drawings were issued late, holding up the basement slab pour.",
         "days_ago": 64,
     },
     {
         "key": "facade",
-        "title": "Façade cladding change (EI-031)",
+        "title": "Façade cladding change (EI-031)", "type": "variation",
         "description": "The Engineer instructed ceramic rainscreen panels instead of aluminium composite panels on levels 3 to 8.",
         "days_ago": 21,
     },
