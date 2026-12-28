@@ -14,7 +14,7 @@ def seed(user, project, ago):
         months.append(payments.start_month(user, project, month))
     current = payments.start_month(user, project, ago(0))
     last, two, three, four, five, six, seven, eight, nine, ten = months
-    assert payments.stage(current) == payments.stage(last) == "statement_due"  # Last month's statement is ready to send.
+    assert payments.stage(current) == payments.stage(last) == "statement_due"  # Last month's IPA is ready to send.
 
     def sent(payment, asked):
         payments.record_statement(user, payment, payments.month_end(payment.month) + timedelta(days=5), asked)
@@ -26,7 +26,7 @@ def seed(user, project, ago):
         if invoice:
             payments.record_invoice(user, payment, min(on + timedelta(days=1), ago(0)), number=invoice[0], amount=invoice[1])
 
-    # Refused work you chose to ask for again, which last month's statement reminds you about.
+    # Refused work you chose to ask for again, which last month's IPA reminds you about.
     certified(two, "1200000", "1100000", ("retention", "60000"), ("refused", "40000"))
     payments.decide_refused(user, two.lines.get(kind="refused"), "ask_later")
     # Waiting for the IPC, with a reminder that comes up today.

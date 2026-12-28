@@ -228,7 +228,7 @@ Every email attachment is kept as it arrived in `backend/private_media/`, which 
 When an email arrives, Threadline suggests where it belongs:
 
 - A reply to an email that's already filed goes with that email's event, without asking the AI.
-- Statements, IPCs and remittances are suggested for that month's payment, which holds its own emails.
+- IPAs, IPCs and remittances are suggested for that month's payment, which holds its own emails.
 - Otherwise the AI suggests an existing event or a new one. The email waits in **Action required** with the suggestion selected. Select **Save** to confirm it, or choose another event.
 - A suggested new event says what caused it (Variation, Access delay, Information delay, Site conditions or Other) with the words that show it. If the email doesn't make the cause clear, you pick it.
 - It opens a filled-in form. Change anything you like and save. You're taken back to the email with the new event chosen, ready to save.

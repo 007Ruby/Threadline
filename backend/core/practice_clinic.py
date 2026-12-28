@@ -40,6 +40,7 @@ within 21 days of receiving it.
 14.3 Monthly Statement. The Contractor shall send a Statement within 7 days of the end of each month.
 14.6 Payment Certificate. The Engineer shall certify within 28 days of receiving a Statement.
 14.7 Payment. The Employer shall pay within 56 days of the Engineer receiving the Statement.
+14.8 Delayed Payment. The Contractor shall be entitled to receive interest at 5% a year on any overdue amount.
 16.1 Suspension. If payment is late, the Contractor may suspend the work after giving 21 days of notice.
 16.2 Termination. If payment remains late, the Contractor may end the Contract after giving 14 days of notice.
 20.1 Claims. The Contractor shall give notice of a claim within 28 days of becoming aware of its cause,

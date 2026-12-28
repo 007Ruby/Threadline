@@ -64,7 +64,7 @@ Question marks and Why?
   always with links to open. It's the same on events, payments and the Calendar.
 
 Following up
-- Anything you've sent that needs a reply (an RFI, a claim, a statement or a tax invoice) can be chased at any time in
+- Anything you've sent that needs a reply (an RFI, a claim, an IPA or a tax invoice) can be chased at any time in
   What's next, deadline or not. It says how long ago it went out. "Write a follow-up" replies to your own email, or
   gives you a short message to copy when there isn't one. "Remind me" brings it to Today from the day you pick, for
   everyone on the project. "Late" is only ever used when a real due date has passed.
@@ -74,23 +74,29 @@ Payments
   What's next, then every month with the amounts asked for, certified and received,
   and how early or late it was certified and paid, with the exact dates. "Payment health" above What's next opens the
   averages and a graph of every month against its deadline; something still late counts up to today. Each new
-  month appears by itself after the first, whether or not the contract gives a day for the statement; "Add" adds the
+  month appears by itself after the first, whether or not the contract gives a day for the IPA; "Add" adds the
   first one, or an earlier one.
-- Each payment has its own page: how far it's got (Statement sent, Certified, Tax invoice, Paid), What's next, and
+- Each payment has its own page: how far it's got (IPA sent, Certified, Tax invoice, Paid), What's next, and
   what's happened. Its emails belong to the payment itself, not to an event: file them under
   the payment in the Inbox.
-- Due dates count from whatever the contract says, often the day the Engineer received the statement. If that was
+- Due dates count from whatever the contract says, often the day the Engineer received the IPA. If that was
   later than the day it was sent, "Change date" records it.
-- When an email looks like a statement, an IPC or money received, "Check and record it" opens a form filled in from the
+- When an email looks like an IPA, an IPC or money received, "Check and record it" opens a form filled in from the
   email. Nothing is recorded until the person saves it, and an amount the email doesn't clearly say is left blank.
   An IPC is matched to its month by its number.
 - If less was certified than was asked for and the deductions don't explain it, What's next asks why.
 - The tax invoice has a number and a total with VAT, and that total is what the Employer owes.
-- Figures are with what recorded them, under What's happened. Open the statement, "Certified", the tax invoice or the
+- Figures are with what recorded them, under What's happened. Open the IPA, "Certified", the tax invoice or the
   money received to see its figures, and "Change" corrects them. A closed payment has "Reopen payment".
-- Money agreed on a claim is suggested for the next monthly statement, until the person says "It's in this statement".
+- Money agreed on a claim is suggested for the next IPA, until the person says "It's in this IPA".
 - A part payment keeps the payment open. Deductions such as retention are kept apart from work the Engineer refused.
-  Refused work can be asked for again next month, claimed or accepted. "Claim it" opens an event linked to the payment,
+- The month's application is called an IPA (interim payment application); some contracts call it a Statement. "Send the
+  IPA" lists what belongs in it: work an earlier IPC left out, a month the Engineer never certified, variation orders,
+  agreed claims, and interest on a late payment if the contract allows it. Each amount is as its own record gives it.
+  Threadline doesn't add up or calculate the IPA.
+- Money that's certified but overdue is never added to another IPA, as the Employer already owes it. "Ask for overdue
+  payment" writes to them. "Start a claim" is there when a late IPC or payment cost time or money.
+- For refused work, "Ask why" writes to the Engineer, and it can be added to the next IPA, claimed or accepted. "Claim it" opens an event linked to the payment,
   with its records already in it and a notice as the next step. The event says "Came from the October 2026 payment", and
   the payment links to the event.
 - Any other notice or claim is on an event, never on a payment, so it always has its next steps and due dates.
@@ -136,8 +142,7 @@ A change to the work
   cost time or money, and that can be claimed. Still discussing, or something else: it stays open and no dates change.
 - If the Engineer agrees less, the contractor can claim the rest, send a new price or accept their answer. Agreeing settles the
   notice, and taking the answer back opens it again.
-- Money the Engineer agreed can be paid even while the rest is claimed. Once the work is done, the next monthly
-  statement asks whether to include it, until the person says "It's in this statement".
+- Money the Engineer agreed can be paid even while the rest is claimed. Once the work is done, the next IPA asks whether to include it, until the person says "It's in this IPA".
 - Due dates come only from the confirmed contract dates. Where the contract gives no number of days, it says so.
 - To correct a price or an answer, open its row under What's happened and choose "Change".
 - A manager is asked about an event that reads like a change, and can say it's a variation. Nothing on it moves.
@@ -166,7 +171,7 @@ Inbox
 - Filing, removing an item from an event and marking not relevant each show a short message with Undo.
 
 How emails are sorted
-- Statements, IPCs and remittances are suggested for that month's payment rather than an event. An email can be filed
+- IPAs, IPCs and remittances are suggested for that month's payment rather than an event. An email can be filed
   under events and payments together.
 - An email that tells the contractor to change the work is suggested as a new event of type Variation, which the person can
   change. One that quotes a variation's number is suggested for that variation.
@@ -200,7 +205,7 @@ Events
   "Mark as in dispute". If the contract sets a last day to challenge a rejection, it's shown there.
 - "In dispute" is a state, not a set of steps. The event keeps the claim and all its records together, says since when, and
   stays quiet until someone presses "It's ended" and says how: settled, won, lost or dropped. Anything won is suggested for the next
-  monthly statement. Threadline doesn't track dispute deadlines or write dispute documents, so those need a lawyer.
+  IPA. Threadline doesn't track dispute deadlines or write dispute documents, so those need a lawyer.
   Other work on the same event carries on.
 - An event that reads like a monthly payment asks managers "Is this a payment, not an event?". Moving it takes its
   records to that month and puts the empty event in the Bin.
