@@ -54,9 +54,9 @@ test("the details need only a name, and say when nothing's in writing", async ()
 test("every answer says what follows, and one with no figures sends none", async () => {
   const onSave = vi.fn();
   render(<AnswerForm asked={ASKED} start={{ on: "2026-12-24" }} onSave={onSave} />);
-  expect(screen.getAllByRole("radio")).toHaveLength(6);
+  expect(screen.getAllByRole("radio")).toHaveLength(8);
   await userEvent.click(screen.getByRole("radio", { name: /^Agreed, with/ }));
-  await userEvent.click(screen.getByRole("radio", { name: /^Not a variation, but do it anyway.*claim it, keep talking, or accept/ }));
+  await userEvent.click(screen.getByRole("radio", { name: /^Not a variation.*claim it, keep talking, or accept/ }));
   expect(screen.queryByLabelText("Amount (optional)")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(onSave).toHaveBeenCalledWith({ answer: "not_variation", on: "2026-12-24", amount: "", days: "" });
@@ -71,4 +71,30 @@ test("something else needs their words", async () => {
   await userEvent.type(screen.getByRole("textbox", { name: "What did they say?" }), "Get three quotes first.");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ answer: "other", note: "Get three quotes first." }));
+});
+
+test("before a price has gone out, there are three replies and three other ways it can go", async () => {
+  const onSave = vi.fn();
+  render(<AnswerForm asked={{}} priced={false} start={{ on: "2026-12-24" }} onSave={onSave} />);
+  expect(screen.getAllByRole("radio").map((choice) => choice.closest("label")!.querySelector("strong")!.textContent)).toEqual([
+    "Not a variation", "It's a variation, but don't do it", "Yes, send a proposal", "They sent a variation order", "Still discussing price or time", "Something else",
+  ]);
+  await userEvent.click(screen.getByRole("radio", { name: /^Yes, send a proposal.*Don't start until it's ordered/ }));
+  await save();
+  expect(onSave).toHaveBeenCalledWith({ answer: "proposal", on: "2026-12-24", amount: "", days: "" });
+});
+
+test("an order has a number, and starts from what you asked for", async () => {
+  const onSave = vi.fn();
+  render(<AnswerForm asked={ASKED} start={{ on: "2026-12-24" }} onSave={onSave} />);
+  await userEvent.click(screen.getByRole("radio", { name: /^They sent a variation order/ }));
+  await userEvent.type(screen.getByLabelText("Order number"), "VO-07");
+  await save();
+  expect(onSave).toHaveBeenCalledWith({ answer: "order", on: "2026-12-24", amount: "310000", days: "9", number: "VO-07" });
+});
+
+test("an order that comes before any price can leave it empty", async () => {
+  render(<AnswerForm asked={{}} priced={false} start={{ answer: "order" }} onSave={vi.fn()} />);
+  expect(screen.getByText(/leave the amount and days empty/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });

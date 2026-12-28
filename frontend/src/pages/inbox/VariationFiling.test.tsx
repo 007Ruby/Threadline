@@ -29,7 +29,7 @@ test("a suggested variation is made with its number, then ticked for the email",
   expect(screen.getByRole("status")).toHaveTextContent("First step: confirm the instruction in writing.");
   expect(screen.getByLabelText("Its number (optional)")).toHaveValue("EI-044");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
-  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Podium waterproofing", description: "", occurred_on: "2026-12-14", type: "variation", reference: "EI-044", in_writing: false, instructed_on: "2026-12-14", suggestion_id: "s1" }]);
+  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Podium waterproofing", description: "", occurred_on: "2026-12-14", type: "variation", reference: "EI-044", in_writing: false, began: "instructed", instructed_on: "2026-12-14", suggestion_id: "s1" }]);
   expect(await screen.findByText("At /?item=i1&event=e9")).toBeInTheDocument();
 });
 
