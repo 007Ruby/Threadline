@@ -281,6 +281,10 @@ Chatbot
 - Chats are private to the person who wrote them.
 
 Contract
+- A project manager uploads the contract here as a PDF or a Word file: "Upload the contract", or "Upload a new version" to replace it.
+  Threadline shows what it read first: the parts, the first clauses, and anything that looks wrong, such as blank pages or
+  skipped clause numbers. Nothing uses it until the manager presses "Use this contract". Scans can't be read yet.
+- A new version suggests changes to contract dates people already accepted, and a manager accepts each one.
 - The contract's full text, part by part, with a contents list. Links from due dates and chatbot answers open
   the exact clause and highlight the quoted words for a few seconds.
 
@@ -328,5 +332,5 @@ Accounts
 - Anyone can sign up with a username and password, which creates their company.
 
 Not available yet
-- Sending emails, connecting directly to Outlook, uploading contracts in the app (an administrator loads them),
+- Sending emails, connecting directly to Outlook, reading scanned contracts,
   and resetting passwords."""

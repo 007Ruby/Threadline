@@ -236,6 +236,10 @@ When an email arrives, Threadline suggests where it belongs:
 
 If the AI can't be reached, Threadline suggests the closest event by wording, and never files an email as not relevant. Every decision you make is recorded against its suggestion, so the AI's accuracy can be measured later.
 
+## Adding a contract
+
+A project manager opens **Contract** and chooses **Upload the contract**, as a PDF or a Word (.docx) file. Threadline shows what it read, with anything that looks wrong, and uses it only after **Use this contract**. Scanned copies are refused, because they can't be read yet. `manage.py ingest_contract <project id> <file>` still adds one without that check, for tests.
+
 ## Due date sources and AI reports
 
 Due dates come from the contract's own time limits. Threadline reads them from the contract and lists them in **Settings → Contract dates**, each with the clause behind it, ready to accept. This needs `OPENAI_API_KEY`. **Read the contract again** on that page reads it afresh, for a contract added before this existed or read badly. Threadline then counts each due date itself, from the record that starts the clock, and shows it in **What's next** on the event or payment. Its **Why?** button shows the clause, the record and the count, each with a link.
