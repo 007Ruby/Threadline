@@ -9,7 +9,7 @@ from tracking import why as why_date
 from tracking.models import ContractDate
 from tracking.whats_next import _chase, ago, day, document, item
 
-ANSWERS = {AISuggestion.Type.VARIATION_PRICED: "price", AISuggestion.Type.VARIATION_ANSWERED: "reply"}
+ANSWERS = {AISuggestion.Type.VARIATION_PRICED: "price", AISuggestion.Type.VARIATION_ANSWERED: "reply", AISuggestion.Type.IN_WRITING: "instruction"}
 
 
 def _due(variation, rule):

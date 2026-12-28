@@ -11,7 +11,7 @@ from django.utils import timezone
 from drafting.models import Draft
 from projects.access import can_manage
 from records.models import AISuggestion, Deadline
-from tracking import contract_dates, disputes, issues, payments, suggestions, variations
+from tracking import contract_dates, disputes, issues, milestones, payments, suggestions, variations
 from tracking import why as why_date
 from tracking.checks import check_event
 from tracking.linked_claims import aware_words
@@ -182,7 +182,10 @@ def _finished(event, variation, found, open_issues):
     """Whether closing is worth suggesting. A variation is finished once its answer is dealt with and any money is asked for."""
     if open_issues or event.status != "open":
         return False
-    return variations.stage(variation) == "finish" if variation else bool(found)
+    if variation:
+        return variations.stage(variation) == "finish"
+    # Something that ended without a claim is finished too, such as a road that opened before it cost you anything.
+    return bool(found) or milestones.current(event, "effects_ended") is not None
 
 
 def for_event(event, user):
@@ -201,6 +204,9 @@ def for_event(event, user):
     steps = [s for s in steps if not (s["kind"] == "write" and s["document"] in says_sent)]
     # "Did the Engineer reject this claim?" answers "Waiting for the Engineer's reply" too.
     rejected = {s["issue_id"] for s in cards if s["type"] == T.CLAIM_REJECTED}
+    # "Is this the decision on your dispute?" answers the dispute's own step.
+    moved = {s["issue_id"] for s in cards if s["type"] == T.DISPUTE_STEP}
+    steps = [s for s in steps if not (s["kind"] == "dispute" and s["issue_id"] in moved)]
     steps = [s for s in steps if not (s["kind"] == "outcome" and s["issue_id"] in rejected)]
     variation = variations.of(event)
     if variation is not None:
@@ -240,8 +246,8 @@ def for_event(event, user):
     if can_manage(user, event.project) and looks_like_variation(event):
         entries.append(item("variation", "is_variation", "Is this a change to the work?",
                             "As a variation, Threadline also follows its price, the Engineer's answer and when it's paid. Nothing already here is lost."))
-    if _finished(event, variation, found, open_issues) and not cards:
-        entries.append(item("close", "close", "Close this event?", "There's nothing left to do here." if variation else "Everything here is settled."))
+    if _finished(event, variation, found, open_issues) and not cards and not early:
+        entries.append(item("close", "close", "Close this event?", "There's nothing left to do here." if variation else "Everything here is settled." if found else "Its effects have ended, and nothing is open."))
     in_dispute = next((issue for issue in open_issues if issue.rejection_disputed), None)
     return {
         "items": sorted(entries, key=order), "dispute": disputes.progress(in_dispute) if in_dispute else None,

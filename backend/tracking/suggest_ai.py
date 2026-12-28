@@ -11,11 +11,11 @@ from contracts.search import contract_strategy
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from records import event_types
 from records.attachments import item_text
-from records.models import AISuggestion, Event, ItemEventLink
+from records.models import AISuggestion, EmailDetail, Event, ItemEventLink
 from records.quotes import quote_in
 from records.visibility import link_shared
 from tracking import issues as issue_rules
-from tracking import suggestions
+from tracking import disputes, milestones, suggest_checks, suggestions, variations
 from tracking.models import Issue
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 MAX_RECORDS = 25
 MAX_RECORD_CHARS = 1500
 AI_TYPES = {key: kind for key, kind in suggestions.KINDS.items() if kind.ai}
+# The AI says "mark_sent" with "price" for this one, and code turns it into the card with the figures to check.
+NOT_ASKED_FOR = {AISuggestion.Type.VARIATION_PRICED}
 
 INSTRUCTIONS = f"""You help a construction contractor's contracts team notice what their correspondence calls for.
 
@@ -32,11 +34,28 @@ From the event's records and the contract passages, list what the contractor may
 - "late_answer_notice": the Engineer answered an RFI late, and the lateness may itself need a notice.
 - "rfi_needed": an instruction or drawing is unclear and the contractor should ask the Engineer.
 - "rfi_answered": an email answers an open RFI listed in <issues>.
-- "settled_check": an email suggests an open issue in <issues> was agreed or resolved.
+- "in_writing": <variation> says the contractor was only told verbally, and a written instruction for it has arrived.
+- "mark_sent": a record marked "you sent" is a document the event is waiting for. Give "document" as "notice", "claim" (the
+  fully detailed claim), "interim_claim", "final_claim", "rfi", "price" (the price or time asked for a variation) or
+  "confirmation" (confirming a verbal instruction in writing). Mentioning one isn't sending one.
+- "variation_answered": the Engineer says something about the change in <variation>: the price, the time, or whether it's a
+  variation at all. Give "answer" as "agreed" (price and time agreed as asked), "less" (some or none of it agreed),
+  "not_variation" (they say it isn't a variation or is already in the contract, often "proceed anyway"), "cancelled" (the
+  change isn't going ahead), "discussing" (they're still reviewing it, want to negotiate, or ask for a breakdown) or
+  "other" (a real answer that is none of these). When you can't tell which one it is, give "unclear".
+  If <variation> already has an answer, suggest this only when a later email changes it.
+- "claim_rejected": the Engineer turned down a claim in <issues>, all of it or part of it.
+- "details_asked": the Engineer or Employer asks for more information, records or a breakdown on a notice or claim in
+  <issues>, and nothing in <records> answers it yet.
+- "dispute_step": a dispute in <issues> reached the step it's waiting for. Give "step" as "raised" (the contractor sent its
+  notice of dispute or referred it), "decided" (a decision arrived), "objected" (the contractor sent its objection) or
+  "final" (it went to arbitration or court).
+- "settled_check": an email suggests an open issue in <issues> was agreed, resolved or dropped. Give "outcome" as
+  "claim_agreed", "no_claim_needed", "dropped" or "dispute_ended".
 - "reopen_event": the event is closed, and a new record shows it isn't over.
-- "effects_ended": a record says the event's effects have ended (for example the crane is repaired and working),
-  while <issues> shows them as ongoing.
-- "out_of_date": a record shows a date Threadline holds in <issues> is wrong. Give "field" as "aware_on" (the
+- "effects_ended": a record says the event's effects have ended, for example access was given, the missing drawing arrived,
+  or the crane is working again, and <event> shows them as ongoing.
+- "out_of_date": a record shows a date Threadline holds in <event> or <issues> is wrong. Give "field" as "aware_on" (the
   contractor became aware earlier or later) or "effects_ended_on" (the effects of the event ended), and "date" as
   the date the record states, YYYY-MM-DD.
 - "type_change": the event's cause, shown in <event>, no longer fits what the records say. Give "to" as the type that
@@ -56,7 +75,8 @@ For each give:
   "contractor" (the contractor's own plant, staff, subcontractors, suppliers, methods or programme).
 - "entitlement" and "entitlement_quote": for the same two types, the passage that may give the contractor time or
   money for that cause, and its exact words. This is a different passage from the one about giving notice.
-- "issue": the issue key from <issues>, for rfi_answered, settled_check and out_of_date.
+- "issue": the issue key from <issues>, for rfi_answered, settled_check, claim_rejected, details_asked and dispute_step,
+  and for out_of_date when there is one.
 - "reason": one plain sentence saying why.
 
 What caused an event is one of these types:
@@ -97,18 +117,29 @@ def _issues(event):
         effects = event.milestones.filter(kind="effects_ended", undone_at__isnull=True).first()
         lines.append(
             f"[{key}] {issue.get_kind_display()}, at step {issue_rules.stage(issue)}. Aware on: {issue.aware_on or 'not set'}. "
-            f"Effects ended: {effects.on_date if effects else 'ongoing'}."
+            f"Effects ended: {effects.on_date if effects else 'ongoing'}." + (f" {said}" if (said := disputes.words(issue)) else "")
         )
     return keyed, "\n".join(lines) or "None."
 
 
+def _from(item):
+    """Who it came from, since the same words mean different things in an email you sent and one you received."""
+    email = getattr(item, "email", None)
+    if email is None:
+        return item.get_type_display()
+    return "Email you sent" if email.direction == EmailDetail.Direction.SENT else "Email you received"
+
+
 def _prompt(event, record_keys, clause_keys, issue_lines):
-    records = "\n\n".join(f"[{k}] {i.occurred_at.date()} {i.get_type_display()}: {i.title}\n{item_text(i, MAX_RECORD_CHARS)}" for k, i in record_keys.items())
+    records = "\n\n".join(f"[{k}] {i.occurred_at.date()} {_from(i)}: {i.title}\n{item_text(i, MAX_RECORD_CHARS)}" for k, i in record_keys.items())
     clauses = "\n\n".join(f"[{k}] {p.part}, {p.heading}\n{p.text}" for k, p in clause_keys.items())
     open_cards = AISuggestion.objects.filter(event=event, type__in=list(AI_TYPES), status="pending")
+    change, ended = variations.of(event), milestones.current(event, "effects_ended")
     listed = "\n".join(f"- {s.get_type_display()}" for s in open_cards) or "None."
     return (
-        f"<event>\n{event.title} ({event.get_status_display()}, {event.type_name or event.get_type_display() or 'no type yet'}): {event.description or 'no description'}\n</event>\n\n"
+        f"<event>\n{event.title} ({event.get_status_display()}, {event.type_name or event.get_type_display() or 'no type yet'}): {event.description or 'no description'}\n"
+        f"Became aware on: {issue_rules.first_aware(event) or 'not set'}. Effects ended: {ended.on_date if ended else 'ongoing'}.\n</event>\n\n"
+        f"<variation>\n{variations.words(change) if change else 'Not a variation.'}\n</variation>\n\n"
         f"<issues>\n{issue_lines}\n</issues>\n\n<records>\n{records}\n</records>\n\n"
         f"<contract_passages>\n{clauses or 'None found.'}\n</contract_passages>\n\n<open_suggestions>\n{listed}\n</open_suggestions>"
     )
@@ -129,7 +160,7 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
     from datetime import date
 
     kind = AI_TYPES.get(proposal.get("type"))
-    if kind is None:
+    if kind is None or proposal["type"] in NOT_ASKED_FOR:
         return None
     sources = []
     for source in proposal.get("sources") or []:
@@ -157,11 +188,17 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
     if proposal["type"] == "effects_ended":
         first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
         fields["ai_values"] = {"ended_on": first.occurred_at.date().isoformat()}  # Asked for, starting from the email's date.
-    if proposal["type"] in ("rfi_answered", "settled_check", "out_of_date"):
-        issue = issue_keys.get(proposal.get("issue"))
+    first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
+    issue = issue_keys.get(proposal.get("issue"))
+    if proposal["type"] in suggest_checks.NEEDS_ISSUE or (proposal["type"] == "out_of_date" and issue is not None):
         if issue is None:
             return None
         fields["issue"] = issue
+    if event is not None:
+        fits = suggest_checks.fit(proposal["type"], event, first, proposal, issue)
+        if fits is None:
+            return None  # What's recorded says otherwise, such as an answer that's already there.
+        fields.update(fits)
     if proposal["type"] == "out_of_date":
         field = proposal.get("field")
         try:
@@ -171,9 +208,11 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
         labels = {"aware_on": "Became aware", "effects_ended_on": "Effects ended"}
         if field not in labels:
             return None
-        current = fields["issue"].aware_on if field == "aware_on" else None
+        if event is None and issue is None:
+            return None
+        current = issue.aware_on if issue else issue_rules.first_aware(event)
         if field == "effects_ended_on":
-            effects = fields["issue"].event.milestones.filter(kind="effects_ended", undone_at__isnull=True).first()
+            effects = milestones.current(issue.event if issue else event, "effects_ended")
             current = effects.on_date if effects else None
         if current == when:
             return None  # Threadline already agrees.

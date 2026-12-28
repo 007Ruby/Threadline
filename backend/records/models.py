@@ -294,6 +294,9 @@ class AISuggestion(ProjectOwnedModel):
         # Variation cards, worked out by code.
         VARIATION_PRICED = "variation_priced", "Price for a variation sent"
         VARIATION_ANSWERED = "variation_answered", "Variation answered"
+        IN_WRITING = "in_writing", "Instruction now in writing"
+        DETAILS_ASKED = "details_asked", "More asked for on a claim"
+        DISPUTE_STEP = "dispute_step", "A dispute moved on"
         CLAIM_REJECTED = "claim_rejected", "Claim rejected"
         # What caused the event turned out to be something else.
         TYPE_CHANGE = "type_change", "Change the event's type"

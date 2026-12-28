@@ -38,6 +38,11 @@ def test_guide_covers_drafting_and_publishing():
         assert phrase in APP_GUIDE
 
 
+def test_guide_covers_event_types():
+    for phrase in ["Access delay", "Information delay", "Site conditions", "Change when you became aware", "Ask me again"]:
+        assert phrase in APP_GUIDE
+
+
 def test_guide_covers_variations_and_disputes():
     for phrase in ["Get this instruction in writing", "Not a variation, but do it anyway", "Protect your right to", "It's in this statement", "Dispute it", "How a dispute is settled", "get legal advice before each step"]:
         assert phrase in APP_GUIDE

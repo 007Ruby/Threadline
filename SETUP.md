@@ -198,7 +198,7 @@ To show the app without sending anything, deliver the 27 practice emails (18 to 
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting
 ```
 
-Add `--every-step` for a second practice project, "Safa Clinic", which has one record at every step: each point of a payment, a variation, a claim and a dispute. Each event says which step it shows. Leave it out when you're practising with your own Gmail, because someone in two projects is asked which one each new email belongs to:
+Add `--every-step` for a second practice project, "Safa Clinic", which has one record at every step: each point of a payment, a variation, a claim and a dispute, everything the Engineer can answer, and every suggestion the AI can make. All of it works with the AI off. Each event says which step it shows. Leave it out when you're practising with your own Gmail, because someone in two projects is asked which one each new email belongs to:
 
 ```bash
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails filed --every-step
@@ -230,7 +230,8 @@ When an email arrives, Threadline suggests where it belongs:
 - A reply to an email that's already filed goes with that email's event, without asking the AI.
 - Statements, IPCs and remittances are suggested for that month's payment, which holds its own emails.
 - Otherwise the AI suggests an existing event or a new one. The email waits in **Action required** with the suggestion selected. Select **Save** to confirm it, or choose another event.
-- A suggested new event opens a filled-in form. Change anything you like and save. You're taken back to the email with the new event chosen, ready to save.
+- A suggested new event says what caused it (Variation, Access delay, Information delay, Site conditions or Other) with the words that show it. If the email doesn't make the cause clear, you pick it.
+- It opens a filled-in form. Change anything you like and save. You're taken back to the email with the new event chosen, ready to save.
 - Emails the AI judges not relevant go straight to **Not relevant**, with the reason. **Move back to Action required** returns one and suggests an event for it.
 
 If the AI can't be reached, Threadline suggests the closest event by wording, and never files an email as not relevant. Every decision you make is recorded against its suggestion, so the AI's accuracy can be measured later.

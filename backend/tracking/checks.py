@@ -46,12 +46,13 @@ def check_notice(event):
 
 
 PRICED = re.compile(r"\b(?:proposal|quotation|quote|price|pricing|cost)\b", re.I)
-ANSWERED = re.compile(r"\b(?:agree\w*|accept\w*|approve\w*|reject\w*|assess\w*|disagree\w*)\b", re.I)
+ANSWERED = re.compile(r"\b(?:agree\w*|accept\w*|approve\w*|reject\w*|assess\w*|disagree\w*|cancel\w*|not\s+(?:\w+\s+){0,4}(?:variation|proceed\w*|ahead))\b", re.I)
 
 
 def check_variation(variation):
     """A sent email that looks like the price, or a received one that looks like the Engineer's answer to it."""
     from tracking import variations
+    from tracking.suggest_checks import answer_fits, price_fits
 
     event = variation.event
     sent = variations.price(variation)
@@ -60,9 +61,9 @@ def check_variation(variation):
     for item in [link.item for link in emails]:
         on, source = item.occurred_at.date(), [{"item_id": str(item.pk), "quote": ""}]
         if item.email.direction == EmailDetail.Direction.SENT:
-            if sent is None and not variation.answer and PRICED.search(item.title):
+            if price_fits(event, item) and PRICED.search(item.title):
                 suggestions.propose(event, T.VARIATION_PRICED, sources=source, reason="You sent this, and its subject mentions a price or a proposal.")
-        elif sent is not None and not variation.answer and on >= sent.sent_on and ANSWERED.search(f"{item.title}\n{item.body}"):
+        elif sent is not None and answer_fits(event, item) and on >= sent.sent_on and not variation.answer and ANSWERED.search(f"{item.title}\n{item.body}"):
             suggestions.propose(event, T.VARIATION_ANSWERED, sources=source, reason="It arrived after your price went out, and says something about agreeing it.")
 
 

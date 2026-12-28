@@ -13,6 +13,7 @@ def test_there_is_one_at_each_point(seeded):  # noqa: F811
     assert {title: variations.stage(v) for title, v in found.items()} == {
         "Podium waterproofing change (EI-044)": "price", "Door hardware, Building B": "verbal", "Rooftop plant move": "decide", "Balcony screens": "statement",
         "Extra fire doors": "statement", "Basement lighting": "price", "Handrail finish": "answer",
+        "Stair nosing colour": "verbal",
     }
     assert found["Podium waterproofing change (EI-044)"].reference == "EI-044" and variations.claimed(found["Balcony screens"])
 

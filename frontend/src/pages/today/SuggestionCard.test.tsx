@@ -1,6 +1,6 @@
 import { within, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 import type { SuggestionCard as Card } from "../../api/types";
 import { renderInProject } from "../../test/project";
@@ -27,6 +27,23 @@ test("Why? shows the exact clause", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
   const why = screen.getByRole("group", { name: "Why Threadline suggests this" });
   expect(why).toHaveTextContent("“not later than 28 days”");
+});
+
+test("a request for more opens the email it came from, ready to answer", async () => {
+  stubApi({ [`POST ${P}/suggestions/s1/accept/`]: { event_id: "e1", link: "/?item=i1" } });
+  const Where = () => <p>At {useLocation().pathname}{useLocation().search}</p>;
+  renderInProject(
+    <Routes><Route path="/events/e1" element={<SuggestionCard card={card({ type: "details_asked", title: "They asked for more on your claim", action: "Write a reply", edits: [] })} />} /><Route path="*" element={<Where />} /></Routes>,
+    "/events/e1",
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Write a reply" }));
+  expect(await screen.findByText("At /?item=i1")).toBeInTheDocument();
+});
+
+test("a question is turned down with No", () => {
+  stubApi({});
+  renderInProject(<SuggestionCard card={card({ type: "in_writing", title: "Is this instruction in writing now?", action: "Yes, it is" })} />);
+  expect(screen.getByRole("button", { name: "No" })).toBeInTheDocument();
 });
 
 test("Change date offers only a date picker, and is saved as chosen", async () => {
