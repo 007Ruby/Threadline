@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
@@ -7,6 +7,7 @@ import { sampleDraft } from "../../test/drafts";
 import { renderInProject } from "../../test/project";
 import { reply, stubApi } from "../../test/stubApi";
 import { DraftPage } from "./DraftPage";
+import { PublishWarning } from "./PublishWarning";
 import { PublishedPage } from "./PublishedPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -131,4 +132,14 @@ test("everyone sees what's published on the event", async () => {
   expect(await screen.findByRole("link", { name: "Claim: TC-1 breakdown" })).toHaveAttribute("href", "/published/pub1");
   const list = screen.getByText("Drafts and published documents (1)").closest("details");
   expect(list).toHaveTextContent(/published by Ruby on .*, version 1, sent version added/);
+});
+
+test("figures with no source and risky wording are shown before publishing", () => {
+  const warnings = {
+    ...WARNINGS, private_wording: [], unshared: [], figures: [{ figure: "AED 48,000", sentence: "It cost AED 48,000." }],
+    wording: [{ why: "It may take the blame", words: "our fault", sentence: "It was our fault." }],
+  };
+  render(<PublishWarning warnings={warnings} action="Publish" pending={false} onBack={() => undefined} onConfirm={() => undefined} />);
+  expect(screen.getByRole("region", { name: "Figures with no source" })).toHaveTextContent("AED 48,000 in “It cost AED 48,000.”");
+  expect(screen.getByRole("region", { name: "Wording to check" })).toHaveTextContent("It may take the blame: “our fault”");
 });

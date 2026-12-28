@@ -133,3 +133,9 @@ test("a notice says who caused it and which clause may entitle you", async () =>
   expect(why).toHaveTextContent("Who caused it: The EmployerWhat may entitle you: General Conditions, 2.1“entitles the Contractor”The time for giving notice: General Conditions, 20.1");
   expect(screen.getByRole("link", { name: "General Conditions, 2.1" })).toHaveAttribute("href", "/contract?chunk=c2&quote=entitles%20the%20Contractor");
 });
+
+test("what looks wrong about its email is said on the card", async () => {
+  stubApi({});
+  renderInProject(<SuggestionCard card={card({ checks: ["This email is from sam@northgate.example. Nobody there has written on this project before."] })} />);
+  expect(await screen.findByText(/Nobody there has written on this project before/)).toHaveTextContent(/^Check first:/);
+});
