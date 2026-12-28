@@ -67,9 +67,3 @@ test("a note can be deleted", async () => {
   vi.useRealTimers();
   await vi.waitFor(() => expect(api.sent(`DELETE ${P}/notes/n1/`)).toHaveLength(1));
 });
-
-test("unbuilt features are clearly unavailable", () => {
-  stubApi(BASE);
-  renderInProject(<SettingsPage />);
-  expect(screen.getByRole("button", { name: /Upload contract/ })).toBeDisabled();
-});

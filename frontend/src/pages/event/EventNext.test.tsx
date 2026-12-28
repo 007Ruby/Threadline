@@ -213,3 +213,10 @@ test("an event that reads like a payment can move to its month, or stay", async 
   await userEvent.click(screen.getByRole("button", { name: "Move it to Payments" }));
   expect(api.sent(`POST ${P}/events/e1/move-to-payment/`)).toEqual([{ stays_event: true }, { payment_id: "o1" }]);
 });
+
+test("when the AI didn't answer, the event says so and can try again", async () => {
+  const { api } = show([step({ kind: "ai_failed", title: "The AI couldn't read this event's emails", due_date: null })], { [`POST ${P}/events/e1/read-again/`]: {} });
+  await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(api.sent(`POST ${P}/events/e1/read-again/`)).toHaveLength(1);
+  expect(await screen.findByText(/Reading them again/)).toBeInTheDocument();
+});

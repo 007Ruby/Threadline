@@ -129,3 +129,15 @@ test("a target is never shown as the contract's", async () => {
   expect(await screen.findByText("No fixed period")).toBeInTheDocument();
   expect(screen.getByText("Your own target: 7 days from becoming aware, set by Ruby.")).toBeInTheDocument();
 });
+
+test("one to check shows the clauses, and a person picks", async () => {
+  const check = { why: "The AI didn't find this, but these clauses look close.", clauses: [{ ...clause, quote: "send its tax invoice within 5 days", days: 5, basis: "calendar" }] };
+  const unclear: ContractDate = { ...toCheck, rule: "tax_invoice", label: "Tax invoice", suggested: { ...suggested, state: "not_found", period_days: null, clause: null, question: null, check } };
+  const api = stubApi({ [`GET ${P}/contract-dates/`]: { dates: [unclear, toCheck], can_edit: true, reading }, [`POST ${P}/contract-dates/tax_invoice/agree/`]: confirmed });
+  renderInProject(<ContractDates />);
+  const box = await screen.findByRole("group", { name: "Check Tax invoice" });
+  expect(box).toHaveTextContent("The AI didn't find this, but these clauses look close.");
+  expect(screen.queryByRole("button", { name: /Accept all/ })).not.toBeInTheDocument(); // Only one is clear enough to accept.
+  await userEvent.click(screen.getByRole("button", { name: "Use 5 days" }));
+  expect(api.sent(`POST ${P}/contract-dates/tax_invoice/agree/`)).toEqual([{ chunk_id: "c1" }]);
+});
