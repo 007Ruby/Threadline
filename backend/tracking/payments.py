@@ -1,7 +1,7 @@
 """Monthly payments: made from the confirmed statement date, moved on by what's recorded, never typed into a status.
 
 Due dates come from contract dates, each counted from whatever the contract counts it from: many contracts count
-payment from the Engineer receiving the statement, not from the IPC. A rule nobody has confirmed gives no date, said
+payment from the Engineer receiving the IPA, not from the IPC. A rule nobody has confirmed gives no date, said
 in words. Nothing here calls the AI.
 """
 import re
@@ -136,8 +136,8 @@ def status(payment, today=None):
     if current == "waiting_ipc":
         return "IPC late" if due["ipc"] and due["ipc"] < today else "Waiting for the IPC"
     if due["statement"] is None:
-        return "Statement not sent"
-    return "Statement overdue" if due["statement"] < today else "Statement due"
+        return "IPA not sent"
+    return "IPA overdue" if due["statement"] < today else "IPA due"
 
 
 def overdue_amount(payment, today=None):
@@ -157,14 +157,101 @@ def unexplained(payment):
 
 
 def agreed_to_ask_for(payment):
-    """Claims agreed, or won in a dispute, for money that no statement has asked for yet. They go in the next statement due, and only there."""
+    """Claims agreed, or won in a dispute, for money that no IPA has asked for yet. They go in the next IPA due, and only there."""
     from tracking.models import DISPUTE_OUTCOMES, Issue
 
-    waiting = Payment.objects.filter(project=payment.project, closed_on__isnull=True).exclude(sent_records__kind=SentRecord.Kind.STATEMENT)
-    if waiting.order_by("month").first() != payment:
+    if next_to_send(payment.project) != payment:
         return []
     return list(Issue.objects.filter(project=payment.project, agreed_amount__gt=0, asked_for_in__isnull=True, event__binned_at__isnull=True)
                 .filter(Q(outcome__in=[Issue.Outcome.CLAIM_AGREED, *DISPUTE_OUTCOMES]) | Q(rejection_disputed=True, outcome="")).select_related("event").order_by("created_at"))
+
+
+def next_to_send(project):
+    """The earliest IPA nobody has sent yet. Everything still to ask for goes there, and only there."""
+    waiting = Payment.objects.filter(project=project, closed_on__isnull=True).exclude(sent_records__kind=SentRecord.Kind.STATEMENT)
+    return waiting.order_by("month").first()
+
+
+def left_out(payment):
+    """Work an earlier IPC left out that someone chose to ask for again, until an IPA that includes it has gone out."""
+    if next_to_send(payment.project) != payment:
+        return []
+    lines = PaymentLine.objects.filter(payment__project=payment.project, payment__month__lt=payment.month, kind=PaymentLine.Kind.REFUSED, decision=PaymentLine.Decision.ASK_LATER)
+    return [line for line in lines.select_related("payment", "asked_again_in").order_by("payment__month") if line.asked_again_in is None or statement(line.asked_again_in) is None]
+
+
+def not_certified(payment):
+    """Earlier months whose IPA went out with no IPC back. An IPA covers all work to date, so this one asks for them too."""
+    earlier = Payment.objects.filter(project=payment.project, month__lt=payment.month, certified_on__isnull=True, closed_on__isnull=True, sent_records__kind=SentRecord.Kind.STATEMENT)
+    return list(earlier.distinct().order_by("month"))
+
+
+def still_owed(payment, today=None):
+    """Earlier months certified and overdue. Never asked for again: the Employer already owes them."""
+    return [p for p in Payment.objects.filter(project=payment.project, month__lt=payment.month, closed_on__isnull=True).order_by("month") if overdue_amount(p, today)]
+
+
+# What a contract calls interest on a late payment, with the words around it. Only this contract's own words count.
+INTEREST = re.compile(r"(?:entitled to|receive|pay|payable|bear)\b[^;]{0,80}?\b(?:financing charges?|finance charges?|interest)\b[^;.]{0,140}?\b(?:overdue|late|unpaid|delayed|outstanding)\b[^;.,]*", re.I)
+
+
+REFUSES = re.compile(r"\b(?:not|no|never|without)\b[^.;]{0,60}$", re.I)  # "shall not be entitled to interest".
+
+
+def allows_interest(text):
+    """The words that allow interest on a late payment, or ""."""
+    return next((m.group(0) for m in INTEREST.finditer(text) if not REFUSES.search(text[:m.start()])), "")
+
+
+def interest_clause(project):
+    """Where the contract allows interest on late payment: {"chunk_id", "label", "quote"}, or None. No AI."""
+    from contracts.search import current_chunks
+
+    for chunk in current_chunks(project).order_by("part__precedence_rank", "part__position", "position"):
+        found = allows_interest(" ".join(chunk.text.split()))
+        if found:
+            return {"chunk_id": str(chunk.pk), "label": f"{chunk.part.name if chunk.part else 'Contract'}, {chunk.heading}"[:300], "quote": found[:300]}
+    return None
+
+
+def paid_late(payment, today=None):
+    """Whether money for this month came in after it was due, or still hasn't."""
+    due = due_dates(payment)["payment"]
+    if due is None or not payment.certified_amount:
+        return False
+    return bool(overdue_amount(payment, today)) or any(receipt.received_on > due for receipt in payment.receipts.all())
+
+
+def interest_to_ask_for(payment):
+    """Months paid late whose interest no IPA has asked for, when the contract allows it. Offered on the next IPA only."""
+    if next_to_send(payment.project) != payment:
+        return []
+    earlier = Payment.objects.filter(project=payment.project, month__lt=payment.month, interest_not_wanted=False).select_related("interest_asked_in").order_by("month")
+    late = [p for p in earlier if (p.interest_asked_in is None) and paid_late(p)]
+    return late if late and interest_clause(payment.project) else []
+
+
+@transaction.atomic
+def ask_for_interest(actor, payment, late, included):
+    """Say this IPA asks for interest on these late months, that nobody wants to, or take either back."""
+    for month in late:
+        if month.project_id != payment.project_id or month.month >= payment.month:
+            raise ValidationError({"late_ids": "Choose earlier months."})
+        month.interest_asked_in = payment if included is True else None
+        month.interest_not_wanted = included is False
+        month.save(update_fields=["interest_asked_in", "interest_not_wanted", "updated_at"])
+    record_audit(actor, "payment.interest", payment, late=[str(month.month) for month in late], included=included)
+
+
+@transaction.atomic
+def claim_late(actor, payment):
+    """Claim what a late IPC or a late payment cost you. It opens an event, linked here, that starts with a notice."""
+    due, today = due_dates(payment), timezone.localdate()
+    missed = due["payment"] if payment.certified_on else due["ipc"]
+    if missed is None or missed >= today:
+        raise ValidationError({"detail": "It isn't late yet."})
+    what = "Late payment" if payment.certified_on else "Late IPC"
+    return open_event(actor, payment, f"{what}: {payment.month:%B %Y}", aware_on=missed + timedelta(days=1), type_name=what)
 
 
 def refused_amount(payment):
@@ -192,7 +279,7 @@ def ensure_months(project, today=None):
 
 
 def for_month(project, day):
-    """The payment a statement sent on this day is for: the month before, made if it's missing."""
+    """The payment an IPA sent on this day is for: the month before, made if it's missing."""
     month = month_start(month_start(day) - timedelta(days=1))
     payment, _ = Payment.objects.get_or_create(project=project, month=month)
     return payment
@@ -223,14 +310,16 @@ def keep(actor, payment, item):
 
 @transaction.atomic
 def record_statement(actor, payment, sent_on, amount=None, item=None):
-    """The statement went out. A second statement email for the same month moves nothing and adds nothing."""
+    """The IPA went out. A second statement email for the same month moves nothing and adds nothing."""
     if statement(payment) is not None:
         return statement(payment)
     from tracking.sending import mark_sent
 
-    sent = mark_sent(actor, payment.project, kind=SentRecord.Kind.STATEMENT, title=f"Statement for {payment.month:%B %Y}",
+    again = [line.pk for line in left_out(payment)]  # Read before it's sent, as it's then no longer the next one.
+    sent = mark_sent(actor, payment.project, kind=SentRecord.Kind.STATEMENT, title=f"IPA for {payment.month:%B %Y}",
                      sent_on=sent_on, item=item, payment=payment)
     keep(actor, payment, item)
+    PaymentLine.objects.filter(pk__in=again).update(asked_again_in=payment)
     if amount is not None:
         payment.asked_amount = _amount(amount)
         payment.save(update_fields=["asked_amount", "updated_at"])
@@ -239,10 +328,10 @@ def record_statement(actor, payment, sent_on, amount=None, item=None):
 
 @transaction.atomic
 def statement_received(actor, payment, received_on):
-    """When the Engineer received the statement. Dates counted from it move with it."""
+    """When the Engineer received the IPA. Dates counted from it move with it."""
     sent = statement(payment)
     if sent is None:
-        raise ValidationError({"detail": "Mark the statement as sent first."})
+        raise ValidationError({"detail": "Mark the IPA as sent first."})
     from tracking.sending import set_received
 
     return set_received(actor, sent, received_on)
@@ -275,7 +364,7 @@ def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=No
 
 @transaction.atomic
 def ask_for_agreed(actor, payment, issue, included):
-    """Say the agreed money is in this month's statement, or take that back."""
+    """Say the agreed money is in this month's IPA, or take that back."""
     issue.asked_for_in = payment if included else None
     issue.save(update_fields=["asked_for_in", "updated_at"])
     record_audit(actor, "payment.agreed_claim", payment, issue=str(issue.pk), amount=str(issue.agreed_amount), included=included)
@@ -379,22 +468,22 @@ def undecided(payment):
     return payment.lines.filter(kind=PaymentLine.Kind.REFUSED, decision__in=waiting)
 
 
-def open_event(actor, payment, title):
-    """The event that claims refused work, made on first use, with its notice as the next step."""
+def open_event(actor, payment, title, aware_on=None, type_name="Refused work"):
+    """The event that claims refused work or a late payment, made on first use, with its notice as the next step."""
     if claim_event(payment) is None:
         from tracking.linked_claims import open_claim
 
-        payment.event = open_claim(actor, payment.project, payment.file, title=title, aware_on=payment.certified_on)
+        payment.event = open_claim(actor, payment.project, payment.file, title=title, aware_on=aware_on or payment.certified_on, type_name=type_name)
         payment.save(update_fields=["event", "updated_at"])
     return payment.event
 
 
 @transaction.atomic
 def change_statement(actor, payment, amount, sent_on, received_on=None):
-    """Correct what was asked for, or when the statement went out or arrived. Due dates counted from it follow."""
+    """Correct what was asked for, or when the IPA went out or arrived. Due dates counted from it follow."""
     sent = statement(payment)
     if sent is None:
-        raise ValidationError({"detail": "Mark the statement as sent first."})
+        raise ValidationError({"detail": "Mark the IPA as sent first."})
     if received_on and received_on < sent_on:
         raise ValidationError({"received_on": "It can't be received before it was sent."})
     before = {"asked": str(payment.asked_amount), "sent_on": str(sent.sent_on), "received_on": str(sent.received_on)}
@@ -466,7 +555,7 @@ def matching(item, create=False):
     """Which payment an email is about, and which step it looks like: (payment, step), or None. No AI.
 
     A reference it shares with a payment's own records, such as "IPC 7", decides first. Then the words in its subject.
-    create makes the month's payment for a statement when it's missing; otherwise only existing payments match.
+    create makes the month's payment for an IPA when it's missing; otherwise only existing payments match.
     """
     email = getattr(item, "email", None)
     if email is None:
@@ -531,7 +620,7 @@ def why_matched(payment, item, step):
     if step == "statement":
         return f"You sent it on {item.occurred_at.day} {item.occurred_at:%B}, so it should cover the work done in {month}."
     if wanted and number(payment) == wanted:
-        return f"Its subject says No. {wanted}, the same as the statement for {month}."
+        return f"Its subject says No. {wanted}, the same as the IPA for {month}."
     if step == "ipc":
         return f"{month} is the earliest payment still waiting for its IPC."
     return f"{month} is the earliest certified payment that hasn't been paid in full."

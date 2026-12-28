@@ -56,6 +56,12 @@ def ago(value):
     return f"on {day(value)}" + (f", {since}" if since else "")
 
 
+def _own_email(sent, user):
+    """Your own email behind something sent, which a follow-up can answer. Without one there's a message to copy instead."""
+    mine = sent is not None and sent.item_id and sent.item.type == "email" and sent.item.owner_id == user.pk and not sent.item.binned_at
+    return str(sent.item_id) if mine else None
+
+
 def _chase(sent, rule, start, user, deadline_on, **on):
     """Something sent that needs a reply. It can always be chased. It's late only when a real deadline has passed.
 
@@ -68,10 +74,8 @@ def _chase(sent, rule, start, user, deadline_on, **on):
     target = contract_dates.target_for(sent.project, rule, start) if deadline_on is None else None
     from_day = sent.chase_on or (target["on"] if target else None)
     reminded = not late and from_day is not None and from_day <= today
-    # Threadline drafts the follow-up as a reply to your own email. Without one there's a message to copy instead.
-    mine = sent.item if sent.item_id and sent.item.type == "email" and sent.item.owner_id == user.pk and not sent.item.binned_at else None
     return {
-        "waiting": not late and not reminded, "reminded": reminded, "follow_up_item_id": str(mine.pk) if mine else None,
+        "waiting": not late and not reminded, "reminded": reminded, "follow_up_item_id": _own_email(sent, user),
         "target_why": why_date.of_target(sent.project, rule, start, target, **on) if target else None,
         "chase": {"sent_id": str(sent.pk), "title": sent.title, "sent_on": sent.sent_on, "remind_on": sent.chase_on, "target": target},
     }
@@ -171,7 +175,7 @@ def order(entry):
 
 
 def _agreed(issue):
-    """What a claim ended with, and which month's statement asked for the money."""
+    """What a claim ended with, and which month's IPA asked for the money."""
     if issue.outcome not in (Issue.Outcome.CLAIM_AGREED, *DISPUTE_OUTCOMES):
         return {}
     return {"agreed": {"days": issue.agreed_days, "amount": issue.agreed_amount, "words": issues.agreed_words(issue, issue.project.currency),
@@ -270,11 +274,18 @@ def _money(payment, amount):
     return f"{payment.project.currency} {amount:,.0f}" if whole else f"{payment.project.currency} {amount:,.2f}"
 
 
-def _asked_again(payment):
-    """Work refused last month that someone chose to ask for again: a reminder to put it in this statement."""
-    before = payments.month_start(payment.month - timedelta(days=1))
-    lines = PaymentLine.objects.filter(payment__project=payment.project, payment__month=before, kind=PaymentLine.Kind.REFUSED, decision="ask_later")
-    return sum((line.amount for line in lines), payments.ZERO)
+def _listed(words):
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def _remember(payment):
+    """What belongs in this IPA, and what doesn't, each linked to where its amount is recorded. Nothing is added up."""
+    line = lambda other, text: {"text": text, "payment": payment_ref(other)}  # noqa: E731
+    return [
+        *(line(left.payment, f"Include the {_money(payment, left.amount)} left out of {_month(left.payment)}'s IPC, which you chose to ask for again.") for left in payments.left_out(payment)),
+        *(line(p, f"Include {_month(p)}'s work again, as the Engineer hasn't certified it.") for p in payments.not_certified(payment)),
+        *(line(p, f"Leave out the {_money(payment, payments.overdue_amount(p))} overdue for {_month(p)}. It's already certified, so ask the Employer for it instead.") for p in payments.still_owed(payment)),
+    ]
 
 
 def _payment_steps(payment, user):
@@ -284,30 +295,35 @@ def _payment_steps(payment, user):
     late = lambda day: day is not None and day < today  # noqa: E731
     sent = payments.invoice(payment) or payments.statement(payment)
     if stage == "statement_due":
-        again = _asked_again(payment)
         # With no deadline in the contract, it's simply ready once the month's work is done.
         ends = payments.month_end(payment.month)
         early = due["statement"] is None and today <= ends
-        text = (f"Include the {_money(payment, again)} refused last month, which you chose to ask for again." if again
-                else f"It covers the work done in {month}{f', so it can go once the month ends on {day(ends)}' if early else ''}.")
-        yield item(f"{payment.pk}-statement", "statement", "Send the monthly statement", text, subject="Monthly statement", short=f"{month} statement",
+        text = f"It covers the work done up to the end of {month}{f', so it can go once the month ends on {day(ends)}' if early else ''}."
+        yield item(f"{payment.pk}-statement", "statement", "Send the IPA", text, subject="IPA", short=f"{month} IPA", remember=_remember(payment),
                    due=due["statement"], waiting=early, why=why_date.of_payment(payment, "monthly_statement"),
                    **_own_target(payment.project, "monthly_statement", payments.start_of(payment, "monthly_statement"), due["statement"], payment=payment), **base)
         for issue in payments.agreed_to_ask_for(payment):
             yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
-                       f"{'You won this when the dispute ended' if issue.outcome in DISPUTE_OUTCOMES else 'The Engineer agreed this claim'}. It's only paid once you ask for it in a monthly statement.",
-                       short=f"{month} statement: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
+                       f"{'You won this when the dispute ended' if issue.outcome in DISPUTE_OUTCOMES else 'The Engineer agreed this claim'}. It's only paid once you ask for it in an IPA.",
+                       short=f"{month} IPA: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
         for variation in variations.to_ask_for(payment):
             yield item(f"{variation.pk}-variation", "variation", f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",
-                       f"The Engineer agreed this variation. If you did the work in {month}, ask for the money in this statement.",
-                       short=f"{month} statement: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "event_id": str(variation.event_id), "title": variation.title}, **base)
+                       f"The Engineer agreed this variation{f' in {variation.order_number}' if variation.order_number else ''}. If you did the work in {month}, ask for the money in this IPA.",
+                       short=f"{month} IPA: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "event_id": str(variation.event_id), "title": variation.title}, **base)
+        unasked = payments.interest_to_ask_for(payment)
+        if unasked:
+            yield item(f"{payment.pk}-interest", "interest", "Ask for interest on what was paid late?",
+                       f"Your contract allows it, and {_listed([_month(p) for p in unasked])} {'was' if len(unasked) == 1 else 'were'} late. Work it out from the days it was late, and put it in this IPA.",
+                       short=f"{month} IPA: include interest?", late_ids=[str(p.pk) for p in unasked], clause=payments.interest_clause(payment.project), **base)
     elif stage == "waiting_ipc":
         asked = f"You asked for {_money(payment, payment.asked_amount)}. " if payment.asked_amount else ""
-        text = f"{asked}Your statement went out {ago(sent.sent_on)}, and the Engineer hasn't certified it yet."
+        text = f"{asked}Your IPA went out {ago(sent.sent_on)}, and the Engineer hasn't certified it yet."
+        if late(due["ipc"]):
+            text += " Your next IPA covers this work too."
         chase = _chase(sent, "ipc", sent.received_on or sent.sent_on, user, due["ipc"], payment=payment)
         yield item(f"{payment.pk}-ipc", "ipc", "Follow up on the IPC?" if chase["reminded"] else "Waiting for the Engineer's IPC", text,
                    subject="The Engineer's IPC", short=f"{month} IPC{': follow up?' if chase['reminded'] else ''}",
-                   due=due["ipc"], holder="engineer", why=why_date.of_payment(payment, "ipc"), **chase, **base)
+                   due=due["ipc"], holder="engineer", why=why_date.of_payment(payment, "ipc"), can_claim=late(due["ipc"]) and payments.claim_event(payment) is None, **chase, **base)
     else:
         if stage == "tax_invoice":
             by = f" The money is due by {day(due['payment'])}." if due["payment"] and not late(due["payment"]) else ""
@@ -324,11 +340,13 @@ def _payment_steps(payment, user):
                     else f"The Employer has until {day(due['payment'])} to pay." if due["payment"]
                     else "The Employer hasn't paid yet.")
                 if sent and not due["payment"]:
-                    text += f" Your {'tax invoice' if sent.kind == 'invoice' else 'statement'} went out {ago(sent.sent_on)}."
+                    text += f" Your {'tax invoice' if sent.kind == 'invoice' else 'IPA'} went out {ago(sent.sent_on)}."
+                if late(due["payment"]):
+                    text += " It's already certified, so don't add it to another IPA."
                 chase = _chase(sent, "payment", payments.start_of(payment, "payment"), user, due["payment"], payment=payment)
                 yield item(f"{payment.pk}-money", "money", f"Follow up on {_money(payment, left)}?" if chase["reminded"] else f"Waiting for {_money(payment, left)}", text,
                            subject=_money(payment, left), short=f"{month} payment{': follow up?' if chase['reminded'] else ''}",
-                           due=due["payment"], holder="employer", why=why_date.of_payment(payment, "payment"), **chase, **base)
+                           due=due["payment"], holder="employer", why=why_date.of_payment(payment, "payment"), can_claim=late(due["payment"]) and payments.claim_event(payment) is None, **chase, **base)
     short_by = payments.unexplained(payment)
     if short_by:
         yield item(f"{payment.pk}-short", "unexplained", f"Why wasn't {_money(payment, short_by)} certified?",
@@ -336,7 +354,8 @@ def _payment_steps(payment, user):
                    short=f"{month}: {_money(payment, short_by)} not explained", **base)
     for line in payments.undecided(payment):
         yield item(f"{line.pk}", "refused", f"What do you want to do about the {_money(payment, line.amount)} refused?",
-                   "The Engineer left it out of the IPC. Claiming it opens an event linked to this payment, starting with a notice.", short=f"{month}: {_money(payment, line.amount)} refused", line_id=str(line.pk), **base)
+                   "The Engineer left it out of the IPC. Ask why, and add it to your next IPA with better proof. If they keep refusing, you can claim it.", short=f"{month}: {_money(payment, line.amount)} refused", line_id=str(line.pk),
+                   ask_why={"item_id": _own_email(payments.statement(payment), user), "text": f"We refer to the IPC for {payment.month:%B %Y}. {_money(payment, line.amount)} of our application was left out.\n\nPlease tell us why, and what you need from us to certify it."}, **base)
 
 
 def _warning_steps(payment, user):

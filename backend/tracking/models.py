@@ -125,7 +125,7 @@ class Payment(ProjectOwnedModel):
     and a person confirms it.
     """
 
-    month = models.DateField(help_text="The first day of the month the statement covers.")
+    month = models.DateField(help_text="The first day of the month the IPA covers.")
     asked_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     certified_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     certified_on = models.DateField(null=True, blank=True)
@@ -138,6 +138,9 @@ class Payment(ProjectOwnedModel):
     file = models.OneToOneField("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="payment")
     # The event that claims this payment's refused work, when there is one. See tracking/linked_claims.py.
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Interest on this month's late payment: the IPA that asked for it, or that a person decided not to ask.
+    interest_asked_in = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    interest_not_wanted = models.BooleanField(default=False)
     closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     closed_on = models.DateField(null=True, blank=True)
 
@@ -178,13 +181,15 @@ class PaymentLine(ProjectOwnedModel):
     class Decision(models.TextChoices):
         OPEN = "open", "Not decided"
         ACCEPTED = "accepted", "Accepted"
-        ASK_LATER = "ask_later", "Ask again later"
+        ASK_LATER = "ask_later", "In the next IPA"
         EVENT = "event", "Pursued in an event"
 
     payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="lines")
     kind = models.CharField(max_length=20, choices=Kind.choices)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     decision = models.CharField(max_length=10, choices=Decision.choices, default=Decision.OPEN)  # Refused work only.
+    # The later IPA that asked for it again. Set when that IPA is recorded as sent.
+    asked_again_in = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     def save(self, *args, **kwargs):
         self.project_id = self.payment.project_id
@@ -208,7 +213,7 @@ class Variation(ProjectOwnedModel):
     """What an event of type Variation adds: what was instructed, what was asked for it, and what the Engineer agreed.
 
     The event has everything else, so its notice, its claim and any dispute are on the same trail. Its stage is worked
-    out from what's recorded, never typed. Money agreed is asked for in a monthly statement, so Payments tracks it.
+    out from what's recorded, never typed. Money agreed is asked for in an IPA, so Payments tracks it.
     """
 
     company_parent = "event"
@@ -274,7 +279,7 @@ class SentRecord(ProjectOwnedModel):
         INTERIM_CLAIM = "interim_claim", "Interim claim"
         FINAL_CLAIM = "final_claim", "Final claim"
         RFI = "rfi", "RFI"
-        STATEMENT = "statement", "Statement"
+        STATEMENT = "statement", "IPA"
         INVOICE = "invoice", "Tax invoice"
         RESPONSE = "response", "Response"
         PRICE = "price", "Price and time"
@@ -403,7 +408,7 @@ class Issue(ProjectOwnedModel):
     # Since when is on the trail (see tracking/disputes.py). What happens inside a dispute isn't followed here.
     rejection_disputed = models.BooleanField(default=False)
     dispute_note = models.TextField(blank=True)
-    # What the Engineer agreed, in full or in part. Money agreed still has to be asked for in a monthly statement.
+    # What the Engineer agreed, in full or in part. Money agreed still has to be asked for in an IPA.
     agreed_days = models.PositiveIntegerField(null=True, blank=True)
     agreed_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     asked_for_in = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
