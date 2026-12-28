@@ -71,9 +71,10 @@ class EventCreateSerializer(EventSerializer):
     reference = serializers.CharField(max_length=50, required=False, allow_blank=True, write_only=True)
     in_writing = serializers.BooleanField(required=False, write_only=True)
     instructed_on = serializers.DateField(required=False, allow_null=True, write_only=True)
+    began = serializers.ChoiceField(choices=["instructed", "noticed", "requested"], required=False, write_only=True)
 
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["suggestion_id", "reference", "in_writing", "instructed_on"]
+        fields = EventSerializer.Meta.fields + ["suggestion_id", "reference", "in_writing", "instructed_on", "began"]
 
 
 def _suggested_events(suggestion):
@@ -185,7 +186,7 @@ class ItemSerializer(serializers.ModelSerializer):
                     # What caused it, with the words that show it. Empty when the email doesn't say, so a person picks.
                     "cause": suggestion.payload.get("type"), "cause_label": label(suggestion.payload.get("type"), suggestion.payload.get("type_name", "")),
                     "cause_name": suggestion.payload.get("type_name", ""), "cause_quote": suggestion.payload.get("type_quote", ""),
-                    "in_writing": suggestion.payload.get("in_writing", True),
+                    "in_writing": suggestion.payload.get("in_writing", True), "began": suggestion.payload.get("began", "instructed"),
                 }
         return None
 

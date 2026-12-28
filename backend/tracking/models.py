@@ -206,12 +206,24 @@ class Variation(ProjectOwnedModel):
         NOT_VARIATION = "not_variation", "Not accepted as a variation"  # Usually "do it anyway".
         CANCELLED = "cancelled", "Not going ahead"
 
+    class Began(models.TextChoices):
+        INSTRUCTED = "instructed", "You were told to make a change"
+        NOTICED = "noticed", "You think it's a change, and nobody has said so"
+        REQUESTED = "requested", "They asked you for a proposal"
+
     # Kept if the event's type changes, so changing it back loses nothing.
     event = models.OneToOneField("records.Event", on_delete=models.CASCADE, related_name="variation")
+    began = models.CharField(max_length=12, choices=Began.choices, default=Began.INSTRUCTED)
     reference = models.CharField(max_length=50, blank=True)  # Such as "EI-044", as the correspondence calls it.
     instructed_on = models.DateField(null=True, blank=True)
     # False until there's a written instruction. Many contracts want one, or your confirmation of what was said.
     in_writing = models.BooleanField(default=True)
+    # They agree it's a change and want a proposal before ordering it. While they want one changed, a new one is awaited.
+    proposal_asked_on = models.DateField(null=True, blank=True)
+    changes_asked_on = models.DateField(null=True, blank=True)
+    # The variation order: what lets the work start, and what changes the contract's price and completion date.
+    order_number = models.CharField(max_length=50, blank=True)
+    ordered_on = models.DateField(null=True, blank=True)
     # The price and time asked for. The day they were sent is on the sent record.
     asked_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     asked_days = models.PositiveIntegerField(null=True, blank=True)
@@ -310,6 +322,9 @@ class Milestone(ProjectOwnedModel):
         VARIATION_REFUSED = "variation_refused", "Not accepted as a variation"
         VARIATION_CANCELLED = "variation_cancelled", "The change isn't going ahead"
         VARIATION_DISCUSSING = "variation_discussing", "Price or time still being discussed"
+        PROPOSAL_ASKED = "proposal_asked", "Asked for a proposal"
+        PROPOSAL_CHANGES = "proposal_changes", "Asked for changes to the proposal"
+        VARIATION_ORDERED = "variation_ordered", "Variation order received"
         IN_DISPUTE = "in_dispute", "In dispute"
 
     event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="milestones")

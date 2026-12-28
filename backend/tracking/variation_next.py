@@ -45,10 +45,37 @@ def _verbal(variation, user, base):
                short=f"{variation.title}: written instruction", holder="engineer", **chase, **base)
 
 
+HOLD = "Don't start this work yet. Without an order, you may not be paid for it."
+
+
+def _accepted(variation, user, base):
+    """You think it's a change, and they haven't said. A follow-up can chase the notice that told them."""
+    issue, talking = variations.notice(variation), variations.discussed(variation)
+    sent = issue.notice if issue is not None and issue.notice_id else None
+    chase = _chase(sent, "engineer_reply", sent.sent_on, user, None, variation=variation) if sent else {"waiting": False}
+    text = f"Your notice went out {ago(sent.sent_on)}." if sent else "Tell them you think it's a change. Your notice does that."
+    if talking:
+        text = f"They said on {day(talking)} that it's still being discussed. Your dates for a notice and a claim keep running."
+    yield item(f"{variation.pk}-accepted", "accepted", "Do they accept it's a variation?", text, short=f"{variation.title}: is it accepted?", holder="engineer" if sent else None, **chase, **base)
+
+
+def _order(variation, base):
+    agreed = variations.figures(variation, variation.agreed_amount, variation.agreed_days)
+    yield item(f"{variation.pk}-order", "order", "Ask for the variation order", f"They agreed {agreed}, but there's no variation order yet. The contract only changes once there is one.{' ' + HOLD if variations.on_hold(variation) else ''}",
+               short=f"{variation.title}: get the variation order", **base)
+
+
 def _price(variation, user, base):
-    due = _due(variation, "variation_price")
-    yield item(f"{variation.pk}-price", "price", "Send your price and time", f"Say what the change costs and how many extra days it needs, so the Engineer can agree it.{_silence(variation.project, 'variation_price')}",
-               subject="Your price and time,", short=f"{variation.title}: send your price", due=due, why=why_date.of_variation(variation, "variation_price"), document="price",
+    due, proposal = _due(variation, "variation_price"), variation.proposal_asked_on and not variation.ordered_on
+    title, text = "Send your price and time", "Say what the change costs and how many extra days it needs, so the Engineer can agree it."
+    if variation.ordered_on:
+        text = f"{variation.order_number or 'The variation order'} lets you start, but its price isn't agreed yet. {text}"
+    elif variation.changes_asked_on:
+        title, text = "Send a changed proposal", f"They asked for changes on {day(variation.changes_asked_on)}. {HOLD}"
+    elif proposal:
+        title, text = "Send your proposal", f"Say what the work is, its price and the extra days it needs. {HOLD}"
+    yield item(f"{variation.pk}-price", "price", title, f"{text}{_silence(variation.project, 'variation_price')}",
+               subject=f"{'Your proposal' if proposal else 'Your price and time'},", short=f"{variation.title}: send your {'proposal' if proposal else 'price'}", due=due, why=why_date.of_variation(variation, "variation_price"), document="price",
                progress=document(variation.event, user, "price"), **_own(variation, "variation_price", variation.instructed_on, due), **base)
 
 
@@ -59,8 +86,10 @@ def _reply(variation, user, base):
     talking = variations.discussed(variation)
     if talking:
         text = f"{f'You asked for {asked}. ' if asked else ''}They said on {day(talking)} that it's still being discussed. Your dates for a notice and a claim keep running."
+    if variations.on_hold(variation):
+        text += f" {HOLD}"
     chase = _chase(sent, "variation_reply", sent.sent_on, user, due, variation=variation)
-    yield item(f"{variation.pk}-reply", "reply", "Follow up on your price?" if chase["reminded"] else "Still agreeing the price and time" if talking else "Waiting for the Engineer to agree the price and time", text, talking=bool(talking),
+    yield item(f"{variation.pk}-reply", "reply", "Follow up on your price?" if chase["reminded"] else "Still agreeing the price and time" if talking else "Waiting for the variation order" if variations.on_hold(variation) else "Waiting for the Engineer to agree the price and time", text, talking=bool(talking),
                subject="The Engineer's answer,", short=f"{variation.title}: the Engineer's answer", due=due, holder="engineer", why=why_date.of_variation(variation, "variation_reply"), **chase, **base)
 
 
@@ -103,8 +132,12 @@ def steps(variation, user):
     base, current = {}, variations.stage(variation)
     if current == "closed":
         return
-    if not variation.in_writing and not variation.answer:
+    if not variation.in_writing and not variation.answer and not variation.proposal_asked_on:
         yield from _verbal(variation, user, base)
+    if current == "accepted":
+        yield from _accepted(variation, user, base)
+    if variations.order_awaited(variation):
+        yield from _order(variation, base)
     if current in ("verbal", "price"):
         yield from _price(variation, user, base)
     if current == "answer":

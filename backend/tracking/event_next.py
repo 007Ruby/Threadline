@@ -21,6 +21,7 @@ FIRST = {
     Cause.INFORMATION_DELAY: ("Ask the Engineer for what's missing", "Say what you need, or what doesn't match, and when you need it by."),
     Cause.SITE_CONDITIONS: ("Tell the Engineer what you found", "Describe it, add photos, and ask what they want you to do."),
 }
+TELL_THEM = "It tells the Engineer you think this is a change, and keeps your right to claim."
 SAID = {"not_variation": "The Engineer says this isn't a variation.", "cancelled": "If the change already cost you something, you can still claim it."}
 
 
@@ -67,6 +68,8 @@ def _notice(event, user):
         until = f"If you don't give notice by {day(due)}, you could lose the right to claim." if due else "A notice keeps your right to claim."
         variation = variations.of(event)
         why = SAID.get(variation.answer, "The Engineer hasn't agreed this yet.") if variation else f"You became aware of this on {day(aware)}." if aware else ""
+        if variation and variation.began == "noticed" and not variation.answer:
+            why = TELL_THEM
         text = f"{why} {until} You don't have to claim later.".strip()
         if aware is None:
             text += " Say when you became aware, so its date can be counted."
