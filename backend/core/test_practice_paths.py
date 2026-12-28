@@ -34,7 +34,7 @@ def shown(project):
             detail = {"first": event.type, "write": step.get("document")}.get(step["kind"])
             names |= {of_card(step["card"], event)} if step["kind"] == "card" else {f"step:{step['kind']}{f':{detail}' if detail else ''}"}
     for found in AISuggestion.objects.filter(project=project, type="new_event", status="pending"):
-        told = {True: ":written", False: ":verbal"}[found.payload.get("in_writing", True)] if found.payload.get("type") == "variation" else ""
+        told = {"requested": ":asked", "noticed": ":noticed"}.get(found.payload.get("began"), ":written" if found.payload.get("in_writing", True) else ":verbal") if found.payload.get("type") == "variation" else ""
         names.add(f"inbox:new_event:{found.payload.get('type') or 'unclear'}{told}")
     return names
 
