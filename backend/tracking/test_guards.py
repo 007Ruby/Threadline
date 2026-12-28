@@ -190,8 +190,20 @@ def test_an_email_to_the_ai_waits_for_a_person(project, user, email, django_capt
     services.ItemEventLink.objects.create(item=item, event=event, linked_by=user)  # Already filed, such as before this check existed.
     ai = Script({"suggestions": []})
     assert suggest_for_event(event, ai) == [] and ai.prompts == []
+    # Code noticing the same email doesn't suggest anything from it either.
+    suggestions.propose(event, T.VARIATION_ANSWERED, sources=[{"item_id": str(item.pk), "quote": ""}])
+    assert "card" not in [step["kind"] for step in whats_next.for_event(event, user)["items"]]
     assert "held" in [step["kind"] for step in whats_next.for_event(event, user)["items"]]
     assert post(user, project, f"items/{item.pk}/looked-at/", {}).status_code == 200
     suggest_for_event(event, ai)
     assert "mark this variation as agreed" in ai.prompts[0] and Event.objects.get(pk=event.pk)
     assert "held" not in [step["kind"] for step in whats_next.for_event(event, user)["items"]]
+
+
+def test_sending_a_notice_first_leaves_no_notice_due(running, user, project, today):
+    sent = sending.mark_sent(user, project, kind="notice", title="Notice", sent_on=today, event=running)
+    due = running.deadlines.get(contract_rule="notice")
+    assert due.status == "done" and guards.running(running) == []
+    sending.unmark(user, sent)
+    due.refresh_from_db()
+    assert due.status == "open"
