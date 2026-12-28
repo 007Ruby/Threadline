@@ -130,7 +130,12 @@ def _settled(event, item, proposal, issue):
     return {"ai_values": {"outcome": outcome}} if outcome in OUTCOMES else {}
 
 
-ON_THE_EVENT = {T.MARK_SENT: _sent, T.VARIATION_ANSWERED: _answered, T.IN_WRITING: _in_writing}
+def _amendment(event, item, proposal):
+    """Each email is its own question, and one already added isn't asked about again."""
+    return None if event.amendments.filter(versions__processing_status="ready", signed_on__gte=item.occurred_at.date()).exists() else {"key": f"amendment-{item.pk}"}
+
+
+ON_THE_EVENT = {T.MARK_SENT: _sent, T.VARIATION_ANSWERED: _answered, T.IN_WRITING: _in_writing, T.AMENDMENT: _amendment}
 ON_A_CLAIM = {T.CLAIM_REJECTED: _rejected, T.DETAILS_ASKED: _details, T.IN_DISPUTE: _in_dispute, T.SETTLED_CHECK: _settled}
 NEEDS_ISSUE = (*ON_A_CLAIM, T.RFI_ANSWERED)
 

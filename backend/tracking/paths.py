@@ -38,6 +38,9 @@ GROUPS = {
         Path("An instruction or drawing is unclear", "Ask the Engineer with an RFI", "ai", "card:rfi_needed"),
         Path("Your contract's notice period isn't confirmed", "Check what your contract says", "code", "step:contract_date"),
     ],
+    "The contract changes": [
+        Path("A signed amendment to the contract arrives", "Add it to the contract, for a manager to check", "ai", "card:amendment"),
+    ],
     "The cause changes": [
         Path("An answer or a site find turns into a change to the work", "Change the type to Variation, keeping every record", "ai", "card:type_change:variation"),
         Path("An event's name reads like a change", "Say it's a variation", "code", "step:is_variation"),
