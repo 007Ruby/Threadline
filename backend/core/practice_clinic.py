@@ -19,6 +19,7 @@ from projects.models import MailboxConnection, ProjectMembership
 from projects.services import create_project
 from records.quotes import quote_in
 from tracking.models import ContractDate, ContractReading
+from tracking.prefill import likely
 from tracking.rules import BY_KEY
 
 PROJECT = {
@@ -38,6 +39,7 @@ within 14 days of the instruction.
 within 21 days of receiving it.
 14.1 Price. The Contract Price is AED 42,000,000, excluding VAT.
 14.3 Monthly Statement. The Contractor shall send a Statement within 7 days of the end of each month.
+14.5 Tax Invoices. The Contractor shall send its tax invoice within 5 days of a payment certificate.
 14.6 Payment Certificate. The Engineer shall certify within 28 days of receiving a Statement.
 14.7 Payment. The Employer shall pay within 56 days of the Engineer receiving the Statement.
 14.8 Delayed Payment. The Contractor shall be entitled to receive interest at 5% a year on any overdue amount.
@@ -96,6 +98,8 @@ def _contract_dates(user, noor, project):
             date.confirmed_by, date.confirmed_at = user, now
         if standing == "asked":
             date.asked_by, date.asked_at = noor, now
+            # The AI missed this one, so the row points at the clause that looks close, for a person to pick.
+            date.suggested = {**read, "check": {"why": "The AI didn't find this, but these clauses look close.", "clauses": likely(project, BY_KEY[rule])}}
         if standing == "target":
             date.period_days = TARGET_DAYS  # Your own number, where the contract gives none.
         if standing == "differs":  # Typed by hand, and the contract says something else.

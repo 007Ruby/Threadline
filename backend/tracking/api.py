@@ -54,7 +54,7 @@ class ContractDateView(ProjectAPIView):
 
 class AgreeView(ProjectAPIView):
     def post(self, request, project_id, rule):
-        result = contract_dates.agree(request.user, self.project, rule, preview=_preview(request))
+        result = contract_dates.agree(request.user, self.project, rule, preview=_preview(request), pick=request.data.get("chunk_id"))
         return Response(result if _preview(request) else contract_date_data(result))
 
 

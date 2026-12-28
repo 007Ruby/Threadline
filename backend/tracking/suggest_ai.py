@@ -12,7 +12,9 @@ from core.ai import AINotConfigured, AIServiceError, get_provider
 from records import event_types
 from records.attachments import item_text
 from records.models import AISuggestion, EmailDetail, Event, ItemEventLink
-from records.quotes import quote_in
+from records.quotes import long_enough, normalise, quote_in
+from tracking import ai_problems
+from tracking.ai_problems import Problem, drop
 from records.visibility import link_shared
 from tracking import issues as issue_rules
 from tracking import disputes, milestones, suggest_checks, suggestions, variations
@@ -103,8 +105,12 @@ CAUSES = {"employer": "The Employer", "engineer": "The Engineer", "neither": "So
 def _quoted_clause(clause_keys, key, quote):
     """The passage and its exact words, or None when either isn't really there."""
     passage, quote = clause_keys.get(key), str(quote or "").strip()
-    if passage is None or not quote_in(passage.text, quote):
-        return None
+    if passage is None:
+        return drop(Problem.NO_SOURCE)
+    if not quote_in(passage.text, quote):
+        return drop(Problem.MISQUOTED)
+    if not long_enough(quote):
+        return drop(Problem.TOO_SHORT)
     return {"chunk_id": str(passage.chunk_id), "label": f"{passage.part}, {passage.heading}"[:300], "quote": quote}
 
 
@@ -134,7 +140,7 @@ def _from(item):
 
 
 def _prompt(event, record_keys, clause_keys, issue_lines):
-    records = "\n\n".join(f"[{k}] {i.occurred_at.date()} {_from(i)}: {i.title}\n{item_text(i, MAX_RECORD_CHARS)}" for k, i in record_keys.items())
+    records = "\n\n".join(f"[{k}] {i.day} {_from(i)}: {i.title}\n{item_text(i, MAX_RECORD_CHARS)}" for k, i in record_keys.items())
     clauses = "\n\n".join(f"[{k}] {p.part}, {p.heading}\n{p.text}" for k, p in clause_keys.items())
     open_cards = AISuggestion.objects.filter(event=event, type__in=list(AI_TYPES), status="pending")
     change, ended = variations.of(event), milestones.current(event, "effects_ended")
@@ -169,11 +175,15 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
     for source in proposal.get("sources") or []:
         item = record_keys.get(source.get("record")) if isinstance(source, dict) else None
         quote = str(source.get("quote") or "").strip() if isinstance(source, dict) else ""
-        if item is None or not quote_in(item_text(item), quote):
-            return None
+        if item is None:
+            return drop(Problem.NO_SOURCE)
+        if not quote_in(item_text(item), quote):
+            return drop(Problem.MISQUOTED)
+        if not long_enough(quote) and normalise(quote) != normalise(item_text(item)):  # An email can be this short.
+            return drop(Problem.TOO_SHORT)
         sources.append({"item_id": str(item.pk), "quote": quote})
     if not sources:
-        return None
+        return drop(Problem.NO_SOURCE)
     fields = {"type": proposal["type"], "sources": sources, "reason": str(proposal.get("reason") or "")[:500]}
     if kind.rule:
         clause = _quoted_clause(clause_keys, proposal.get("clause"), proposal.get("clause_quote"))
@@ -183,14 +193,14 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
         fields.update(clause=clause, payload={"cause": proposal["cause"], "entitlement": entitlement})
         # The first source's date is the starting guess for when the contractor became aware.
         first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
-        fields["ai_values"] = {"aware_on": (event.aware_on or first.occurred_at.date()).isoformat()}
+        fields["ai_values"] = {"aware_on": (event.aware_on or first.day).isoformat()}
     if proposal["type"] == "type_change":
         if proposal.get("to") not in Event.Type.values or event is None or proposal["to"] in (event.type, Event.Type.OTHER):
             return None  # The same type, or Other, which needs a name only a person can give.
         fields.update(payload={"to": proposal["to"]}, key=proposal["to"])
     if proposal["type"] == "effects_ended":
         first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
-        fields["ai_values"] = {"ended_on": first.occurred_at.date().isoformat()}  # Asked for, starting from the email's date.
+        fields["ai_values"] = {"ended_on": first.day.isoformat()}  # Asked for, starting from the email's date.
     first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
     issue = issue_keys.get(proposal.get("issue"))
     if proposal["type"] in suggest_checks.NEEDS_ISSUE or (proposal["type"] == "out_of_date" and issue is not None):
@@ -200,7 +210,7 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
     if event is not None:
         fits = suggest_checks.fit(proposal["type"], event, first, proposal, issue)
         if fits is None:
-            return None  # What's recorded says otherwise, such as an answer that's already there.
+            return drop(Problem.DOESNT_FIT)  # What's recorded says otherwise, such as an answer that's already there.
         fields.update(fits)
     if proposal["type"] == "out_of_date":
         field = proposal.get("field")
@@ -249,11 +259,15 @@ def suggest_for_event(event, provider):
         reply = provider.complete(INSTRUCTIONS, _prompt(event, record_keys, clause_keys, issue_lines))
     except AIServiceError:
         logger.warning("Suggestions failed for event %s", event.pk)
+        ai_problems.no_answer(event.project, ai_problems.Area.SUGGESTION, event)
         return []
+    ai_problems.answered(event)
     made = []
     for proposal in _parse(reply):
+        ai_problems.start()
         fields = validate(proposal, record_keys, clause_keys, issue_keys, event)
         if fields is None:
+            ai_problems.dropped(event.project, ai_problems.Area.SUGGESTION)
             continue
         if fields["type"] == "reopen_event" and event.status == Event.Status.OPEN:
             continue

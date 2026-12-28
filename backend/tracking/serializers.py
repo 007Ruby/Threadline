@@ -31,5 +31,6 @@ def contract_date_data(date):
             if suggested.get("quote") else None,
             "question": sentence(date.rule, suggested["period_days"], suggested.get("day_basis"), start)
             if suggested.get("state") == "period" and suggested.get("period_days") else None,
+            "check": suggested.get("check"),
         }
     return data

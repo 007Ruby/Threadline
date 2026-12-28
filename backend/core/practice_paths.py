@@ -10,7 +10,7 @@ from records import services
 from records.models import AISuggestion, EmailDetail, Item
 from records.references import refresh_references
 from tracking import disputes, issues, milestones, sending, suggestions, variations
-from tracking.models import Issue
+from tracking.models import AIProblem, Issue
 
 T = AISuggestion.Type
 FIRST_EVENTS = ["Loading bay locked by the Employer's contractor", "Façade bracket drawing missing", "Old pipe found under Building A", "Stair nosing colour",
@@ -67,7 +67,7 @@ class Practice:
         return suggestions.propose(event, type, sources=[{"item_id": str(item.pk), "quote": quote}], reason=reason, **more)
 
     def sent_card(self, event, item, document, quote, reason):
-        self.card(event, T.MARK_SENT, item, quote, reason, payload={"kind": document}, key=f"{document}-{item.pk}", ai_values={"sent_on": item.occurred_at.date().isoformat()})
+        self.card(event, T.MARK_SENT, item, quote, reason, payload={"kind": document}, key=f"{document}-{item.pk}", ai_values={"sent_on": item.day.isoformat()})
 
     def answer_card(self, event, subject, body, days, quote, answer, reason):
         item = self.email(subject, body, days, event=event)
@@ -105,7 +105,7 @@ def seed_first(user, project, mailbox):
     disputes.reject(user, late, p.ago(12))
     raised = p.email("Notice of dispute: delivery slots", "We dispute your rejection of our claim for the reduced delivery slots.", 1, sent=True, event=late.event)
     p.card(late.event, T.IN_DISPUTE, raised, "We dispute your rejection of our claim", "You sent this after the claim was rejected.", issue=late,
-           ai_values={"disputed_on": raised.occurred_at.date().isoformat()})
+           ai_values={"disputed_on": raised.day.isoformat()})
 
 
 def seed_every_step(user, project, mailbox):
@@ -164,6 +164,13 @@ def seed_every_step(user, project, mailbox):
     lift = p.event("Goods lift out of use", "it ended with nothing open, so it can be closed.", 12, "access_delay")
     services.update_event(user, lift, notice_not_needed=True, first_step_not_needed=True)
     milestones.add(user, lift, "effects_ended", p.ago(11))
+
+    # The AI didn't answer when this came in, and a few of its other answers failed a check. Settings counts them.
+    unread = p.event("Fire door hinges", "the AI service was down when its email arrived.", 4, "information_delay")
+    p.email("Fire door hinges", "The hinge schedule doesn't match the door schedule for the fire doors.", 4, sent=True, event=unread)
+    AIProblem.objects.create(project=project, area="suggestion", problem="no_answer", event=unread, tries=3)
+    for area, problem in (("contract_date", "misquoted"), ("contract_date", "wrong_number"), ("suggestion", "too_short"), ("draft", "misquoted")):
+        AIProblem.objects.create(project=project, area=area, problem=problem)
 
     # Emails still to sort, one for each cause.
     p.inbox("North entrance closed", "The north entrance is closed until Thursday, so we can't get the glass in.", 1, "The north entrance is closed until Thursday", title="North entrance closed", type="access_delay")
