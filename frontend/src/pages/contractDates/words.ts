@@ -17,9 +17,6 @@ export const STARTS: Record<string, string> = {
   instructed: "being told to make the change",
   price_sent: "sending your price",
   claim_rejected: "the Engineer rejecting the claim",
-  dispute_raised: "raising the dispute",
-  dispute_decided: "the decision on the dispute",
-  dispute_objected: "objecting to that decision",
 };
 
 /** The period in words: "28 days from becoming aware", "No fixed period" or "Not found in the contract". */

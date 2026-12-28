@@ -517,8 +517,6 @@ a.bin-title:hover { color: var(--line); }
 .contract-reading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 0.9rem 1.2rem; border-radius: var(--radius); background: var(--paper); }
 /* A question, not a warning, so it isn't red. */
 .contract-date-check { display: grid; gap: 6px; padding: 1rem 1.2rem; border-radius: var(--radius); background: var(--sheet); }
-.dispute-steps { display: grid; gap: 6px; margin: 0; padding-left: 1.4rem; }
-.dispute-steps li > span { margin-right: 10px; }
 .mark-sent { padding: 8px 0; }
 
 /* Suggestion cards, and what Today shows under the box. */

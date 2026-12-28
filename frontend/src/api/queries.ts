@@ -23,7 +23,6 @@ import type {
   MyReport,
   Note,
   PaymentDetail,
-  DisputeRoute,
   Payments,
   Publication,
   Project,
@@ -109,7 +108,6 @@ export function usePayment(projectId: string, paymentId: string | null) {
   });
 }
 
-export const useDisputeRoute = (projectId: string) => useProjectQuery<DisputeRoute>(projectId, "dispute-route/");
 
 // home is where they belong: "events/<id>" or "payments/<id>".
 export const useDrafts = (projectId: string, home: string) => useProjectQuery<DraftSummary[]>(projectId, `${home}/drafts/`);

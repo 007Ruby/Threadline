@@ -34,7 +34,7 @@ export interface EventSummary {
   type_name?: string;
   occurred_on: string | null;
   status: "open" | "closed";
-  // Where a variation is at, such as "Not agreed". Empty on other events.
+  // "In dispute" for any event, or where a variation is at, such as "Not agreed". Otherwise empty.
   where?: string;
   item_count: number;
   last_activity: string | null;
@@ -117,7 +117,7 @@ export interface Target { on: string; days: number; basis: string; by: string }
 export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "dispute" | "dispute_route"
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "in_dispute"
     | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "not_variation" | "cancelled" | "in_payments";
   title: string;
   subject?: string;
@@ -138,11 +138,6 @@ export interface NextStep {
   progress?: { state: "new" | "draft" | "published"; draft_id?: string; publication_id?: string };
   decline?: { label: string; action: string; body: unknown };
   can_end_effects?: boolean;
-  // A dispute: which step it's at, whether a decision is overdue, where it can finally go, and the clause that says so.
-  stage?: "raise" | "decision" | "object" | "talks" | "final" | "result";
-  overdue?: boolean;
-  final?: string | null;
-  clause?: ContractDateClause | null;
   aware_on?: string;
   follow_up_item_id?: string | null;
   chase?: Chase | null;
@@ -184,14 +179,6 @@ export interface SettledRow {
 export interface EventNext {
   items: NextStep[];
   settled: SettledRow[];
-  // Set while its claim is in dispute.
-  dispute?: DisputeProgress | null;
-}
-
-/** The contract's dispute steps in order, and how far this one has got. */
-export interface DisputeProgress {
-  steps: { key: string; label: string; done: boolean; on: string | null; due: string | null }[];
-  clause: ContractDateClause | null;
 }
 
 export interface TimelineEntry {
@@ -720,19 +707,6 @@ export interface VariationDetails {
   claimed: boolean;
   // The payment whose statement asked for the agreed money.
   payment: { id: string; month: string } | null;
-}
-
-/** What a dispute goes through under this contract, in order. labels are the same steps in words. */
-export interface DisputeSteps { steps: ("notice" | "decision" | "talks" | "final")[]; decider: string; final: string; labels: string[] }
-
-export interface DisputeRoute {
-  status: "empty" | "to_check" | "confirmed" | "change_suggested";
-  route: DisputeSteps | null;
-  clause: ContractDateClause | null;
-  entered_by_hand: boolean;
-  confirmed_by: string | null;
-  can_edit: boolean;
-  suggested: (DisputeSteps & { reason: string; clause: ContractDateClause }) | null;
 }
 
 /** The top thing on one event or payment, and how many more are waiting there. */
