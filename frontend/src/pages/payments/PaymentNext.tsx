@@ -136,7 +136,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
     >
       {step.remember && step.remember.length > 0 && (
         <ul aria-label="Remember" className="small">
-          {step.remember.map((line) => <li key={line.text}>{line.text} <Link to={`/payments?payment=${line.payment.id}`}>Open {line.payment.month}</Link></li>)}
+          {step.remember.map((line) => <li key={line.text}>{line.text} Open {line.payments.map((from, n) => <span key={from.id}>{n > 0 && ", "}<Link to={`/payments?payment=${from.id}`}>{from.month}</Link></span>)}</li>)}
         </ul>
       )}
       {step.can_claim && <p className="small quiet">Only start a claim if the delay cost you time or money, such as slowing the work.</p>}

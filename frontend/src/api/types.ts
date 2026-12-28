@@ -166,8 +166,8 @@ export interface PaymentStep extends Omit<NextStep, "kind"> {
   // A variation the Engineer agreed, whose money this month's IPA can ask for.
   variation?: { id: string; event_id: string; title: string };
   line_id?: string;
-  // On the IPA: what belongs in it and what doesn't, each with the payment it came from.
-  remember?: { text: string; payment: { id: string; title: string; month: string } }[];
+  // On the IPA: what belongs in it and what doesn't, each with the payments it came from.
+  remember?: { text: string; payments: { id: string; title: string; month: string }[] }[];
   // Interest on late months: which months, and the contract's own words for it.
   late_ids?: string[];
   clause?: { chunk_id: string; label: string; quote: string } | null;
