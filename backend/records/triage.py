@@ -48,7 +48,9 @@ Rules for "type":
 - Give the exact words of the email that show the cause as "type_quote", copied character for character, at most 30
   words. If no words show it, or two causes fit equally well, give null for both: a person will choose.
 - For "other", also give "type_name": the cause in three words or fewer, such as "Storm damage".
-- For "variation", give "told": "verbally" when the email only reports something said out loud, or "in writing".
+- For "variation", give "told": "verbally" when the email only reports something said out loud, "asked" when they ask for a
+  proposal or a price before deciding on the change, "nobody" when the contractor says it's a change and nobody has
+  instructed it, or "in writing".
 
 Rules:
 - Choose an existing event only when the email is about that event's issue. A related topic isn't enough: a
@@ -146,6 +148,7 @@ def _cause(data, item):
         found["type_name"] = str(data.get("type_name") or "").strip()[:60]
     if chosen == Event.Type.VARIATION:
         found["in_writing"] = data.get("told") != "verbally"
+        found["began"] = {"asked": "requested", "nobody": "noticed"}.get(data.get("told"), "instructed")
     return found
 
 
