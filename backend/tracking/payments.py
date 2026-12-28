@@ -106,6 +106,11 @@ def due_dates(payment):
     return {key: (explain(payment, rule) or {}).get("due") for key, rule in RULE_FOR_DUE.items()}
 
 
+def money_due(payment):
+    """When the Employer has to pay, without working out the other dates."""
+    return (explain(payment, "payment") or {}).get("due")
+
+
 RULE_FOR_STAGE = {"statement_due": "monthly_statement", "waiting_ipc": "ipc", "tax_invoice": "payment", "waiting_payment": "payment"}
 
 
@@ -143,7 +148,7 @@ def status(payment, today=None):
 
 def overdue_amount(payment, today=None):
     today = today or timezone.localdate()
-    due = due_dates(payment)["payment"]
+    due = money_due(payment)
     if payment.closed_on or not payment.certified_amount or due is None or due >= today:
         return ZERO
     return max(owed(payment) - received(payment), ZERO)
@@ -188,8 +193,9 @@ def not_certified(payment):
 
 
 def still_owed(payment, today=None):
-    """Earlier months certified and overdue. Never asked for again: the Employer already owes them."""
-    return [p for p in Payment.objects.filter(project=payment.project, month__lt=payment.month, closed_on__isnull=True).order_by("month") if overdue_amount(p, today)]
+    """Earlier months certified and overdue, each with how much. Never asked for again: the Employer already owes them."""
+    earlier = Payment.objects.filter(project=payment.project, month__lt=payment.month, closed_on__isnull=True, certified_amount__gt=0).order_by("month")
+    return [(p, late) for p in earlier if (late := overdue_amount(p, today))]
 
 
 # What a contract calls interest on a late payment, with the words around it. Only this contract's own words count.
@@ -217,19 +223,18 @@ def interest_clause(project):
 
 def paid_late(payment, today=None):
     """Whether money for this month came in after it was due, or still hasn't."""
-    due = due_dates(payment)["payment"]
+    due = money_due(payment)
     if due is None or not payment.certified_amount:
         return False
-    return bool(overdue_amount(payment, today)) or any(receipt.received_on > due for receipt in payment.receipts.all())
+    return any(receipt.received_on > due for receipt in payment.receipts.all()) or (due < (today or timezone.localdate()) and received(payment) < owed(payment))
 
 
 def interest_to_ask_for(payment):
     """Months paid late whose interest no IPA has asked for, when the contract allows it. Offered on the next IPA only."""
-    if next_to_send(payment.project) != payment:
+    if next_to_send(payment.project) != payment or not interest_clause(payment.project):
         return []
-    earlier = Payment.objects.filter(project=payment.project, month__lt=payment.month, interest_not_wanted=False).select_related("interest_asked_in").order_by("month")
-    late = [p for p in earlier if (p.interest_asked_in is None) and paid_late(p)]
-    return late if late and interest_clause(payment.project) else []
+    earlier = Payment.objects.filter(project=payment.project, month__lt=payment.month, interest_not_wanted=False, interest_asked_in=None, certified_amount__gt=0).order_by("month")
+    return [p for p in earlier if paid_late(p)]
 
 
 @transaction.atomic

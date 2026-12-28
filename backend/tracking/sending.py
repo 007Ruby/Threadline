@@ -12,7 +12,7 @@ from tracking.models import SentRecord
 COMPLETES = {"notice": "notice", "claim": "detailed_claim", "statement": "monthly_statement", "invoice": "tax_invoice"}
 
 
-def _complete_due_date(event, kind, sent_on):
+def complete_due_date(event, kind, sent_on):
     rule = COMPLETES.get(kind)
     if event is None or rule is None:
         return None
@@ -39,7 +39,7 @@ def mark_sent(actor, project, *, kind, title, sent_on, event=None, recipient="",
         project=project, event=event, payment=payment, kind=kind, title=title[:300], sent_on=sent_on, recipient=recipient[:200],
         method=method, received_on=received_on, publication=publication, item=item, marked_by=actor,
     )
-    sent.completed_deadline = _complete_due_date(event, kind, sent_on)
+    sent.completed_deadline = complete_due_date(event, kind, sent_on)
     sent.save(update_fields=["completed_deadline", "updated_at"])
     record_audit(actor, "document.marked_sent", sent, kind=kind, sent_on=str(sent_on),
                  publication=str(publication.pk) if publication else None, item=str(item.pk) if item else None)

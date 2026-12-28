@@ -89,7 +89,7 @@ def _contract_dates(user, noor, project):
         state = "period" if days else "no_fixed_period" if quote else "not_found"
         date = ContractDate(project=project, rule=rule)
         read = {"state": state, "period_days": days, "day_basis": "calendar", "counted_from": start, "quote": quote, "label": label,
-                "chunk_id": str(chunk.pk) if chunk else None, "reason": "Read from the contract."}
+                "chunk_id": str(chunk.pk) if chunk else None, "reason": "Read from the contract." if quote else ""}
         if standing in ("check", "asked"):
             date.suggested = read
         else:
