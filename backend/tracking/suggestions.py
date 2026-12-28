@@ -408,7 +408,7 @@ def _variation_answered(actor, suggestion, first, given):
     from tracking import variations
 
     on, amount = _checked(given)
-    variations.record_answer(actor, suggestion.event.variation, given.get("answer"), on, amount, given.get("days"), item=first)
+    variations.record_answer(actor, suggestion.event.variation, given.get("answer"), on, amount, given.get("days"), item=first, note=given.get("note"))
 
 
 VARIATION_ACTIONS = {T.VARIATION_PRICED: _variation_priced, T.VARIATION_ANSWERED: _variation_answered}

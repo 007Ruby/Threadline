@@ -52,6 +52,22 @@ def seed(user, project, ago, paid, mailbox):
     door = priced("Night access door", "SI-06", 40, "", 2, 36)
     variations.record_answer(user, door, "agreed", ago(18))
 
+    # The other things the Engineer can say: it isn't a variation, it isn't going ahead, or they're still talking.
+    sockets = priced("Consulting room sockets", "SI-13", 20, "27000", 3, 16)
+    variations.record_answer(user, sockets, "not_variation", ago(5))
+    ramp = add("Second entrance ramp", "SI-14", 18)
+    variations.record_answer(user, ramp, "cancelled", ago(4))
+    blinds = priced("Window blinds", "SI-15", 14, "19000", 2, 10)
+    variations.record_answer(user, blinds, "discussing", ago(3))
+    variations.record_answer(user, blinds, "other", ago(2), note="They want to see a sample before they decide.")
+    # Both of those answers, dealt with: one is being claimed, and the other cost nothing.
+    paint = priced("Wall paint upgrade", "SI-16", 34, "31000", 4, 30)
+    variations.record_answer(user, paint, "not_variation", ago(21))
+    variations.claim(user, paint)
+    canopy = add("Entrance canopy", "SI-17", 26)
+    variations.record_answer(user, canopy, "cancelled", ago(19))
+    variations.accept_rest(user, canopy, True)
+
     # Finished: its money was in a paid month's statement. And one moved to the Bin.
     signs = priced("Building signs", "SI-01", 330, "15000", 0, 325)
     variations.record_answer(user, signs, "agreed", ago(320))

@@ -21,6 +21,7 @@ FIRST = {
     Cause.INFORMATION_DELAY: ("Ask the Engineer for what's missing", "Say what you need, or what doesn't match, and when you need it by."),
     Cause.SITE_CONDITIONS: ("Tell the Engineer what you found", "Describe it, add photos, and ask what they want you to do."),
 }
+SAID = {"not_variation": "The Engineer says this isn't a variation.", "cancelled": "If the change already cost you something, you can still claim it."}
 
 
 def notice_needed(event):
@@ -64,7 +65,8 @@ def _notice(event, user):
         text = LATE_NOTICE
     else:
         until = f"If you don't give notice by {day(due)}, you could lose the right to claim." if due else "A notice keeps your right to claim."
-        why = "The Engineer hasn't agreed this yet." if event.type == Cause.VARIATION else f"You became aware of this on {day(aware)}." if aware else ""
+        variation = variations.of(event)
+        why = SAID.get(variation.answer, "The Engineer hasn't agreed this yet.") if variation else f"You became aware of this on {day(aware)}." if aware else ""
         text = f"{why} {until} You don't have to claim later.".strip()
     yield item(f"{event.pk}-protect", "protect", f"Protect your right to {what}", text, subject=f"Protect your right to {what},", short=f"{event.title}: give notice",
                due=due, why=why_date.of_notice(event), document="notice", progress=document(event, user, "notice"), aware_on=aware)

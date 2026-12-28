@@ -31,7 +31,7 @@ function AnswerChange({ event, onDone }: { event: ChangeEvent; onDone: () => voi
   const { answer, agreed } = variation;
   return (
     <div className="stack">
-      <AnswerForm start={{ ...agreed, answer: answer ?? undefined }} asked={variation.asked} save="Save changes" pending={act.isPending} error={act.error}
+      <AnswerForm start={{ ...agreed, answer: answer ?? undefined }} asked={variation.asked} only={["agreed", "less", "not_variation", "cancelled"]} save="Save changes" pending={act.isPending} error={act.error}
         onSave={(given) => act.mutate({ action: "answer", body: answerBody(given) }, { onSuccess: onDone })} />
       <div><button type="button" className="linklike small" onClick={() => act.mutate({ action: "answer-clear" }, { onSuccess: onDone })}>They haven't answered yet. Take it off.</button></div>
     </div>
@@ -55,6 +55,9 @@ export function correctionFor(event: ChangeEvent, entry: TimelineEntry): ReactNo
   const latest = event.timeline.find((row) => row.sent_as?.document_kind === "price"); // Newest first: an earlier price is history.
   if (entry.id === latest?.id) {
     return <Change name="the price" figures={<Said lead="You asked for" {...asked} none="What you asked for isn't recorded." />} form={(close) => <PriceChange event={event} onDone={close} />} />;
+  }
+  if (entry.milestone_kind === "variation_refused" || entry.milestone_kind === "variation_cancelled") {
+    return <Change name="the answer" form={(close) => <AnswerChange event={event} onDone={close} />} />;
   }
   if (entry.milestone_kind === "variation_agreed" || entry.milestone_kind === "variation_less") {
     return <Change name="the answer" figures={<Said lead="The Engineer agreed" {...agreed} none="No amount or days are recorded as agreed." />} form={(close) => <AnswerChange event={event} onDone={close} />} />;

@@ -16,6 +16,10 @@ from tracking import contract_dates, issues, payments
 from tracking.models import Issue, Milestone, Payment, SentRecord, Variation
 
 Answer = Variation.Answer
+NOT_AGREED = (Answer.LESS, Answer.NOT_VARIATION, Answer.CANCELLED)  # Each may leave something to claim.
+MILESTONE = {Answer.AGREED: "variation_agreed", Answer.LESS: "variation_less", Answer.NOT_VARIATION: "variation_refused", Answer.CANCELLED: "variation_cancelled"}
+# Two answers that settle nothing: they're kept on the trail, and the wait goes on.
+DISCUSSING, SOMETHING_ELSE = "discussing", "other"
 CHANGEABLE = ("title", "reference", "description", "instructed_on")
 ON_THE_EVENT = ("title", "description")
 # What each rule usually counts from, for a contract date saved without saying.
@@ -66,13 +70,20 @@ def stage(variation):
     """What it's waiting for. Steps can happen in any order, so each is judged on what's recorded, not the one before."""
     if variation.event.status == Event.Status.CLOSED:
         return "closed"
-    if variation.answer == Answer.LESS and not variation.rest_accepted and not claimed(variation):
+    if variation.answer in NOT_AGREED and not variation.rest_accepted and not claimed(variation):
         return "decide"
     if variation.answer:
         return "statement" if owed(variation) and variation.asked_for_in_id is None else "finish"
     if price(variation) is not None:
         return "answer"
     return "price" if variation.in_writing else "verbal"
+
+
+def discussed(variation):
+    """The day the Engineer last said the price or time is still being discussed, unless a newer price went out."""
+    found = variation.event.milestones.filter(kind="variation_discussing", undone_at__isnull=True).order_by("-on_date").first()
+    sent = price(variation)
+    return found.on_date if found and not (sent and sent.sent_on > found.on_date) else None
 
 
 def owed(variation):
@@ -85,10 +96,12 @@ def status(variation):
     current = stage(variation)
     if current == "closed":
         return "Closed"
-    if current == "decide":
-        return "Not agreed"
-    if variation.answer == Answer.LESS and claimed(variation):
-        return "Not agreed, and claimed"
+    if variation.answer in NOT_AGREED and not variation.rest_accepted:
+        return variation.get_answer_display() + (", and claimed" if claimed(variation) else "")
+    if variation.answer in (Answer.NOT_VARIATION, Answer.CANCELLED):
+        return f"{variation.get_answer_display()}, nothing to claim"
+    if current == "answer" and discussed(variation):
+        return "Still being discussed"
     return {
         "verbal": "Not in writing yet", "price": "Price not sent", "answer": "With the Engineer, to agree the price and time",
         "statement": "Agreed, to be paid with a month's work", "finish": "Agreed",
@@ -220,21 +233,27 @@ def change_price(actor, variation, sent_on, amount=None, days=None):
 
 
 @transaction.atomic
-def record_answer(actor, variation, answer, answered_on, amount=None, days=None, item=None):
-    """What the Engineer agreed. "Agreed" without figures means everything you asked for. Called again, it corrects it."""
+def record_answer(actor, variation, answer, answered_on, amount=None, days=None, item=None, note=""):
+    """What the Engineer said. "Agreed" without figures means everything you asked for. Called again, it corrects it."""
+    if answer in (DISCUSSING, SOMETHING_ELSE):
+        return _no_answer_yet(actor, variation, answer, answered_on, note, item)
     if answer not in Answer.values:
-        raise ValidationError({"answer": "Say whether they agreed."})
+        raise ValidationError({"answer": "Say what they answered."})
     amount, days = _amount(amount, "amount"), _days(days, "days")
     if answer == Answer.AGREED:
         amount = variation.asked_amount if amount is None else amount
         days = variation.asked_days if days is None else days
+    elif answer != Answer.LESS:
+        amount = days = None  # Nothing was agreed, so there are no figures.
     if variation.asked_for_in_id and not amount:
         raise ValidationError({"amount": "Its money is already in a statement. Take it out of that statement first."})
     keep(actor, variation, item)
+    before = variation.answer
     variation.answer, variation.answered_on, variation.agreed_amount, variation.agreed_days = answer, answered_on, amount, days
-    variation.rest_accepted = variation.rest_accepted and answer == Answer.LESS
-    kind = "variation_agreed" if answer == Answer.AGREED else "variation_less"
-    _milestone(actor, variation, ["variation_agreed", "variation_less"], kind, answered_on)
+    variation.rest_accepted = variation.rest_accepted and answer == before
+    _milestone(actor, variation, list(MILESTONE.values()), MILESTONE[answer], answered_on)
+    # "Still being discussed" after this answer was taking it back, and it's now given again.
+    variation.event.milestones.filter(kind="variation_discussing", on_date__gt=answered_on, undone_at__isnull=True).update(undone_at=timezone.now())
     sent = price(variation)
     if sent and sent.chase_on:
         sent.chase_on = None  # The reminder was for this answer.
@@ -243,9 +262,26 @@ def record_answer(actor, variation, answer, answered_on, amount=None, days=None,
     return follow_notice(actor, variation)
 
 
+def _no_answer_yet(actor, variation, answer, on, note, item):
+    """Still talking, or something the choices don't cover. It goes on the trail, and no date changes."""
+    from records.services import record_action
+
+    note = str(note or "").strip()
+    if answer == SOMETHING_ELSE and not note:
+        raise ValidationError({"note": "Write what they said."})
+    if answer == DISCUSSING and variation.answer:
+        clear_answer(actor, variation)
+    keep(actor, variation, item)
+    if answer == DISCUSSING:
+        Milestone.objects.create(project=variation.project, event=variation.event, kind="variation_discussing", on_date=on, added_by=actor)
+    else:
+        record_action(actor, variation.event, "What the Engineer said", note, on)
+    return _save(actor, variation, "still_open", answer=answer, on=on)
+
+
 def follow_notice(actor, variation):
     """Agreeing leaves nothing to claim, so the notice is settled with it. Taking the answer back opens it again."""
-    over = variation.answer == Answer.AGREED or (variation.answer == Answer.LESS and variation.rest_accepted)
+    over = variation.answer == Answer.AGREED or (variation.answer in NOT_AGREED and variation.rest_accepted)
     issue, done = notice(variation), variation.settled_notice
     if over and issue is not None and not issue.settled:
         issues.settle(actor, issue, Issue.Outcome.CLAIM_AGREED if issue.detailed_claim_id else Issue.Outcome.NO_CLAIM_NEEDED, variation.answered_on)
@@ -265,14 +301,14 @@ def clear_answer(actor, variation):
     if variation.asked_for_in_id:
         raise ValidationError({"detail": "Its money is already in a statement. Take it out of that statement first."})
     variation.answer, variation.answered_on, variation.agreed_amount, variation.agreed_days, variation.rest_accepted = "", None, None, None, False
-    _milestone(actor, variation, ["variation_agreed", "variation_less"])
+    _milestone(actor, variation, list(MILESTONE.values()))
     _save(actor, variation, "answer_cleared")
     return follow_notice(actor, variation)
 
 
 @transaction.atomic
 def accept_rest(actor, variation, accepted):
-    """Take the Engineer's figures and claim no more, or take that back."""
+    """Take the Engineer's answer and claim no more, or take that back."""
     variation.rest_accepted = accepted
     _save(actor, variation, "rest_accepted", accepted=accepted)
     return follow_notice(actor, variation)
@@ -307,7 +343,7 @@ def to_ask_for(payment):
 def on_sent(actor, sent):
     """A price sent after an answer you didn't accept starts the wait again."""
     variation = of(sent.event)
-    if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.answer == Answer.LESS and variation.asked_for_in_id is None:
+    if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.answer in NOT_AGREED and variation.asked_for_in_id is None:
         clear_answer(actor, variation)
 
 
@@ -334,7 +370,11 @@ def words(variation):
     if sent:
         said.append(f"Price sent on {sent.sent_on}, asking for {figures(variation, variation.asked_amount, variation.asked_days) or 'an amount not recorded'}.")
     if variation.answer:
-        said.append(f"The Engineer answered on {variation.answered_on}, agreeing {figures(variation, variation.agreed_amount, variation.agreed_days) or 'nothing'}.")
+        said.append(f"The Engineer answered on {variation.answered_on}, " + {
+            Answer.NOT_VARIATION: "saying it isn't a variation and is part of the contract.", Answer.CANCELLED: "saying the change isn't going ahead.",
+        }.get(variation.answer, f"agreeing {figures(variation, variation.agreed_amount, variation.agreed_days) or 'nothing'}."))
+    elif discussed(variation):
+        said.append(f"On {discussed(variation)} the Engineer said the price or time was still being discussed.")
     if claimed(variation):
         said.append("What isn't agreed is being claimed.")
     if variation.asked_for_in_id:
@@ -350,6 +390,6 @@ def data(variation):
         "stage": stage(variation), "status": status(variation),
         "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if sent else None},
         "answer": variation.answer or None, "agreed": {"amount": variation.agreed_amount, "days": variation.agreed_days, "on": variation.answered_on},
-        "rest_accepted": variation.rest_accepted, "claimed": claimed(variation),
+        "discussed_on": discussed(variation), "rest_accepted": variation.rest_accepted, "claimed": claimed(variation),
         "payment": {"id": str(variation.asked_for_in_id), "month": f"{variation.asked_for_in.month:%B %Y}"} if variation.asked_for_in_id else None,
     }

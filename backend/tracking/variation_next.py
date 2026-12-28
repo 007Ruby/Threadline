@@ -56,12 +56,25 @@ def _reply(variation, user, base):
     sent, due = variations.price(variation), _due(variation, "variation_reply")
     asked = variations.figures(variation, variation.asked_amount, variation.asked_days)
     text = f"{f'You asked for {asked}. ' if asked else ''}It went out {ago(sent.sent_on)}.{_silence(variation.project, 'variation_reply')}"
+    talking = variations.discussed(variation)
+    if talking:
+        text = f"{f'You asked for {asked}. ' if asked else ''}They said on {day(talking)} that it's still being discussed. Your dates for a notice and a claim keep running."
     chase = _chase(sent, "variation_reply", sent.sent_on, user, due, variation=variation)
-    yield item(f"{variation.pk}-reply", "reply", "Follow up on your price?" if chase["reminded"] else "Waiting for the Engineer to agree the price and time", text,
+    yield item(f"{variation.pk}-reply", "reply", "Follow up on your price?" if chase["reminded"] else "Still agreeing the price and time" if talking else "Waiting for the Engineer to agree the price and time", text, talking=bool(talking),
                subject="The Engineer's answer,", short=f"{variation.title}: the Engineer's answer", due=due, holder="engineer", why=why_date.of_variation(variation, "variation_reply"), **chase, **base)
 
 
 def _decide(variation, base):
+    """The Engineer's answer leaves something for you to choose. Each answer asks its own question."""
+    starts = "Your notice has gone out, so the full claim comes next." if (issue := variations.notice(variation)) and issue.notice_id else "Claiming starts with a notice."
+    if variation.answer == "not_variation":
+        yield item(f"{variation.pk}-decide", "not_variation", "The Engineer says this isn't a variation. What now?",
+                   f"If they still want the work done, you can do it and claim what it costs. {starts}", short=f"{variation.title}: not accepted as a variation", **base)
+        return
+    if variation.answer == "cancelled":
+        yield item(f"{variation.pk}-decide", "cancelled", "The change isn't going ahead. Did it already cost you time or money?",
+                   f"Such as work you'd started, materials you'd ordered, or time you lost. {starts}", short=f"{variation.title}: not going ahead", **base)
+        return
     asked, agreed = (variations.figures(variation, *pair) for pair in ((variation.asked_amount, variation.asked_days), (variation.agreed_amount, variation.agreed_days)))
     said = f"You asked for {asked}. " if asked else ""
     issue = variations.notice(variation)

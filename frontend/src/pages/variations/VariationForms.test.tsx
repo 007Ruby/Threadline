@@ -25,8 +25,10 @@ test("a price can be money, time or both", async () => {
 test("agreeing starts from what you asked for, and less starts empty", async () => {
   const onSave = vi.fn();
   render(<AnswerForm asked={ASKED} start={{ on: "2026-12-24" }} onSave={onSave} />);
+  for (const choice of screen.getAllByRole("radio")) expect(choice).not.toBeChecked(); // Nothing is assumed.
+  await userEvent.click(screen.getByRole("radio", { name: /^Agreed, with/ }));
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(310000);
-  await userEvent.selectOptions(screen.getByLabelText("What did they say?"), "less");
+  await userEvent.click(screen.getByRole("radio", { name: /^Agreed for less/ }));
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(null);
   await userEvent.type(screen.getByLabelText("Amount (optional)"), "205000");
   await save();
@@ -35,7 +37,7 @@ test("agreeing starts from what you asked for, and less starts empty", async () 
 
 test("figures already typed or read are kept when the answer changes", async () => {
   render(<AnswerForm asked={ASKED} start={{ answer: "less", amount: "205000", days: 0 }} onSave={vi.fn()} />);
-  await userEvent.selectOptions(screen.getByLabelText("What did they say?"), "agreed");
+  await userEvent.click(screen.getByRole("radio", { name: /^Agreed, with/ }));
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(205000);
 });
 
@@ -47,4 +49,26 @@ test("the details need only a name, and say when nothing's in writing", async ()
   await userEvent.click(screen.getByRole("checkbox"));
   await save();
   expect(onSave).toHaveBeenCalledWith({ title: "Door hardware", reference: "", description: "", instructed_on: null, in_writing: false });
+});
+
+test("every answer says what follows, and one with no figures sends none", async () => {
+  const onSave = vi.fn();
+  render(<AnswerForm asked={ASKED} start={{ on: "2026-12-24" }} onSave={onSave} />);
+  expect(screen.getAllByRole("radio")).toHaveLength(6);
+  await userEvent.click(screen.getByRole("radio", { name: /^Agreed, with/ }));
+  await userEvent.click(screen.getByRole("radio", { name: /^Not a variation, but do it anyway.*claim it, keep talking, or accept/ }));
+  expect(screen.queryByLabelText("Amount (optional)")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(onSave).toHaveBeenCalledWith({ answer: "not_variation", on: "2026-12-24", amount: "", days: "" });
+});
+
+test("something else needs their words", async () => {
+  const onSave = vi.fn();
+  render(<AnswerForm asked={ASKED} start={{ on: "2026-12-24", answer: "" }} onSave={onSave} />);
+  expect(screen.getByText(/doesn't clearly match one of these/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: /^Something else/ }));
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  await userEvent.type(screen.getByRole("textbox", { name: "What did they say?" }), "Get three quotes first.");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ answer: "other", note: "Get three quotes first." }));
 });

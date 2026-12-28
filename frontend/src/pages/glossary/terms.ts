@@ -46,7 +46,7 @@ const FOR_CARD: Partial<Record<string, TermName>> = {
 const FOR_STEP: Partial<Record<string, TermName>> = {
   want_claim: "claim", outcome: "reply", answer: "rfi", aware: "aware", statement: "statement", ipc: "ipc", invoice: "tax_invoice", money: "payment",
   refused: "refused", unexplained: "certified",
-  rejected: "dispute", instruction: "verbal", price: "price", reply: "answer", protect: "notice", is_variation: "variation", variation: "variation",
+  rejected: "dispute", instruction: "verbal", price: "price", reply: "answer", protect: "notice", not_variation: "variation", cancelled: "claim", is_variation: "variation", variation: "variation",
 };
 
 /** The term a step or suggestion most needs explained, if it has one. */
