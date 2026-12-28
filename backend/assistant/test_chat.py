@@ -70,3 +70,10 @@ def test_a_citation_survives_its_source_being_deleted(project, user):
     delete_note(user, note)
     citation = Citation.objects.get(chat_message=reply)
     assert citation.note is None and citation.excerpt == "Notices by hand"
+
+
+def test_figures_that_arent_in_the_records_are_marked(project, user, event):
+    _, reply = ask(user, project, ScriptedProvider("The drawings were late from 1 October 2026 [I1], by 45 days, costing AED 12,000."), "What is late?", event_ids=[event.pk])
+    assert reply.unsourced == ["45 days", "AED 12,000"]
+    _, reply = ask(user, project, ScriptedProvider("Yes, AED 9,000."), "Is AED 9,000 right?", event_ids=[event.pk])
+    assert reply.unsourced == []  # It's repeating the question.
