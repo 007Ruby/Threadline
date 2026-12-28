@@ -12,6 +12,7 @@ from core.ai import AINotConfigured, AIServiceError, get_provider
 from records import event_types
 from records.attachments import item_text
 from records.models import AISuggestion, EmailDetail, Event, ItemEventLink
+from records.held import held
 from records.quotes import long_enough, normalise, quote_in
 from tracking import ai_problems
 from tracking.ai_problems import Problem, drop
@@ -116,7 +117,8 @@ def _quoted_clause(clause_keys, key, quote):
 
 def _records(event):
     links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(link_shared()).select_related("item")
-    return [link.item for link in links.order_by("item__occurred_at", "linked_at")][-MAX_RECORDS:]
+    # One that seems written to the AI waits until a person has looked at it.
+    return [link.item for link in links.order_by("item__occurred_at", "linked_at") if not held(link.item)][-MAX_RECORDS:]
 
 
 def _issues(event):

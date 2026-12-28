@@ -8,7 +8,8 @@ from rest_framework.exceptions import ValidationError
 from audit.services import record_audit
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
 from records.references import refresh_references
-from records import visibility
+from core import confirm
+from records import held, visibility
 
 PLACEMENT = [AISuggestion.Type.EXISTING_EVENT, AISuggestion.Type.NEW_EVENT, AISuggestion.Type.NOT_RELEVANT]
 
@@ -128,6 +129,12 @@ def update_event(actor, event, change=None, **fields):
     if fields.get("type", event.type) != event.type:
         # A new cause can bring back a notice or a first step that didn't matter before.
         fields = {"notice_not_needed": False, "first_step_not_needed": False, **fields}
+    from tracking import guards  # Imported here: tracking builds on records.
+
+    if fields.get("status") == Event.Status.CLOSED and event.status != Event.Status.CLOSED:
+        confirm.ask(actor, event, [guards.left_running(event, "close")])
+    elif fields.get("notice_not_needed") and not event.notice_not_needed:
+        confirm.ask(actor, event, [guards.left_running(event, "no-notice")])
     changes = _apply(event, fields)
     event.save()
     record_audit(actor, "event.updated", event, **changes)
@@ -190,6 +197,9 @@ def file_item(actor, item, events, private=None):
     """
     if not events:
         raise ValueError("Choose at least one event.")
+    if held.held(item):
+        confirm.ask(actor, item, [held.question(item)])
+        held.looked_at(actor, item)
     chosen = {str(event.pk): event for event in events}
     active = list(item.event_links.filter(unlinked_at__isnull=True).order_by("linked_at"))
     if private and not item.private:

@@ -8,6 +8,8 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from audit.services import record_audit
+from core import confirm
+from core.confirm import Question
 from contracts.models import ContractChunk
 from projects.access import can_manage
 from records.models import Deadline
@@ -196,6 +198,8 @@ def edit(actor, project, rule, values, preview=False):
         return _confirm(actor, date, values, by_hand=False, source=_source(date))
     # Setting a target leaves what the contract says, and where it says it, as they were.
     same = date.confirmed and not _differs(date, values)
+    if date.confirmed and date.source_quote and not same:
+        confirm.ask(actor, date, [Question(f"terms-{rule}-{values['period_days']}", f"Your contract's words give this one: “{date.source_quote[:200]}”. They only change with a signed amendment, which you can add on the Contract page. Carry on if you're fixing a mistake.")])
     return _confirm(actor, date, values, by_hand=date.entered_by_hand if same else True)
 
 

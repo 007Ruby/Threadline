@@ -364,6 +364,12 @@ def suggest_placement(item, provider=None, relevant_only=False):
     provider = provider or _available_provider()
     # Checked first: a phishing email can quote real project details to look like it belongs somewhere.
     flagged = phishing_check(item)
+    from records.held import held
+
+    if not flagged and held(item):
+        # The AI doesn't read it until a person has. An earlier guess about it goes too.
+        AISuggestion.objects.filter(item=item, type__in=PLACEMENT, status=AISuggestion.Status.PENDING).delete()
+        return None
     fields = (
         _from_thread(item) or (None if flagged else _from_references(item) or _from_variation(item) or _from_payment(item))
         or _ask(item, provider, relevant_only) or _fallback(item, provider)

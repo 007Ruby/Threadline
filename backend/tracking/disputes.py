@@ -12,7 +12,8 @@ from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
 from records.models import Deadline
-from tracking import contract_dates, milestones
+from core import confirm
+from tracking import guards, contract_dates, milestones
 from tracking.models import DISPUTE_OUTCOMES, Issue
 
 Status = Deadline.Status
@@ -110,6 +111,8 @@ def _claimed(issue):
 def reject(actor, issue, on_date: date):
     """The Engineer rejected some or all of the claim. What to do about it is asked next."""
     _claimed(issue)
+    claim = issue.final_claim or issue.detailed_claim
+    confirm.ask(actor, issue, guards.dates(issue.project, "it was rejected", on_date, claim.sent_on, "your claim went out"))
     _mark(actor, issue, "rejected", on_date)
     record_audit(actor, "issue.rejected", issue, on_date=str(on_date))
     return issue

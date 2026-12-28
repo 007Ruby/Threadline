@@ -8,9 +8,10 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records.models import Deadline, ItemEventLink
 from records.visibility import link_shared
-from tracking import contract_dates, milestones
+from tracking import guards, contract_dates, milestones
 from tracking.models import Issue, SentRecord
 
 # The steps of each kind of issue, in order, as the progress line shows them.
@@ -194,6 +195,8 @@ def decide_claim(actor, issue, wants_claim):
     """"Do you want to claim?" No settles it as "No claim needed"; it can be reopened."""
     if issue.kind != Issue.Kind.NOTICE:
         raise ValidationError({"detail": "Only a notice issue asks about claiming."})
+    if not wants_claim:
+        confirm.ask(actor, issue, [guards.left_running(issue.event, "no-claim")])
     issue.wants_claim = wants_claim
     issue.save(update_fields=["wants_claim", "updated_at"])
     record_audit(actor, "issue.claim_decided", issue, wants_claim=wants_claim)
@@ -241,6 +244,7 @@ def record_agreed(actor, issue, days, amount):
         raise ValidationError({"agreed_days": "Enter a whole number of days."})
     issue.agreed_days = int(days) if days not in (None, "") else None
     issue.agreed_amount = _amount(amount, "agreed_amount") if amount not in (None, "") else None
+    confirm.ask(actor, issue, [guards.already_agreed(issue, issue.agreed_amount)])
     issue.save(update_fields=["agreed_days", "agreed_amount", "updated_at"])
     record_audit(actor, "issue.agreed", issue, days=issue.agreed_days, amount=str(issue.agreed_amount))
     return issue
@@ -261,6 +265,7 @@ def answer(actor, issue, answered_on, item=None):
     """The person confirms the RFI was answered, optionally pointing at the email that answered it."""
     if issue.kind != Issue.Kind.QUESTION:
         raise ValidationError({"detail": "Only a question has an answer."})
+    confirm.ask(actor, issue, guards.dates(issue.project, "it was answered", answered_on, issue.rfi.sent_on if issue.rfi else None, "your question went out"))
     issue.answer_item, issue.answered_on = item, answered_on
     issue.save(update_fields=["answer_item", "answered_on", "updated_at"])
     return settle(actor, issue, Issue.Outcome.ANSWERED, answered_on)

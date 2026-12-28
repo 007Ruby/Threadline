@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from accounts.domains import company_addresses, company_domains, is_internal
 from contracts.search import contract_strategy
 from records.attachments import item_text
+from records.held import held
 from records.selectors import visible_links
 from records.visibility import links_for_audience
 
@@ -60,7 +61,7 @@ def clause_label(part, heading):
 def add_records(sources, items, project):
     domains, addresses = company_domains(project.company), company_addresses(project.company)
     for item in items:
-        if len(sources.records) >= MAX_RECORDS or item in sources.records.values():
+        if len(sources.records) >= MAX_RECORDS or item in sources.records.values() or held(item):
             continue
         key = f"R{len(sources.records) + 1}"
         sources.records[key] = item

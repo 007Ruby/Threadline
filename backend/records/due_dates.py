@@ -49,7 +49,9 @@ Rules:
 def _records(event):
     """Shared records only. Suggested due dates are shown to every member, so they never start from a private one."""
     links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(links_for_audience()).select_related("item")
-    return [link.item for link in links.order_by("item__occurred_at")][-MAX_RECORDS:]
+    from records.held import held
+
+    return [link.item for link in links.order_by("item__occurred_at") if not held(link.item)][-MAX_RECORDS:]
 
 
 def _query(event, records):

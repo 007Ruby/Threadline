@@ -11,6 +11,7 @@ from django.utils import timezone
 from drafting.models import Draft
 from projects.access import can_manage
 from records.models import AISuggestion, Deadline
+from records.visibility import link_shared
 from tracking import ai_problems, contract_dates, disputes, issues, milestones, payments, suggestions, variations
 from tracking import why as why_date
 from tracking.checks import check_event
@@ -236,6 +237,9 @@ def for_event(event, user):
     if T.RFI_NEEDED in suggested:
         early = [s for s in early if s["kind"] != "first"]
     steps += [s for s in early if not (s["kind"] in ("protect", "first") and s["document"] in says_sent)]
+    for link in event.item_links.filter(unlinked_at__isnull=True, item__looked_at=None).exclude(item__held_for="").filter(link_shared()).select_related("item"):
+        steps.append(item(f"{link.item_id}-held", "held", f"Read “{link.item.title}” yourself first", f"It seems to be written to an AI: “{link.item.held_for}”. Threadline's AI won't read it until you say it's fine.",
+                          item_id=str(link.item_id), link=f"/events/{event.pk}?item={link.item_id}"))
     unread = ai_problems.waiting(event)
     if unread is not None:
         steps.append(item(f"{unread.pk}-unread", "ai_failed", "The AI couldn't read this event's emails", "Nothing was suggested from them, so something may be missing. Try again, or read them yourself."))

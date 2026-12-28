@@ -11,9 +11,10 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records.models import AISuggestion, Event, Item
 from records.visibility import shared_items
-from tracking import issues, milestones, sending
+from tracking import guards, issues, milestones, sending
 from tracking.homes import home_of, record_link, reference
 from tracking.models import Issue, SentRecord
 
@@ -195,9 +196,35 @@ def card(suggestion, user):
         "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.day, "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
                     for s, item in sources],
         "clause": suggestion.clause or None, "cause": _cause(suggestion), "entitlement": suggestion.payload.get("entitlement"), "changes": suggestion.changes, "edits": edits,
+        "checks": [q.text for q in questions(suggestion, sources[0][1] if sources else None)],
         "edited": bool(suggestion.chosen_values), "due_date": due, "can_remind": not kind.deadline,
         "remind_at": suggestion.remind_at, "dismiss_reasons": [{"id": k, "label": v} for k, v in DISMISS_REASONS.items()],
     }
+
+
+# Cards that say the other side answered, so who it's from matters.
+FROM_THEM = (T.VARIATION_ANSWERED, T.IN_WRITING, T.CLAIM_REJECTED, T.RFI_ANSWERED, T.IPC_RECEIVED, T.SETTLED_CHECK)
+ORDERS = (T.VARIATION_ANSWERED, T.IN_WRITING)
+LEAVES_IT = (Issue.Outcome.NO_CLAIM_NEEDED, Issue.Outcome.DROPPED)
+
+
+def questions(suggestion, item):
+    """What looks wrong about the email behind a card. Shown on it, and asked again when it's accepted."""
+    if item is None:
+        return []
+    found = [guards.sender(item)] if suggestion.type in FROM_THEM else []
+    return [q for q in found + ([guards.new_terms(item)] if suggestion.type in ORDERS else []) if q]
+
+
+def _figures(suggestion, item, given):
+    """The figures on a checked form that its email doesn't give."""
+    if suggestion.type not in FORM_ACTIONS or not isinstance(given, dict):
+        return None
+    from tracking.payments import _amount
+
+    lines = given.get("lines") if isinstance(given.get("lines"), list) else []
+    amounts = [_amount(value) for value in [given.get("amount"), *(line.get("amount") for line in lines if isinstance(line, dict))] if value not in (None, "")]
+    return guards.in_email(suggestion.project, item, amounts[0], amounts[1:]) if amounts else None
 
 
 def showable(suggestion, user):
@@ -320,6 +347,8 @@ def accept(actor, suggestion, ticked=None, given=None):
     chosen, event, issue = values(suggestion), suggestion.event, suggestion.issue
     first = _first_source(suggestion)
     today = timezone.localdate()
+    outcome = chosen.get("outcome") if suggestion.type == T.SETTLED_CHECK else None
+    confirm.ask(actor, suggestion, [*questions(suggestion, first), _figures(suggestion, first, given), guards.left_running(event, "settle") if outcome in LEAVES_IT else None])
     result = {"event_id": str(event.pk) if event else None}
     t = suggestion.type
     if t in (T.NOTICE_NEEDED, T.LATE_ANSWER_NOTICE):
@@ -491,6 +520,8 @@ def dismiss(actor, suggestion, reason, done_on=None):
     suggestion.dismiss_reason, suggestion.done_on = reason, done_on
     turned_down = {T.NOTICE_NEEDED: "notice_not_needed", T.RFI_NEEDED: "first_step_not_needed"}.get(suggestion.type)
     if turned_down and suggestion.event and reason != "already_done":
+        if turned_down == "notice_not_needed":
+            confirm.ask(actor, suggestion.event, [guards.left_running(suggestion.event, "no-notice")])
         # The plain step says the same thing, so it goes too. "Ask me again" on the event brings it back.
         setattr(suggestion.event, turned_down, True)
         suggestion.event.save(update_fields=[turned_down, "updated_at"])

@@ -87,6 +87,9 @@ class Item(ProjectOwnedModel):
     references = ArrayField(models.CharField(max_length=100), default=list, blank=True)
     # Why the email looks like phishing, when it does. Shown as a warning wherever the email appears.
     suspicious_reason = models.TextField(blank=True)
+    # Words that seem written to the AI. It waits until a person has looked (records/held.py).
+    held_for = models.CharField(max_length=200, blank=True)
+    looked_at = models.DateTimeField(null=True, blank=True)
     # Set when an unfiled item is moved to the Bin. Kept, so a synced email isn't imported again.
     binned_at = models.DateTimeField(null=True, blank=True)
     binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

@@ -104,9 +104,15 @@ class ItemSerializer(serializers.ModelSerializer):
         model = Item
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
-            "not_relevant", "events", "files", "suspicious_reason", "references", "private", "owner", "mine",
+            "not_relevant", "events", "files", "suspicious_reason", "held", "references", "private", "owner", "mine",
             "duplicate", "duplicate_of", "project_id", "project_name",
         ]
+
+    held = serializers.SerializerMethodField()
+
+    def get_held(self, item):
+        """The words that seem written to the AI, until someone has looked at it."""
+        return item.held_for if item.held_for and item.looked_at is None else ""
 
     duplicate = serializers.SerializerMethodField()
     duplicate_of = serializers.SerializerMethodField()
