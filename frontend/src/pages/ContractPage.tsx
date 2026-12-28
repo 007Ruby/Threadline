@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useContractText } from "../api/queries";
+import { useContract, useContractText } from "../api/queries";
 import type { ContractChunkText } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { findQuote } from "../data/quote";
+import { CheckUpload, UploadButton } from "./contract/ContractUpload";
 
 const HIGHLIGHT_MS = 2000;
 
@@ -28,6 +29,7 @@ function ClauseText({ chunk, quote, flashing }: { chunk: ContractChunkText; quot
 export function ContractPage() {
   const project = useProject();
   const contract = useContractText(project.id);
+  const about = useContract(project.id);
   const [params] = useSearchParams();
   const target = params.get("chunk");
   const quote = params.get("quote");
@@ -45,7 +47,19 @@ export function ContractPage() {
   if (contract.isPending) return <Loading />;
   if (contract.isError) return <Failed error={contract.error} />;
   const parts = contract.data.parts;
-  if (parts.length === 0) return <p className="quiet">No contract has been added to this project yet.</p>;
+  const check = about.data?.to_check;
+  const manages = about.data?.can_manage ?? false;
+  if (parts.length === 0) {
+    return (
+      <div className="page record-page">
+        <header className="record-header">
+          <h1>Contract</h1>
+          <p className="purpose">{manages ? "Upload it as a PDF or Word file, and Threadline reads its clauses and dates. Scanned copies can't be read yet." : "No contract has been added to this project yet. A project manager can upload it."}</p>
+        </header>
+        {check ? <CheckUpload check={check} /> : manages && <div className="row"><UploadButton label="Upload the contract" main /></div>}
+      </div>
+    );
+  }
 
   return (
     <div className="contract-page">
@@ -56,7 +70,8 @@ export function ContractPage() {
         ))}
       </nav>
       <article className="contract-text">
-        <h1>Contract</h1>
+        <div className="section-head"><h1>Contract</h1>{manages && !check && <div className="row"><UploadButton label="Upload a new version" /></div>}</div>
+        {check && <CheckUpload check={check} />}
         <p><Link to="/settings?tab=contract-dates">Dates read from this contract, and reading it again</Link></p>
         {parts.map((part) => (
           <section key={part.id ?? part.name} id={`part-${part.id}`} aria-label={part.name}>
