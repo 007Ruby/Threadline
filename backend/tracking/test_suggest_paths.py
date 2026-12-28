@@ -10,7 +10,7 @@ from projects.models import MailboxConnection, ProjectMembership
 from records import services
 from records.models import AISuggestion, EmailDetail, Item
 from tracking import disputes, issues, milestones, sending, suggestions, variations, whats_next
-from tracking.models import DisputeRoute, SentRecord
+from tracking.models import SentRecord
 from tracking.suggest_ai import suggest_for_event
 
 TODAY = date(2026, 12, 26)
@@ -173,16 +173,17 @@ def test_a_rejected_claim_and_a_request_for_more(claim, user, email):
     assert disputes.dates(claim)["rejected"] == date(2026, 12, 24)
 
 
-def test_a_dispute_moves_one_step_at_a_time(claim, user, email):
-    DisputeRoute.objects.create(project=claim.project, steps=["notice", "decision", "final"], decider="board", final="arbitration", confirmed_by=user)
-    disputes.start(user, claim_sent(user, claim), date(2026, 12, 20))
+def test_a_dispute_is_suggested_once_the_claim_is_out(claim, user, email):
     email(claim.event, "We refer this dispute to the board.", sent=True)
-    assert ask(claim.event, "We refer this dispute", "dispute_step", issue="S1", step="decided")[0] == []
-    (card,), _ = ask(claim.event, "We refer this dispute", "dispute_step", issue="S1", step="raised")
-    assert suggestions.card(card, user)["title"] == "Is this you raising the dispute?"
-    assert "dispute" not in {s["kind"] for s in whats_next.for_event(claim.event, user)["items"]}
+    assert ask(claim.event, "We refer this dispute", "in_dispute", issue="S1")[0] == []  # Nothing has been claimed yet.
+    disputes.reject(user, claim_sent(user, claim), date(2026, 12, 20))
+    (card,), _ = ask(claim.event, "We refer this dispute", "in_dispute", issue="S1")
+    assert suggestions.card(card, user)["title"] == "Is this claim now in dispute?"
+    assert "rejected" not in {s["kind"] for s in whats_next.for_event(claim.event, user)["items"]}  # The question answers it.
     suggestions.accept(user, card)
-    assert disputes.stage(claim) == "decision"
+    claim.refresh_from_db()
+    assert disputes.stage(claim) == "in_dispute"
+    assert ask(claim.event, "We refer this dispute", "in_dispute", issue="S1")[0] == []  # Never asked twice.
 
 
 def test_settling_says_how_it_ended(claim, user, email):
@@ -190,7 +191,7 @@ def test_settling_says_how_it_ended(claim, user, email):
     (card,), _ = ask(claim.event, "We withdraw our claim", "settled_check", issue="S1", outcome="dropped")
     assert card.ai_values == {"outcome": "dropped"}
     card.delete()
-    assert ask(claim.event, "We withdraw our claim", "settled_check", issue="S1", outcome="dispute_ended")[0] == []
+    assert ask(claim.event, "We withdraw our claim", "settled_check", issue="S1", outcome="dispute_settled")[0] == []
 
 
 def test_the_day_you_became_aware_can_be_corrected_before_any_notice(project, user, email):

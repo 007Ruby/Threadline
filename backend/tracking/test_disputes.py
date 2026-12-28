@@ -1,4 +1,4 @@
-"""A rejected claim can be disputed by the steps this contract sets, and every date follows what's on the trail."""
+"""In dispute is a state: it starts after a rejection, ends when someone says how, and nothing inside it is followed."""
 from datetime import date, timedelta
 
 import pytest
@@ -9,9 +9,9 @@ from projects.models import ProjectMembership
 from records import services
 from records.models import Deadline
 from tracking import disputes, issues, milestones, sending
-from tracking.models import ContractDate, DisputeRoute, Issue
+from tracking.models import ContractDate, Issue
 
-REJECTED, RAISED = date(2026, 11, 20), date(2026, 11, 25)
+REJECTED, DISPUTED = date(2026, 11, 20), date(2026, 11, 25)
 
 
 @pytest.fixture
@@ -22,10 +22,6 @@ def claimed(project, user):
     sending.mark_sent(user, project, kind="notice", title="Notice", sent_on=date(2026, 9, 25), event=event)
     sending.mark_sent(user, project, kind="claim", title="Claim", sent_on=date(2026, 10, 30), event=event)
     return Issue.objects.get(event=event)
-
-
-def route(issue, *steps, decider="", final="arbitration"):
-    DisputeRoute.objects.update_or_create(project=issue.project, defaults={"steps": list(steps), "decider": decider, "final": final, "confirmed_by": issue.started_by})
 
 
 def period(issue, rule, days, start):
@@ -45,91 +41,71 @@ def open_due(issue):
 def test_a_rejection_asks_what_now_and_a_dispute_is_a_choice(claimed, user):
     period(claimed, "engineer_reply", 42, "claim_received")
     issues.ensure_due_dates(claimed, user)
-    assert open_due(claimed) == [("engineer_reply", date(2026, 12, 11))]
     act(user, claimed, "reject", on_date=str(REJECTED))
     assert disputes.stage(claimed) == "rejected" and not claimed.rejection_disputed and open_due(claimed) == []
-    act(user, claimed, "dispute")
-    assert disputes.stage(claimed) == "raise" and disputes.dates(claimed)["rejected"] == REJECTED
+    act(user, claimed, "dispute", on_date=str(DISPUTED), note="With our lawyers.")
+    assert disputes.stage(claimed) == "in_dispute" and disputes.dates(claimed) == {"rejected": REJECTED, "in_dispute": DISPUTED}
+    assert claimed.dispute_note == "With our lawyers."
     act(user, claimed, "undispute")
-    assert disputes.stage(claimed) == "rejected"
+    assert disputes.stage(claimed) == "rejected" and claimed.dispute_note == ""
 
 
-def test_a_dispute_board_then_talks_then_arbitration(claimed, user):
-    route(claimed, "decision", "talks", "final", decider="board")
-    period(claimed, "dispute_decision", 84, "dispute_raised")
-    period(claimed, "dispute_objection", 28, "dispute_decided")
-    period(claimed, "dispute_talks", 56, "dispute_objected")
-    act(user, claimed, "dispute", on_date=str(REJECTED))
-    act(user, claimed, "dispute-step", step="raised", on_date=str(RAISED))
-    assert disputes.stage(claimed) == "decision" and open_due(claimed) == [("dispute_decision", RAISED + timedelta(days=84))]
-    act(user, claimed, "dispute-step", step="decided", on_date="2027-01-10")
-    assert disputes.stage(claimed) == "object" and open_due(claimed) == [("dispute_objection", date(2027, 2, 7))]
-    act(user, claimed, "dispute-step", step="objected", on_date=str(timezone.localdate()))
-    assert disputes.stage(claimed) == "talks" and disputes.talks_end(claimed) == timezone.localdate() + timedelta(days=56) and open_due(claimed) == []
-    act(user, claimed, "dispute-step", step="final", on_date=str(timezone.localdate()))
-    assert disputes.stage(claimed) == "result"
-
-
-def test_a_contract_with_no_board_goes_from_talks_to_arbitration(claimed, user):
-    route(claimed, "notice", "talks", "final")
-    period(claimed, "dispute_talks", 30, "dispute_raised")
-    act(user, claimed, "dispute", on_date=str(REJECTED))
-    today = timezone.localdate()
-    act(user, claimed, "dispute-step", step="raised", on_date=str(today - timedelta(days=30)))
-    assert disputes.stage(claimed) == "talks"
-    act(user, claimed, "dispute-step", step="raised", on_date=str(today - timedelta(days=31)))
-    assert disputes.stage(claimed) == "final"  # The time for talks is over.
-
-
-def test_nothing_is_assumed_until_someone_says_what_the_contract_sets(claimed, user):
-    act(user, claimed, "dispute", on_date=str(REJECTED))
-    act(user, claimed, "dispute-step", step="raised", on_date=str(RAISED))
-    assert disputes.stage(claimed) == "unknown" and open_due(claimed) == []
-
-
-def test_correcting_or_undoing_a_step_moves_its_dates(claimed, user):
-    route(claimed, "decision", decider="engineer")
+def test_the_last_day_to_challenge_is_the_only_date_kept(claimed, user):
     period(claimed, "dispute_raise", 28, "claim_rejected")
-    period(claimed, "dispute_decision", 42, "dispute_raised")
-    act(user, claimed, "dispute", on_date=str(REJECTED))
+    act(user, claimed, "reject", on_date=str(REJECTED))
     assert open_due(claimed) == [("dispute_raise", REJECTED + timedelta(days=28))]
-    act(user, claimed, "dispute-step", step="raised", on_date=str(RAISED))
-    milestones.correct(user, milestones.current(claimed.event, "dispute_raised"), RAISED + timedelta(days=2))
-    assert open_due(claimed) == [("dispute_decision", RAISED + timedelta(days=44))]
-    milestones.undo(user, milestones.current(claimed.event, "dispute_raised"))
+    act(user, claimed, "dispute", on_date=str(DISPUTED))
+    assert open_due(claimed) == []
+    act(user, claimed, "undispute")
     assert open_due(claimed) == [("dispute_raise", REJECTED + timedelta(days=28))]
+
+
+def test_no_date_is_made_up_when_the_contract_sets_none(claimed, user):
+    act(user, claimed, "reject", on_date=str(REJECTED))
+    assert open_due(claimed) == []
+
+
+def test_correcting_or_undoing_the_trail_moves_the_state(claimed, user):
+    act(user, claimed, "dispute", on_date=str(DISPUTED), rejected_on=str(REJECTED))
+    milestones.undo(user, milestones.current(claimed.event, "in_dispute"))
+    claimed.refresh_from_db()
+    assert disputes.stage(claimed) == "rejected"
+    act(user, claimed, "dispute", on_date=str(DISPUTED))
     milestones.undo(user, milestones.current(claimed.event, "claim_rejected"))
     claimed.refresh_from_db()
-    assert disputes.stage(claimed) is None and not claimed.rejection_disputed and open_due(claimed) == []
+    assert disputes.stage(claimed) is None and not claimed.rejection_disputed
 
 
-def test_a_period_accepted_later_brings_its_date(claimed, user):
-    from tracking import contract_dates
-
-    route(claimed, "decision", decider="board")
-    act(user, claimed, "dispute", on_date=str(REJECTED))
-    act(user, claimed, "dispute-step", step="raised", on_date=str(RAISED))
-    assert open_due(claimed) == []
-    contract_dates.edit(user, claimed.project, "dispute_decision", {"state": "period", "period_days": 84, "counted_from": "dispute_raised"})
-    assert open_due(claimed) == [("dispute_decision", RAISED + timedelta(days=84))]
-
-
-def test_steps_are_recorded_in_an_order_that_makes_sense(claimed, user):
-    assert act(user, claimed, "dispute-step", step="raised", on_date=str(RAISED)).status_code == 400
-    act(user, claimed, "dispute", on_date=str(REJECTED))
-    assert act(user, claimed, "dispute-step", step="decided", on_date=str(RAISED)).status_code == 400
-    act(user, claimed, "dispute-step", step="raised", on_date=str(RAISED))
-    assert act(user, claimed, "dispute-step", step="decided", on_date=str(REJECTED)).status_code == 400
+def test_a_dispute_cant_start_before_the_rejection_or_the_claim(claimed, user, project):
+    act(user, claimed, "reject", on_date=str(REJECTED))
+    assert act(user, claimed, "dispute", on_date=str(REJECTED - timedelta(days=1))).status_code == 400
     assert act(user, claimed, "undispute").status_code == 400
+    bare = issues.start(user, services.create_event(user, project, title="Gate shut"), Issue.Kind.NOTICE)
+    assert act(user, bare, "dispute").status_code == 400
 
 
-def test_how_it_ended_is_kept_and_its_money_is_asked_for(claimed, user):
+@pytest.mark.parametrize("outcome", ["dispute_settled", "dispute_won", "dispute_lost", "dispute_dropped"])
+def test_someone_says_how_it_ended(claimed, user, outcome):
+    act(user, claimed, "dispute", on_date=str(DISPUTED), rejected_on=str(REJECTED))
+    act(user, claimed, "settle", outcome=outcome)
+    assert claimed.settled and disputes.stage(claimed) is None
+    act(user, claimed, "reopen")
+    assert disputes.stage(claimed) == "in_dispute"
+
+
+def test_what_was_won_is_asked_for(claimed, user):
     from tracking import payments
     from tracking.models import Payment
 
     month = Payment.objects.create(project=claimed.project, month=date(2026, 12, 1))
-    act(user, claimed, "dispute", on_date=str(REJECTED))
-    act(user, claimed, "settle", outcome="dispute_ended", agreed_days=9, agreed_amount="90000")
-    assert claimed.get_outcome_display() == "Dispute ended" and payments.agreed_to_ask_for(month) == [claimed]
-    act(user, claimed, "reopen")
-    assert disputes.stage(claimed) == "raise"
+    act(user, claimed, "dispute", on_date=str(DISPUTED), rejected_on=str(REJECTED))
+    act(user, claimed, "settle", outcome="dispute_won", agreed_days=9, agreed_amount="90000")
+    assert payments.agreed_to_ask_for(month) == [claimed]
+
+
+def test_the_events_list_says_in_dispute(claimed, user):
+    act(user, claimed, "dispute", on_date=str(DISPUTED), rejected_on=str(REJECTED))
+    [row] = api_client(user).get(f"/api/projects/{claimed.project_id}/events/").json()
+    assert row["where"] == "In dispute"
+    act(user, claimed, "settle", outcome="dispute_dropped", on_date=str(timezone.localdate()))
+    assert api_client(user).get(f"/api/projects/{claimed.project_id}/events/").json()[0]["where"] == ""
