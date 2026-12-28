@@ -117,7 +117,7 @@ export interface Target { on: string; days: number; basis: string; by: string }
 export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "in_dispute"
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "ai_failed" | "is_payment" | "is_variation" | "rejected" | "in_dispute"
     | "accepted" | "order" | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "not_variation" | "cancelled" | "in_payments";
   title: string;
   subject?: string;
@@ -665,6 +665,9 @@ export interface ContractDateClause {
   quote: string;
 }
 
+/** A clause to look at before accepting. days is null when it gives more than one number. */
+export interface ClauseToCheck extends ContractDateClause { days: number | null; basis: string }
+
 export interface ContractDateValues {
   state: ContractDateState | null;
   period_days: number | null;
@@ -686,8 +689,11 @@ export interface ContractDate extends ContractDateValues {
   can_target?: boolean;
   asked_by: string | null;
   asked_at: string | null;
-  suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null }) | null;
+  suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null; check?: { why: string; clauses: ClauseToCheck[] } | null }) | null;
 }
+
+/** How often the AI's answers failed a check, or it didn't answer. */
+export interface AiProblems { problems: { area: string; problem: string; count: number }[]; days: number }
 
 export interface ContractReading {
   // null: the contract hasn't been read. failed: the AI service didn't answer, or the reading was lost.
