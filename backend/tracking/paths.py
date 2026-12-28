@@ -27,7 +27,8 @@ GROUPS = {
         Path("Something else went wrong", "A new event of type Other, with a name for it", "ai", "inbox:new_event:other"),
         Path("A new problem, but the email doesn't show the cause", "A new event with the cause left for you to pick", "ai", "inbox:new_event:unclear"),
     ],
-    "The AI doesn't answer": [
+    "The AI can't or shouldn't read an email": [
+        Path("An email seems to be written to the AI", "Read it yourself first. The AI waits until you say it's fine", "code", "step:held"),
         Path("The AI service is down when an email arrives", "Say so on the event, try again by itself, and let you try again", "code", "step:ai_failed"),
     ],
     "Starting an event": [

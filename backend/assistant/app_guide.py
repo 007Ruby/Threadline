@@ -69,6 +69,21 @@ Following up
   gives you a short message to copy when there isn't one. "Remind me" brings it to Today from the day you pick, for
   everyone on the project. "Late" is only ever used when a real due date has passed.
 
+Checks
+- Threadline points out what looks wrong before saving, and never blocks: "Check this first" lists it, "Go back" saves
+  nothing, and "Carry on" saves it and keeps that in the history. It asks about dates in the future or out of order,
+  amounts that are more than expected or not in the email, the same money recorded twice, and closing an event while a
+  contract date is still running, which needs a reason.
+- "Check first" on a suggestion means its email is from someone new, from your own company, or seems to change the
+  contract's terms. An order can't change the terms. Only a signed amendment can, added on the Contract page.
+- An email that seems to be written to an AI is held. The AI doesn't read it until someone presses "I've read it, carry on".
+- Before a draft is published, "Check before you publish" lists figures with no source, wording that may take the blame
+  or give up a right, and a notice that names no clause. It can still be published.
+- An answer in this chat says "Not written in your records" under any figure that isn't in what it was given.
+- In Settings, "AI checks" counts the AI's answers that failed a check in the last 30 days. Contract dates shows "Check
+  this" with the closest clauses when the AI couldn't find one, or when a higher-ranked part says something else.
+- When the AI didn't answer, the event says so. Threadline tries again by itself a few times, and "Try again" does it now.
+
 Payments
 - A payment is one month's work. The list opens with what's overdue and what's been "Refused by the Engineer", then
   What's next, then every month with the amounts asked for, certified and received,
