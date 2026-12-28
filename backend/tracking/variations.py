@@ -4,40 +4,51 @@ Each step is something a person records or accepts, and any of them can be corre
 contract's own confirmed periods. Nothing here calls the AI.
 """
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
-from records.models import Event, ItemEventLink
+from records.models import Event
+from records.references import find_references
+from records.services import create_event, update_event
 from tracking import contract_dates, issues, payments
 from tracking.models import Issue, Milestone, Payment, SentRecord, Variation
 
 Answer = Variation.Answer
 CHANGEABLE = ("title", "reference", "description", "instructed_on")
+ON_THE_EVENT = ("title", "description")
 # What each rule usually counts from, for a contract date saved without saying.
 USUAL_START = {"verbal_confirmation": "instructed", "variation_price": "instructed", "variation_reply": "price_sent", "notice": "aware"}
 MAX_DAYS = 3650
+NUMBERED = ("EI-", "SI-", "VO-", "VOR-")  # How letters number a change.
 
 
 def price(variation):
     """The latest price and time sent for it, or None. An earlier one stays on the trail."""
-    return variation.file.sent_records.filter(kind=SentRecord.Kind.PRICE).order_by("-sent_on", "-created_at").first()
+    return variation.event.sent_records.filter(kind=SentRecord.Kind.PRICE).order_by("-sent_on", "-created_at").first()
 
 
 def confirmation(variation):
     """Your letter confirming what you were told to do, when there was no written instruction."""
-    return variation.file.sent_records.filter(kind=SentRecord.Kind.CONFIRMATION).order_by("-sent_on").first()
+    return variation.event.sent_records.filter(kind=SentRecord.Kind.CONFIRMATION).order_by("-sent_on").first()
 
 
-def claim_event(variation):
-    """The event linked to it, unless it's in the Bin."""
-    return variation.event if variation.event_id and variation.event.binned_at is None else None
+def of(event):
+    """The variation an event is, or None. One whose type was changed keeps its details, but isn't followed as one."""
+    if event.type != Event.Type.VARIATION:
+        return None
+    return Variation.objects.filter(event=event).select_related("event", "project", "asked_for_in").first()
+
+
+def notice(variation):
+    """The event's notice, open or settled, or None while there isn't one."""
+    return variation.event.issues.filter(kind=Issue.Kind.NOTICE).order_by("created_at").last()
 
 
 def claimed(variation):
-    """The linked event once it follows a notice. One that only holds an RFI protects nothing yet."""
-    event = claim_event(variation)
-    return event if event is not None and event.issues.filter(kind=Issue.Kind.NOTICE).exists() else None
+    """Whether what isn't agreed is being claimed, or already was. A notice on its own only keeps the right to."""
+    return variation.event.issues.filter(kind=Issue.Kind.NOTICE).filter(Q(wants_claim=True) | Q(detailed_claim__isnull=False)).exists()
 
 
 def starts(variation):
@@ -53,9 +64,9 @@ def explain(variation, rule):
 
 def stage(variation):
     """What it's waiting for. Steps can happen in any order, so each is judged on what's recorded, not the one before."""
-    if variation.closed_on:
+    if variation.event.status == Event.Status.CLOSED:
         return "closed"
-    if variation.answer == Answer.LESS and not variation.rest_accepted and claimed(variation) is None:
+    if variation.answer == Answer.LESS and not variation.rest_accepted and not claimed(variation):
         return "decide"
     if variation.answer:
         return "statement" if owed(variation) and variation.asked_for_in_id is None else "finish"
@@ -77,7 +88,7 @@ def status(variation):
     if current == "decide":
         return "Not agreed"
     if variation.answer == Answer.LESS and claimed(variation):
-        return "Not agreed, claimed in an event"
+        return "Not agreed, and claimed"
     return {
         "verbal": "Not in writing yet", "price": "Price not sent", "answer": "With the Engineer, to agree the price and time",
         "statement": "Agreed, to be paid with a month's work", "finish": "Agreed",
@@ -86,7 +97,8 @@ def status(variation):
 
 def unanswered_notice(variation):
     """Whether a notice may still be needed: nothing's agreed, and nobody said it costs no time or needs none."""
-    return not (variation.answer or variation.closed_on or variation.notice_not_needed or variation.asked_days == 0 or claimed(variation))
+    return not (variation.answer == Answer.AGREED or variation.rest_accepted or variation.event.status == Event.Status.CLOSED
+                or variation.notice_not_needed or variation.asked_days == 0 or notice(variation))
 
 
 # Recording ---------------------------------------------------------------------------------------------------------
@@ -105,9 +117,9 @@ def _amount(value, field):
 
 def _milestone(actor, variation, kinds, kind=None, on=None):
     """Put one milestone on the trail in place of any other of these kinds."""
-    Milestone.objects.filter(event=variation.file, kind__in=kinds, undone_at__isnull=True).update(undone_at=timezone.now())
+    Milestone.objects.filter(event=variation.event, kind__in=kinds, undone_at__isnull=True).update(undone_at=timezone.now())
     if kind and on:
-        Milestone.objects.create(project=variation.project, event=variation.file, kind=kind, on_date=on, added_by=actor)
+        Milestone.objects.create(project=variation.project, event=variation.event, kind=kind, on_date=on, added_by=actor)
 
 
 def _save(actor, variation, action, **details):
@@ -116,30 +128,45 @@ def _save(actor, variation, action, **details):
     return variation
 
 
-@transaction.atomic
-def add(actor, project, title, reference="", description="", instructed_on=None, in_writing=True):
-    """A new variation. One that was only said out loud is dated on the trail, as no email shows it."""
+def add(actor, project, title, description="", **change):
+    """A new event for a change to the work, with what's known about it."""
     title = str(title or "").strip()
     if not title:
         raise ValidationError({"title": "Give the change a short name."})
-    variation = Variation.objects.create(project=project, title=title[:300], reference=str(reference or "").strip()[:50],
-                                         description=str(description or "").strip(), instructed_on=instructed_on, in_writing=in_writing)
+    event = create_event(actor, project, title=title[:300], description=str(description or "").strip(), type=Event.Type.VARIATION, change=change)
+    return event.variation
+
+
+@transaction.atomic
+def attach(actor, event, reference="", instructed_on=None, in_writing=True):
+    """Start following an event as a variation, or pick up where it was left. One only said out loud is dated on the trail."""
+    existing = Variation.objects.filter(event=event).first()
+    if existing is not None:
+        return existing
+    named = [ref for ref in find_references(event.title) if ref.startswith(NUMBERED)]
+    variation = Variation.objects.create(
+        project=event.project, event=event, reference=(str(reference or "").strip() or (named[0] if named else ""))[:50],
+        instructed_on=instructed_on or event.occurred_on or issues.earliest_record_date(event), in_writing=in_writing,
+    )
     if not in_writing:
-        _milestone(actor, variation, ["instructed"], "instructed", instructed_on)
-    record_audit(actor, "variation.created", variation, company=project.company, in_writing=in_writing)
+        _milestone(actor, variation, ["instructed"], "instructed", variation.instructed_on)
+    record_audit(actor, "variation.created", variation, company=event.project.company, in_writing=in_writing)
     return variation
 
 
 @transaction.atomic
 def change(actor, variation, **fields):
     """Correct what it's called or when you were told. Due dates counted from that day follow."""
+    if not set(fields) <= set(CHANGEABLE):
+        raise ValidationError({"detail": "This can't be changed here."})
+    if not str(fields.get("title", variation.title)).strip():
+        raise ValidationError({"title": "Give the change a short name."})
+    words = {key: fields.pop(key) for key in ON_THE_EVENT if key in fields}
+    if words:
+        update_event(actor, variation.event, **words)
     before = {key: str(getattr(variation, key)) for key in fields}
     for key, value in fields.items():
-        if key not in CHANGEABLE:
-            raise ValidationError({key: "This can't be changed here."})
         setattr(variation, key, value)
-    if not variation.title.strip():
-        raise ValidationError({"title": "Give the change a short name."})
     if not variation.in_writing:
         _milestone(actor, variation, ["instructed"], "instructed", variation.instructed_on)
     return _save(actor, variation, "changed", before=before, after={key: str(getattr(variation, key)) for key in fields})
@@ -159,8 +186,8 @@ def keep(actor, variation, item):
     if item is None or item.owner_id != actor.pk:
         return
     here = [link.event for link in item.event_links.filter(unlinked_at__isnull=True).select_related("event").order_by("linked_at")]
-    if variation.file not in here:
-        services.file_item(actor, item, [*here, variation.file])
+    if variation.event not in here:
+        services.file_item(actor, item, [*here, variation.event])
 
 
 @transaction.atomic
@@ -170,7 +197,7 @@ def record_price(actor, variation, sent_on, amount=None, days=None, item=None, p
 
     keep(actor, variation, item)
     title = publication.title if publication else item.title if item else f"Price and time: {variation.title}"
-    sent = mark_sent(actor, variation.project, kind=SentRecord.Kind.PRICE, title=title, sent_on=sent_on, event=variation.file,
+    sent = mark_sent(actor, variation.project, kind=SentRecord.Kind.PRICE, title=title, sent_on=sent_on, event=variation.event,
                      item=item, publication=publication)
     variation.refresh_from_db()  # Marking it sent may have cleared an old answer.
     variation.asked_amount, variation.asked_days = _amount(amount, "amount"), _days(days, "days")
@@ -212,7 +239,24 @@ def record_answer(actor, variation, answer, answered_on, amount=None, days=None,
     if sent and sent.chase_on:
         sent.chase_on = None  # The reminder was for this answer.
         sent.save(update_fields=["chase_on", "updated_at"])
-    return _save(actor, variation, "answered", answer=answer, on=answered_on, amount=amount, days=days)
+    _save(actor, variation, "answered", answer=answer, on=answered_on, amount=amount, days=days)
+    return follow_notice(actor, variation)
+
+
+def follow_notice(actor, variation):
+    """Agreeing leaves nothing to claim, so the notice is settled with it. Taking the answer back opens it again."""
+    over = variation.answer == Answer.AGREED or (variation.answer == Answer.LESS and variation.rest_accepted)
+    issue, done = notice(variation), variation.settled_notice
+    if over and issue is not None and not issue.settled:
+        issues.settle(actor, issue, Issue.Outcome.CLAIM_AGREED if issue.detailed_claim_id else Issue.Outcome.NO_CLAIM_NEEDED, variation.answered_on)
+        variation.settled_notice = issue
+        variation.save(update_fields=["settled_notice", "updated_at"])
+    elif not over and done is not None:
+        if done.settled:
+            issues.reopen(actor, done)
+        variation.settled_notice = None
+        variation.save(update_fields=["settled_notice", "updated_at"])
+    return variation
 
 
 @transaction.atomic
@@ -222,14 +266,16 @@ def clear_answer(actor, variation):
         raise ValidationError({"detail": "Its money is already in a statement. Take it out of that statement first."})
     variation.answer, variation.answered_on, variation.agreed_amount, variation.agreed_days, variation.rest_accepted = "", None, None, None, False
     _milestone(actor, variation, ["variation_agreed", "variation_less"])
-    return _save(actor, variation, "answer_cleared")
+    _save(actor, variation, "answer_cleared")
+    return follow_notice(actor, variation)
 
 
 @transaction.atomic
 def accept_rest(actor, variation, accepted):
     """Take the Engineer's figures and claim no more, or take that back."""
     variation.rest_accepted = accepted
-    return _save(actor, variation, "rest_accepted", accepted=accepted)
+    _save(actor, variation, "rest_accepted", accepted=accepted)
+    return follow_notice(actor, variation)
 
 
 @transaction.atomic
@@ -240,16 +286,12 @@ def need_notice(actor, variation, needed):
 
 @transaction.atomic
 def claim(actor, variation):
-    """The event that protects or claims the rest, made on first use, with its notice as the next step."""
-    aware_on = variation.answered_on if variation.answer else variation.instructed_on
-    if claim_event(variation) is not None:
-        issues.start(actor, variation.event, Issue.Kind.NOTICE, aware_on=aware_on)  # Already there, or added to it.
-    else:
-        from tracking.linked_claims import open_claim
-
-        variation.event = open_claim(actor, variation.project, variation.file, title=f"{variation.title}: claim", description=variation.description, aware_on=aware_on)
-        _save(actor, variation, "claimed", event=variation.event_id)
-    return variation.event
+    """Claim what isn't agreed, on this event. It starts with the notice, unless that's already gone."""
+    issue = issues.start(actor, variation.event, Issue.Kind.NOTICE)
+    if not issue.wants_claim:
+        issues.decide_claim(actor, issue, True)
+    record_audit(actor, "variation.claimed", variation, issue=str(issue.pk))
+    return issue
 
 
 @transaction.atomic
@@ -264,23 +306,14 @@ def to_ask_for(payment):
     waiting = Payment.objects.filter(project=payment.project, closed_on__isnull=True).exclude(sent_records__kind=SentRecord.Kind.STATEMENT)
     if waiting.order_by("month").first() != payment:
         return []
-    return list(Variation.objects.filter(project=payment.project, asked_for_in__isnull=True, closed_on__isnull=True, agreed_amount__gt=0,
-                                         file__binned_at__isnull=True).exclude(answer="").order_by("answered_on"))
-
-
-@transaction.atomic
-def set_closed(actor, variation, closed):
-    """Nothing more to do, or there is after all. Everything recorded stays either way."""
-    variation.closed_by, variation.closed_on = (actor, timezone.localdate()) if closed else (None, None)
-    variation.file.status = Event.Status.CLOSED if closed else Event.Status.OPEN
-    variation.file.save(update_fields=["status", "updated_at"])
-    return _save(actor, variation, "closed" if closed else "reopened")
+    return list(Variation.objects.filter(project=payment.project, asked_for_in__isnull=True, agreed_amount__gt=0, event__status=Event.Status.OPEN,
+                                         event__type=Event.Type.VARIATION, event__binned_at__isnull=True).exclude(answer="").order_by("answered_on"))
 
 
 def on_sent(actor, sent):
     """A price sent after an answer you didn't accept starts the wait again."""
-    variation = sent.event.variation
-    if sent.kind == SentRecord.Kind.PRICE and variation.answer == Answer.LESS and variation.asked_for_in_id is None:
+    variation = of(sent.event)
+    if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.answer == Answer.LESS and variation.asked_for_in_id is None:
         clear_answer(actor, variation)
 
 
@@ -288,7 +321,7 @@ def on_sent(actor, sent):
 
 def for_filing(project):
     """Open variations, for choosing where an email belongs."""
-    return Variation.objects.filter(project=project, file__binned_at__isnull=True, closed_on__isnull=True).select_related("file").order_by("-created_at")
+    return Variation.objects.filter(project=project, event__type=Event.Type.VARIATION, event__binned_at__isnull=True, event__status=Event.Status.OPEN).select_related("event").order_by("-created_at")
 
 
 def figures(variation, amount, days):
@@ -301,31 +334,28 @@ def figures(variation, amount, days):
 
 def words(variation):
     """Everything recorded, in one plain paragraph, for the chatbot and the drafts."""
-    sent, event = price(variation), claimed(variation)
+    sent = price(variation)
     said = [f"{variation.reference + ': ' if variation.reference else ''}{variation.title}: {status(variation)}.",
             f"Instructed on {variation.instructed_on or 'a day not recorded'}, {'in writing' if variation.in_writing else 'verbally only'}."]
     if sent:
         said.append(f"Price sent on {sent.sent_on}, asking for {figures(variation, variation.asked_amount, variation.asked_days) or 'an amount not recorded'}.")
     if variation.answer:
         said.append(f"The Engineer answered on {variation.answered_on}, agreeing {figures(variation, variation.agreed_amount, variation.agreed_days) or 'nothing'}.")
-    if event:
-        said.append(f"What isn't agreed is followed in the event “{event.title}”.")
+    if claimed(variation):
+        said.append("What isn't agreed is being claimed.")
     if variation.asked_for_in_id:
         said.append(f"Its money is in the {variation.asked_for_in.title}.")
     return " ".join(said)
 
 
-def data(variation, full=False):
-    sent, event = price(variation), claim_event(variation)
-    result = {
-        "id": str(variation.pk), "title": variation.title, "reference": variation.reference, "description": variation.description, "file_id": str(variation.file_id),
-        "instructed_on": variation.instructed_on, "in_writing": variation.in_writing, "stage": stage(variation), "status": status(variation),
+def data(variation):
+    """What the event's page shows beside the event itself."""
+    sent = price(variation)
+    return {
+        "id": str(variation.pk), "reference": variation.reference, "instructed_on": variation.instructed_on, "in_writing": variation.in_writing,
+        "stage": stage(variation), "status": status(variation),
         "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if sent else None},
         "answer": variation.answer or None, "agreed": {"amount": variation.agreed_amount, "days": variation.agreed_days, "on": variation.answered_on},
-        "event": {"id": str(event.pk), "title": event.title} if event else None, "closed_on": variation.closed_on,
+        "rest_accepted": variation.rest_accepted, "notice_not_needed": variation.notice_not_needed, "claimed": claimed(variation),
         "payment": {"id": str(variation.asked_for_in_id), "month": f"{variation.asked_for_in.month:%B %Y}"} if variation.asked_for_in_id else None,
     }
-    if full:
-        result.update(rest_accepted=variation.rest_accepted, notice_not_needed=variation.notice_not_needed, binned=variation.file.binned_at is not None,
-                      records=ItemEventLink.objects.filter(event=variation.file, unlinked_at__isnull=True).count())
-    return result

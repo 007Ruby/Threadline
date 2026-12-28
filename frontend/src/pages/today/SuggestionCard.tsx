@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { projectPath, useProjectMutation, useVariation } from "../../api/queries";
+import { projectPath, useProjectMutation } from "../../api/queries";
 import type { Draft, SuggestionCard as Card } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
@@ -128,15 +128,11 @@ function PaymentForm({ card }: { card: Card }) {
 
 /** The same for a variation: your price, or what the Engineer said about it. */
 function VariationForm({ card }: { card: Card }) {
-  const project = useProject();
   const act = useAct(card);
-  const variationId = card.event?.variation_id ?? "";
-  // Agreeing starts from what was asked for, which is on the variation.
-  const asked = useVariation(project.id, variationId, card.type === "variation_answered").data?.asked;
   const start = { ...card.form!, unclear: card.form!.amount === null && (card.form!.days ?? null) === null };
   const props = { start, pending: act.isPending, error: act.error, onSave: (form: PriceSent) => act.mutate({ action: "accept", body: { form } }) };
   if (card.type === "variation_priced") return <PriceForm {...props} />;
-  return asked ? <AnswerForm {...props} asked={asked} /> : <p className="quiet">Opening the variation…</p>;
+  return <AnswerForm {...props} asked={card.form!.asked ?? {}} />;
 }
 
 const FOR_VARIATIONS = ["variation_priced", "variation_answered"];

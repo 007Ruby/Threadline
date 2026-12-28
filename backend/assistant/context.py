@@ -63,7 +63,6 @@ class ContextBuilder:
             self._contract(question),
             self._events_overview(),
             self._payments(),
-            self._variations(),
             self._event_records(question, attached_event_ids),
             self._inbox(),
             self._statements(),
@@ -119,7 +118,8 @@ class ContextBuilder:
             self.event_keys[event.pk] = key
             due = f", next due {event.next_due}" if event.next_due else ""
             dispute = "".join(f" {said}" for said in map(disputes.words, event.issues.filter(kind="notice", outcome="")) if said)
-            lines.append(f"[{key}] {event.title} ({event.get_status_display().lower()}, {event.item_count} records{due}){dispute}")
+            kind = f"{event.type_name or event.get_type_display()}, " if event.type else ""
+            lines.append(f"[{key}] {event.title} ({kind}{event.get_status_display().lower()}, {event.item_count} records{due}){dispute}{self._variation(event)}")
         return "<events>\n" + "\n".join(lines) + "\n</events>"
 
     def _payments(self):
@@ -139,19 +139,16 @@ class ContextBuilder:
             )
         return f"<payments>\nAmounts in {self.project.currency}.\n" + "\n".join(lines) + "\n</payments>" if lines else ""
 
-    def _variations(self):
-        """Each change to the work with what's recorded on it and its due dates, worked out by code."""
+    def _variation(self, event):
+        """What's recorded on a change to the work and its due dates, worked out by code. Empty for any other event."""
         from tracking import variations
-        from tracking.models import Variation
 
-        lines = []
-        for variation in Variation.objects.filter(project=self.project, file__binned_at__isnull=True).select_related("file", "event", "asked_for_in").order_by("-created_at"):
-            key = self._add("E", kind="event", label=variation.title, event_id=str(variation.file_id))
-            self.event_keys = {**getattr(self, "event_keys", {}), variation.file_id: key}
-            found = {name: variations.explain(variation, rule) for name, rule in (("price", "variation_price"), ("the Engineer's answer", "variation_reply"), ("notice", "notice"))}
-            due = ", ".join(f"{name} due {why['due']}" for name, why in found.items() if why)
-            lines.append(f"[{key}] {variations.words(variation)} {due or 'No due dates yet'}.")
-        return "<variations>\n" + "\n".join(lines) + "\n</variations>" if lines else ""
+        variation = variations.of(event)
+        if variation is None:
+            return ""
+        found = {name: variations.explain(variation, rule) for name, rule in (("price", "variation_price"), ("the Engineer's answer", "variation_reply"), ("notice", "notice"))}
+        due = ", ".join(f"{name} due {why['due']}" for name, why in found.items() if why)
+        return f" {variations.words(variation)} {due or 'No due dates yet'}."
 
     def _event_records(self, question, attached_event_ids):
         attached = list(Event.objects.filter(project=self.project, pk__in=list(attached_event_ids), binned_at__isnull=True))

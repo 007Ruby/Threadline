@@ -30,7 +30,7 @@ def test_its_reference_is_enough_without_the_ai(project, user, mailbox):
     variation = variations.add(user, project, "Podium waterproofing", reference="EI 44")
     item = email(mailbox, "Comments on EI-044")
     suggestion = AISuggestion.objects.get(item=item, status="pending")
-    assert suggestion.event == variation.file and suggestion.reason == "It mentions EI 44, which is this variation."
+    assert suggestion.event == variation.event and suggestion.reason == "It mentions EI 44, which is this variation."
 
 
 def test_a_reference_on_two_variations_is_left_to_the_ai(project, user, mailbox):
@@ -42,10 +42,10 @@ def test_a_reference_on_two_variations_is_left_to_the_ai(project, user, mailbox)
 def test_the_ai_can_name_a_variation_and_reads_what_is_recorded(project, user, mailbox):
     variation = variations.add(user, project, "Podium waterproofing", instructed_on=date(2026, 12, 14))
     item = email(mailbox, "The podium membrane")
-    ai = Script({"decision": "existing_event", "events": ["V1"], "reason": "It answers the price for V1."})
+    ai = Script({"decision": "existing_event", "events": ["E1"], "reason": "It answers the price for E1."})
     found = suggest_placement(item, ai)
-    assert found.event == variation.file and found.reason == 'It answers the price for "Podium waterproofing".'
-    assert "[V1] Podium waterproofing: Price not sent." in ai.prompts[0]
+    assert found.event == variation.event and found.reason == 'It answers the price for "Podium waterproofing".'
+    assert "[E1] Podium waterproofing: no description Podium waterproofing: Price not sent." in ai.prompts[0]
 
 
 def test_a_new_change_is_suggested_as_a_variation_for_a_person_to_confirm(project, user, mailbox):
@@ -60,8 +60,8 @@ def test_filing_under_it_counts_as_following_the_suggestion(project, user, mailb
     item = email(mailbox, "Replace the lobby stone")
     suggestion = suggest_placement(item, Script({"decision": "new_variation", "title": "Lobby stone", "reason": "A change."}))
     client, base = api_client(user), f"/api/projects/{project.pk}/"
-    made = client.post(base + "variations/", {"title": "Lobby stone", "suggestion_id": str(suggestion.pk)}, format="json").json()
-    assert client.post(base + f"items/{item.pk}/link/", {"event_ids": [made["file_id"]]}, format="json").status_code == 200
+    made = client.post(base + "events/", {"title": "Lobby stone", "type": "variation", "suggestion_id": str(suggestion.pk)}, format="json").json()
+    assert client.post(base + f"items/{item.pk}/link/", {"event_ids": [made["id"]]}, format="json").status_code == 200
     suggestion.refresh_from_db()
     assert suggestion.status == "accepted"
-    assert [row["title"] for row in client.get(base + f"variations/{made['id']}/").json()["timeline"]] == ["Replace the lobby stone"]
+    assert [row["title"] for row in client.get(base + f"events/{made['id']}/").json()["timeline"]] == ["Replace the lobby stone"]

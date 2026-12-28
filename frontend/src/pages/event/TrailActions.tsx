@@ -16,8 +16,8 @@ export const DOCUMENT_KINDS: Record<string, string> = {
 export const PAYMENT_DOCUMENTS: Record<string, string> = {
   statement: "Statement", invoice: "Tax invoice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
 };
-/** The same for a variation. Its notice and claim are on the event that claims for it. */
-export const VARIATION_DOCUMENTS: Record<string, string> = { price: "Your price and time", confirmation: "Your confirmation of what you were told", rfi: "RFI", response: "Follow-up" };
+/** A variation has two more of its own. */
+export const VARIATION_DOCUMENTS: Record<string, string> = { ...DOCUMENT_KINDS, price: "Your price and time", confirmation: "Your confirmation of what you were told" };
 const METHODS: Record<string, string> = { email: "Email", letter: "Letter", hand: "By hand", portal: "Project portal", other: "Other" };
 export const EVENT_MILESTONES: Record<string, string> = {
   became_aware: "Became aware", effects_ended: "Effects ended", rfi_answered: "RFI answered", claim_agreed: "Claim agreed",

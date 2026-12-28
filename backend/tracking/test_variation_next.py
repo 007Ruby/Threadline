@@ -4,9 +4,9 @@ from datetime import date, timedelta
 import pytest
 from django.utils import timezone
 
-from tracking import payments, variations, whats_next
+from tracking import issues, payments, variations, whats_next
 from tracking.models import ContractDate, Payment
-from tracking.variation_next import for_variation, for_variations
+from tracking.today import today_for
 
 TODAY = date(2026, 12, 26)
 
@@ -30,7 +30,7 @@ def variation(project, user, rules):
 
 def steps(variation, user):
     variation.refresh_from_db()
-    return {step["kind"]: step for step in for_variation(variation, user)["items"]}
+    return {step["kind"]: step for step in whats_next.for_event(variation.event, user)["items"]}
 
 
 def test_a_verbal_instruction_is_confirmed_in_the_contracts_time(project, user, rules):
@@ -53,7 +53,7 @@ def test_unanswered_time_is_protected_by_a_notice(variation, user):
     assert found["protect"]["title"] == "Protect your right to the 6 extra days" and found["protect"]["due_date"] == date(2027, 1, 11)
     assert found["reply"]["waiting"] and found["reply"]["holder"] == "engineer" and "You asked for AED 90,000 and 6 days." in found["reply"]["text"]
     assert list(found)[0] == "protect"
-    variations.claim(user, variation)
+    issues.start(user, variation.event, "notice")
     assert "protect" not in steps(variation, user)
 
 
@@ -99,16 +99,17 @@ def test_agreed_money_is_offered_on_the_next_statement(variation, user, project)
     [step] = [s for s in whats_next.for_payment(december, user)["items"] if s["kind"] == "variation"]
     assert step["title"] == "Include the AED 90,000 agreed for “Podium waterproofing”?" and step["variation"]["id"] == str(variation.pk)
     variations.ask_for(user, december, variation, True)
-    assert "finish" in steps(variation, user)
+    assert steps(variation, user)["close"]["title"] == "Close this event?"
     assert not any(s["kind"] == "variation" for s in whats_next.for_payment(december, user)["items"])
     assert payments.stage(december) == "statement_due"
 
 
-def test_the_list_leaves_out_what_is_only_waiting(variation, user, project):
+def test_today_leaves_out_what_is_only_waiting(variation, user, project):
     variations.record_price(user, variation, date(2026, 12, 18), "90000", 0)
-    assert for_variations(project, user) == []
+    here = lambda: [row for row in today_for(project, user)["items"] if "event" in row]  # noqa: E731
+    assert here() == []
     sent = variations.price(variation)
     sent.chase_on = TODAY - timedelta(days=1)
     sent.save()
-    [step] = for_variations(project, user)
-    assert step["title"] == "Follow up on your price?" and step["variation"]["title"] == "Podium waterproofing" and step["more"] == 0
+    [row] = here()
+    assert row["title"] == "Follow up on your price?" and row["event"]["title"] == "Podium waterproofing" and row["more"] == 0

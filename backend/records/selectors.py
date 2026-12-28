@@ -219,7 +219,7 @@ def event_references(event, user):
 
 
 def bin_contents(project, user):
-    """Binned events and variations with how many records the person can see in them, and their own binned items, newest first."""
+    """Binned events with how many records the person can see in them, and their own binned items, newest first."""
     from tracking.homes import reference  # Imported here: tracking builds on records.
 
     seen = Q(item_links__unlinked_at__isnull=True) & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
@@ -307,7 +307,7 @@ def calendar_month(project, year, month, user):
         )
     for variation, step, why_date in variation_next.dates(project, user, first, last):
         day(step["due_date"])["entries"].append(
-            {"id": step["id"], "kind": "due", "label": f"Due: {step['short']}", "event_id": None, "variation_id": str(variation.pk), "why": why_date}
+            {"id": step["id"], "kind": "due", "label": f"Due: {step['short']}", "event_id": str(variation.event_id), "why": why_date}
         )
     for event in Event.objects.filter(project=project, binned_at__isnull=True, occurred_on__range=(first, last)):
         day(event.occurred_on)["entries"].append(

@@ -48,14 +48,26 @@ def _apply(entity, fields):
 
 
 @transaction.atomic
-def create_event(actor, project, from_suggestion=None, **fields):
+def create_event(actor, project, from_suggestion=None, change=None, **fields):
+    """change is what's known about a variation: its reference, instructed_on and in_writing."""
+    if fields.get("type") != Event.Type.OTHER:
+        fields["type_name"] = ""  # Only Other has a name of its own.
     event = Event.objects.create(project=project, **fields)
     if from_suggestion is not None:
         # Remember which event the suggestion became, so filing the email under it counts as agreeing.
         from_suggestion.event = event
         from_suggestion.save(update_fields=["event"])
     record_audit(actor, "event.created", event, from_suggestion=str(from_suggestion.pk) if from_suggestion else None)
+    _follow_change(actor, event, change)
     return event
+
+
+def _follow_change(actor, event, change=None):
+    """A variation has a price, an answer and a payment to follow. They're added once, and kept whatever happens to the type."""
+    if event.type == Event.Type.VARIATION:
+        from tracking import variations  # Imported here: tracking builds on records.
+
+        variations.attach(actor, event, **(change or {}))
 
 
 @transaction.atomic
@@ -110,9 +122,12 @@ def restore_item(actor, item):
 
 @transaction.atomic
 def update_event(actor, event, **fields):
+    if "type" in fields and fields["type"] != Event.Type.OTHER:
+        fields["type_name"] = ""  # Only Other has a name of its own, so the history shows it going.
     changes = _apply(event, fields)
     event.save()
     record_audit(actor, "event.updated", event, **changes)
+    _follow_change(actor, event)
     return event
 
 

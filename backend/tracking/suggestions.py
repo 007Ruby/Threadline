@@ -84,7 +84,8 @@ def _change_form(suggestion, item):
     from tracking.reading import read_change
 
     found = read_change(item, answering=suggestion.type == T.VARIATION_ANSWERED)
-    return {"on": item.occurred_at.date().isoformat(), "lines": [], **found}
+    variation = suggestion.event.variation  # Agreeing starts from what was asked for.
+    return {"on": item.occurred_at.date().isoformat(), "lines": [], "asked": {"amount": variation.asked_amount, "days": variation.asked_days}, **found}
 
 
 def values(suggestion):

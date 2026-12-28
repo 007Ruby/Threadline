@@ -30,7 +30,7 @@ EXTRA_EVENTS = [
     "South laydown area not handed over (practice)", "Gate 4 detour, claim agreed (practice)",
     "Crane exclusion zone near the school, in dispute (practice)",
     "Road closed for utility works, claim rejected (practice)",
-    "Balcony screens: claim",  # Opened from its variation, in practice_variations.py.
+    *practice_variations.TITLES,
 ]
 
 # The practice contract's own words, for the periods it sets.

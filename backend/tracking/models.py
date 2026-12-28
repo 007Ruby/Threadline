@@ -236,18 +236,20 @@ class PaymentReceipt(ProjectOwnedModel):
 
 
 class Variation(ProjectOwnedModel):
-    """A change to the work: what was instructed, what was asked for it, and what the Engineer agreed.
+    """What an event of type Variation adds: what was instructed, what was asked for it, and what the Engineer agreed.
 
-    Its stage is worked out from what's recorded, never typed. When the two sides don't agree, the rest is claimed in
-    an event of its own, linked both ways. The money agreed is asked for in a monthly statement, so Payments tracks it.
+    The event has everything else, so its notice, its claim and any dispute are on the same trail. Its stage is worked
+    out from what's recorded, never typed. Money agreed is asked for in a monthly statement, so Payments tracks it.
     """
+
+    company_parent = "event"
 
     class Answer(models.TextChoices):
         AGREED = "agreed", "Agreed"
         LESS = "less", "Not agreed"
 
-    title = models.CharField(max_length=300)
-    description = models.TextField(blank=True)
+    # Kept if the event's type changes, so changing it back loses nothing.
+    event = models.OneToOneField("records.Event", on_delete=models.CASCADE, related_name="variation")
     reference = models.CharField(max_length=50, blank=True)  # Such as "EI-044", as the correspondence calls it.
     instructed_on = models.DateField(null=True, blank=True)
     # False until there's a written instruction. Many contracts want one, or your confirmation of what was said.
@@ -260,36 +262,22 @@ class Variation(ProjectOwnedModel):
     answered_on = models.DateField(null=True, blank=True)
     agreed_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     agreed_days = models.PositiveIntegerField(null=True, blank=True)
-    # A person decided to take the Engineer's figures. Claiming the rest is shown by the event instead.
+    # A person decided to take the Engineer's figures.
     rest_accepted = models.BooleanField(default=False)
     # A person said this change needs no notice.
     notice_not_needed = models.BooleanField(default=False)
+    # The notice that agreeing settled, so taking the answer back opens it again.
+    settled_notice = models.ForeignKey("Issue", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # The payment whose statement asked for what was agreed.
     asked_for_in = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="variations")
-    # Where its emails and drafts live. Made with the variation, and never listed as an event.
-    file = models.OneToOneField("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="variation")
-    # The event that protects or claims what wasn't agreed. See tracking/linked_claims.py.
-    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
-    closed_on = models.DateField(null=True, blank=True)
+
+    @property
+    def title(self):
+        return self.event.title
 
     def save(self, *args, **kwargs):
-        """The file carries the same title and description, as filing, search and drafting read them there."""
-        from records.models import Event
-
-        if self.file_id is None:
-            self.file = Event.files.create(project_id=self.project_id, title=self.title, description=self.description, is_variation=True)
-        elif (self.file.title, self.file.description) != (self.title, self.description):
-            self.file.title, self.file.description = self.title, self.description
-            self.file.save(update_fields=["title", "description", "updated_at"])
+        self.project_id = self.event.project_id
         super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        file = self.file
-        result = super().delete(*args, **kwargs)
-        if file is not None:
-            file.delete()
-        return result
 
 
 class SentRecord(ProjectOwnedModel):

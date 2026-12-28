@@ -13,16 +13,16 @@ from core.models import CompanyOwnedModel, CompanyQuerySet, ProjectOwnedModel
 
 
 class EventManager(models.Manager.from_queryset(CompanyQuerySet)):
-    """Events people see and manage. A payment's or variation's file is left out, so it never turns up in a list of events."""
+    """Events people see and manage. A payment's file is left out, so it never turns up in a list of events."""
 
     def get_queryset(self):
-        return super().get_queryset().filter(is_payment=False, is_variation=False)
+        return super().get_queryset().filter(is_payment=False)
 
 
 class Event(ProjectOwnedModel):
-    """An issue with its records, or a file: the place a payment or a variation keeps its emails.
+    """Something that happened on the project with its records, or a file: the place a payment keeps its emails.
 
-    A file uses the same links, privacy, drafting and trail as an event, but it isn't one: "objects" leaves it out.
+    A variation is an event too. What was asked for and agreed is beside it, in tracking.models.Variation. A file uses the same links, privacy, drafting and trail as an event, but it isn't one: "objects" leaves it out.
     "files" has them all, for the few places that work with any of them, such as filing an email.
     """
 
@@ -30,14 +30,24 @@ class Event(ProjectOwnedModel):
         OPEN = "open", "Open"
         CLOSED = "closed", "Closed"
 
+    class Type(models.TextChoices):
+        """What caused it, not what it led to. A find on site that closes an area is still Site conditions."""
+
+        VARIATION = "variation", "Variation"
+        ACCESS_DELAY = "access_delay", "Access delay"
+        INFORMATION_DELAY = "information_delay", "Information delay"
+        SITE_CONDITIONS = "site_conditions", "Site conditions"
+        OTHER = "other", "Other"
+
     title = models.CharField(max_length=300)
     description = models.TextField(blank=True)
+    # Empty on a payment's file. An event has one type, which can be changed without touching its records.
+    type = models.CharField(max_length=20, choices=Type.choices, blank=True)
+    type_name = models.CharField(max_length=60, blank=True)  # What the person calls it, when it's Other.
     occurred_on = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     # True for a payment's file. Its payment is event.payment (see tracking.models.Payment.file).
     is_payment = models.BooleanField(default=False)
-    # True for a variation's file. Its variation is event.variation (see tracking.models.Variation.file).
-    is_variation = models.BooleanField(default=False)
     # Set when a person says an event that reads like a payment or a variation really is an event. See tracking/moving.py.
     stays_event = models.BooleanField(default=False)
     # Meaning-search vector of the title, description and item titles. See records/event_search.py.

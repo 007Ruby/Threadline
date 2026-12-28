@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { projectPath, useEvent, useProjectMutation } from "../api/queries";
 import { HoldButton } from "../app/HoldButton";
@@ -7,12 +8,15 @@ import { References } from "../app/References";
 import { Failed, Loading } from "../app/Status";
 import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
-import { Documents, WriteButtons } from "./event/EventDrafts";
+import { Documents, VARIATION_WRITES, WriteButtons } from "./event/EventDrafts";
 import { EventNext } from "./event/EventNext";
-import { AddDueDateForm, AddMilestoneForm, AddNoteForm, DOCUMENT_KINDS, MarkSentForm } from "./event/TrailActions";
+import { AddDueDateForm, AddMilestoneForm, AddNoteForm, DOCUMENT_KINDS, MarkSentForm, VARIATION_DOCUMENTS } from "./event/TrailActions";
+import { useMoney } from "./payments/money";
 import { AddPanel } from "./trail/AddPanel";
 import { homeLink } from "./sources/links";
 import { Trail } from "./trail/Trail";
+import { correctionFor, DetailsChange, type ChangeEvent } from "./variations/Corrections";
+import { changeSentence } from "./variations/figures";
 
 /** One event: what it needs next, a way to write something yourself, and what's happened so far. */
 export function EventDetailPage() {
@@ -23,6 +27,8 @@ export function EventDetailPage() {
   const query = useEvent(project.id, eventId);
   const navigate = useNavigate();
   const toast = useToast();
+  const money = useMoney();
+  const [editing, setEditing] = useState(false);
   const setStatus = useProjectMutation(project.id, (status: "open" | "closed") =>
     sendJson(projectPath(project.id, `events/${eventId}/`), "PATCH", { status }),
   );
@@ -31,9 +37,13 @@ export function EventDetailPage() {
 
   if (query.isPending) return <Loading />;
   if (query.isError) return <p>This event couldn't be opened. <Link to="/events">Go back to Events</Link></p>;
-  // A link to a payment's or a variation's record, such as from the inbox or a chat source.
-  if (query.data.payment_id || query.data.variation_id) return <Navigate to={homeLink(query.data, target)} replace />;
+  // A link to a payment's record, such as from the inbox or a chat source.
+  if (query.data.payment_id) return <Navigate to={homeLink(query.data, target)} replace />;
   const event = query.data;
+  const { variation } = event;
+  const change = variation ? (event as ChangeEvent) : null;
+  const documents = variation ? VARIATION_DOCUMENTS : DOCUMENT_KINDS;
+  const said = variation ? changeSentence(variation, money) : "";
   const binned = Boolean(event.binned_at);
   const open = event.status === "open";
   const home = `events/${event.id}`;
@@ -55,6 +65,7 @@ export function EventDetailPage() {
         <Link className="back-link" to={binned ? "/bin" : "/events"}>{binned ? "Back to the Bin" : "All events"}</Link>
         {!binned && (
           <div className="page-corner">
+            {change && <button type="button" className="btn btn-quiet" aria-expanded={editing} onClick={() => setEditing(!editing)}>Change details</button>}
             <button type="button" className="btn btn-quiet" onClick={open ? close : () => setStatus.mutate("open")}>{open ? "Close event" : "Reopen event"}</button>
             {project.can_manage && <HoldButton label="move this event to the Bin" onConfirm={bin}>Move to Bin</HoldButton>}
           </div>
@@ -71,29 +82,33 @@ export function EventDetailPage() {
         </div>
       )}
       {error && <Failed error={error} />}
+      {change && editing && !binned && <div className="add-panel"><DetailsChange event={change} onDone={() => setEditing(false)} /></div>}
       <header className="record-header">
         <h1>{event.title}</h1>
-        {event.came_from && <p>Came from the {event.came_from.kind === "variation" && "variation "}<Link to={event.came_from.link}>{event.came_from.title}</Link></p>}
+        {variation?.reference && <p className="quiet">{variation.reference}</p>}
+        {event.came_from && <p>Came from the <Link to={event.came_from.link}>{event.came_from.title}</Link></p>}
         {event.description && <p className="lede">{event.description}</p>}
+        {said && <p className="lede">{said}</p>}
         {!open && !binned && <p className="quiet">This event is closed.</p>}
-        <References references={event.references} />
+        <References references={event.references?.filter((reference) => reference !== variation?.reference)} />
       </header>
-      {!binned && <EventNext eventId={event.id} onClose={close} />}
-      {!binned && <WriteButtons home={home} />}
+      {!binned && <EventNext eventId={event.id} variation={variation} onClose={close} />}
+      {!binned && <WriteButtons home={home} {...(variation ? { kinds: VARIATION_WRITES } : {})} />}
       <Documents home={home} readOnly={binned} />
       <section className="happened" aria-label="What's happened">
         {binned ? <h2>What's happened</h2> : (
           <AddPanel
             choices={[
               { key: "note", label: "A note or file", form: (done) => <AddNoteForm home={home} onDone={done} /> },
-              { key: "sent", label: "Something you sent", form: (done) => <MarkSentForm home={home} onDone={done} /> },
+              { key: "sent", label: "Something you sent", form: (done) => <MarkSentForm home={home} kinds={documents} onDone={done} /> },
               { key: "milestone", label: "A milestone", form: (done) => <AddMilestoneForm home={home} onDone={done} /> },
               { key: "due", label: "A due date", form: (done) => <AddDueDateForm home={home} records={records} onDone={done} /> },
             ]}
           />
         )}
         {event.timeline.length === 0 && <p className="quiet">Nothing yet. File an email here from the Inbox, or add something yourself.</p>}
-        <Trail entries={event.timeline} home={home} documents={DOCUMENT_KINDS} markLabel="Mark as a notice, claim or RFI" readOnly={binned} target={target} />
+        <Trail entries={event.timeline} home={home} documents={documents} markLabel={variation ? "Mark as your price, notice or another document" : "Mark as a notice, claim or RFI"} readOnly={binned} target={target}
+          {...(change ? { change: (entry) => correctionFor(change, entry) } : {})} />
       </section>
     </div>
   );

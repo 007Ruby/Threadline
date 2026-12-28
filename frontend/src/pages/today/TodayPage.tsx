@@ -10,14 +10,13 @@ import { Term } from "../glossary/Term";
 import { termForRow } from "../glossary/terms";
 import { NextBox, NextItem } from "../next/NextBox";
 
-/** Where a row leads. A payment's month and a variation's name are already in the row's own title. */
-function placeOf({ event, payment, variation }: TodayItem) {
+/** Where a row leads. A payment's month is already in the row's own title. */
+function placeOf({ event, payment }: TodayItem) {
   if (event) return { name: event.title, kind: "event", to: `/events/${event.id}` };
-  if (variation) return { name: variation.title, kind: "variation", to: `/variations/${variation.id}` };
   return { name: `${payment!.month} payment`, kind: "payment", to: `/payments?payment=${payment!.id}` };
 }
 
-/** One event, payment or variation: its most urgent thing, and the way to it. */
+/** One event or payment: its most urgent thing, and the way to it. */
 function row(item: TodayItem) {
   const term = termForRow(item);
   const place = placeOf(item);
@@ -89,7 +88,7 @@ function SmallUpdates({ updates }: { updates: SmallUpdate[] }) {
   );
 }
 
-/** Today: a link to each event, payment and variation that needs someone, most urgent first. Everything late always shows. */
+/** Today: a link to each event and payment that needs someone, most urgent first. Everything late always shows. */
 export function TodayPage() {
   const project = useProject();
   const today = useToday(project.id);

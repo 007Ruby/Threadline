@@ -8,9 +8,13 @@ from records.selectors import item_tab
 
 
 class EventSerializer(serializers.ModelSerializer):
+    # Once chosen, a type can be changed but never emptied.
+    type = serializers.ChoiceField(choices=Event.Type.choices, required=False)
+    type_label = serializers.CharField(source="get_type_display", read_only=True)
+
     class Meta:
         model = Event
-        fields = ["id", "title", "description", "occurred_on", "status", "binned_at"]
+        fields = ["id", "title", "description", "type", "type_label", "type_name", "occurred_on", "status", "binned_at"]
         read_only_fields = ["id", "binned_at"]
 
 
@@ -48,9 +52,12 @@ class ItemWriteSerializer(serializers.Serializer):
 class EventCreateSerializer(EventSerializer):
     # Set when the event comes from a suggested new event, so the suggestion is recorded as followed.
     suggestion_id = serializers.UUIDField(required=False, write_only=True)
+    # What's known about a change to the work. Only used when the type is Variation.
+    reference = serializers.CharField(max_length=50, required=False, allow_blank=True, write_only=True)
+    in_writing = serializers.BooleanField(required=False, write_only=True)
 
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["suggestion_id"]
+        fields = EventSerializer.Meta.fields + ["suggestion_id", "reference", "in_writing"]
 
 
 def _suggested_events(suggestion):

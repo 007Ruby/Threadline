@@ -15,7 +15,7 @@ const EMPTY_DAY: CalendarDay = { entries: [], items: [] };
 type Entry = CalendarDay["entries"][number];
 
 function entryLink(entry: Entry): string {
-  if (entry.payment_id || entry.variation_id) return homeLink({ id: "", payment_id: entry.payment_id, variation_id: entry.variation_id });
+  if (entry.payment_id) return homeLink({ id: "", payment_id: entry.payment_id });
   return entry.kind === "event" ? `/events/${entry.event_id}` : `/events/${entry.event_id}?item=${entry.id}`;
 }
 
@@ -98,7 +98,7 @@ export function CalendarPage() {
               {selectedDay.entries.map((entry) => (
                 <li key={entry.id}>
                   <Link to={entryLink(entry)} className={entry.kind === "due" ? "due-text" : ""}>{entry.label}</Link>{" "}
-                  {entry.kind === "due" && (entry.payment_id || entry.variation_id ? entry.why && <WhyButton why={entry.why} /> : <WhyButton deadlineId={entry.id} />)}
+                  {entry.kind === "due" && (entry.why ? <WhyButton why={entry.why} /> : !entry.payment_id && <WhyButton deadlineId={entry.id} />)}
                 </li>
               ))}
             </ul>

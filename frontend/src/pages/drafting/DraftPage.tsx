@@ -30,11 +30,11 @@ export const KIND_NOUN = {
 /** Shown on the drafting pages of the two notices that can end a working relationship. */
 export const SERIOUS = "This can have serious consequences. Get legal advice before sending.";
 
-/** Where a document belongs: its event, payment or variation. */
+/** Where a document belongs: its event or payment. */
 export function homeOf(home: EventRef) {
   const page = { label: home.title, to: homeLink(home) };
   if (home.payment_id) return { list: { label: "Payments", to: "/payments" }, page };
-  return { list: home.variation_id ? { label: "Variations", to: "/variations" } : { label: "Events", to: "/events" }, page };
+  return { list: { label: "Events", to: "/events" }, page };
 }
 
 function homeCrumbs(draft: Draft) {

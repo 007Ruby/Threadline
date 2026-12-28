@@ -65,7 +65,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
     return say(true).then(() => toast({ message: "It's in this statement.", onAction: () => void say(false) }), () => undefined);
   };
   const includeVariation = () => {
-    const say = (included: boolean) => sendJson(projectPath(project.id, `variations/${step.variation!.id}/payment/`), "POST", { payment_id: payment.id, included });
+    const say = (included: boolean) => sendJson(projectPath(project.id, `events/${step.variation!.event_id}/variation/payment/`), "POST", { payment_id: payment.id, included });
     return include.mutateAsync(() => say(true)).then(() => toast({ message: "It's in this statement.", onAction: () => include.mutate(() => say(false)) }), () => undefined);
   };
   const main = MAIN[step.kind];
@@ -100,7 +100,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           {step.kind === "variation" && (
             <>
               <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>It's in this statement</button>
-              <Link className="btn btn-quiet" to={`/variations/${step.variation!.id}`}>Open the variation</Link>
+              <Link className="btn btn-quiet" to={`/events/${step.variation!.event_id}`}>Open the event</Link>
             </>
           )}
           {step.kind === "refused" && (

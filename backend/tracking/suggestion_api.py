@@ -24,7 +24,7 @@ class EventNextView(ProjectAPIView):
 
 
 class EventMoveView(ProjectAPIView):
-    """POST {"payment_id"} moves an event into Payments. POST {"stays_event": true} says it isn't a payment."""
+    """POST {"payment_id"} moves an event into Payments. POST {"stays_event": true} says it isn't a payment, or a variation."""
 
     def post(self, request, project_id, event_id):
         event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
@@ -36,16 +36,6 @@ class EventMoveView(ProjectAPIView):
         payment_id = serializers.UUIDField().run_validation(request.data.get("payment_id"))
         payment = get_object_or_404(Payment.objects.select_related("file"), pk=payment_id, project=self.project)
         return Response({"payment_id": str(moving.move_to_payment(request.user, event, payment).pk)})
-
-
-class EventTrackView(ProjectAPIView):
-    """POST follows an event as a variation, on its own page. {"stays_event": true} on move-to-payment says it isn't one."""
-
-    def post(self, request, project_id, event_id):
-        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True)
-        if not can_manage(request.user, self.project):
-            raise PermissionDenied("Only a project manager can do this. Ask a manager.")
-        return Response({"variation_id": str(moving.track_as_variation(request.user, event).pk)})
 
 
 class SuggestionActionView(ProjectAPIView):

@@ -34,10 +34,11 @@ function NewForm({ item }: { item: Item | null }) {
   const [occurredOn, setOccurredOn] = useState(start.occurredOn);
   const changing = kind === "variation";
   const create = useProjectMutation(project.id, () =>
-    sendJson<{ id: string; file_id?: string }>(projectPath(project.id, changing ? "variations/" : "events/"), "POST", {
+    sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", {
       title: title.trim(),
       description,
-      ...(changing ? { reference: reference.trim(), instructed_on: occurredOn || null } : { occurred_on: occurredOn || null }),
+      occurred_on: occurredOn || null,
+      ...(changing ? { type: "variation", reference: reference.trim() } : {}),
       ...(start.suggestionId ? { suggestion_id: start.suggestionId } : {}),
     }),
   );
@@ -50,7 +51,7 @@ function NewForm({ item }: { item: Item | null }) {
         event.preventDefault();
         create.mutate(undefined, {
           // Straight back to the item, with the new one chosen and ready to save.
-          onSuccess: (created) => navigate(item ? `/?item=${item.id}&event=${created.file_id ?? created.id}` : changing ? `/variations/${created.id}` : `/events/${created.id}`),
+          onSuccess: (created) => navigate(item ? `/?item=${item.id}&event=${created.id}` : `/events/${created.id}`),
         });
       }}
     >

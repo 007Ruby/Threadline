@@ -1,27 +1,27 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { Draft, NextStep, VariationDetail, VariationStep } from "../../api/types";
+import type { NextStep, VariationDetails } from "../../api/types";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
-import { dayLabel, daysUntil } from "../../data/dates";
+import { daysUntil } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { KIND_NOUN } from "../drafting/DraftPage";
-import { nextTitle, SettledLine, Step, useStartDraft } from "../event/EventNext";
+import { nextTitle, useStartDraft } from "../event/EventNext";
 import { MarkSentForm } from "../event/TrailActions";
 import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
 import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
-import { NextBox, NextItem, WhyDue } from "../next/NextBox";
+import { NextItem, WhyDue } from "../next/NextBox";
 import { useMoney } from "../payments/money";
 import { AnswerForm, PriceForm, type AnswerGiven, type PriceSent } from "./VariationForms";
 
-export function useVariationAction(variationId: string) {
+export function useVariationAction(eventId: string) {
   const project = useProject();
   return useProjectMutation(project.id, ({ action, body }: { action: string; body?: unknown }) =>
-    sendJson<VariationDetail & { event_id?: string }>(projectPath(project.id, `variations/${variationId}/${action}/`), "POST", body ?? {}),
+    sendJson<VariationDetails>(projectPath(project.id, `events/${eventId}/variation/${action}/`), "POST", body ?? {}),
   );
 }
 
@@ -32,7 +32,7 @@ export const answerBody = ({ on, ...figures }: AnswerGiven) => ({ answered_on: o
 type Panel = "" | ChasePanel | "sent" | "answer" | "why" | "price";
 
 /** The buttons for a document of your own: write it, carry on with it, or say it's gone. */
-function DocumentButtons({ step, home, open, toggle }: { step: VariationStep; home: string; open: boolean; toggle: () => void }) {
+function DocumentButtons({ step, home, open, toggle }: { step: NextStep; home: string; open: boolean; toggle: () => void }) {
   const { start, write } = useStartDraft(home);
   const noun = KIND_NOUN[step.document as keyof typeof KIND_NOUN];
   const { state = "new", draft_id, publication_id } = step.progress ?? {};
@@ -47,16 +47,17 @@ function DocumentButtons({ step, home, open, toggle }: { step: VariationStep; ho
   );
 }
 
+// The steps only a variation has. The rest are the event's own.
+const OWN = ["instruction", "price", "reply", "protect", "difference", "in_payments"];
+export const isVariationStep = (step: NextStep) => OWN.includes(step.kind);
+
 /** One step on a variation. Each one is a suggestion: every step can be done, corrected or turned down. */
-function VariationNextStep({ step, variation }: { step: VariationStep; variation: VariationDetail }) {
-  const project = useProject();
-  const navigate = useNavigate();
+export function VariationNextStep({ step, eventId, variation }: { step: NextStep; eventId: string; variation: VariationDetails }) {
   const toast = useToast();
   const money = useMoney();
-  const act = useVariationAction(variation.id);
+  const act = useVariationAction(eventId);
   const [panel, setPanel] = useState<Panel>("");
-  const [writing, setWriting] = useState(false);
-  const home = `variations/${variation.id}`;
+  const home = `events/${eventId}`;
   const { start, write } = useStartDraft(home);
   const toggle = (next: Panel) => setPanel(panel === next ? "" : next);
   const late = Boolean(step.due_date && daysUntil(step.due_date) < 0);
@@ -65,14 +66,6 @@ function VariationNextStep({ step, variation }: { step: VariationStep; variation
   // Awaited rather than passed as onSuccess: a finished step leaves the page, and its onSuccess would go with it.
   const decide = (action: string, body: unknown, message: string, undo: { action: string; body?: unknown }) =>
     act.mutateAsync({ action, body }).then(() => toast({ message, onAction: () => act.mutate(undo) }), () => undefined);
-  const claim = (after: (eventId: string) => void) => act.mutateAsync({ action: "claim" }).then(({ event_id }) => after(event_id!), () => undefined);
-  // "Write a notice" means just that: its event opens, and the draft with it.
-  const writeNotice = async () => {
-    setWriting(true);
-    await claim((eventId) => void sendJson<Draft>(projectPath(project.id, `events/${eventId}/drafts/`), "POST", { kind: "notice" })
-      .then((draft) => navigate(`/drafts/${draft.id}`), () => navigate(`/events/${eventId}`)));
-    setWriting(false);
-  };
   const actions = (
     <>
       {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
@@ -84,19 +77,18 @@ function VariationNextStep({ step, variation }: { step: VariationStep; variation
       {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "protect" && (
         <>
-          <LoadingButton type="button" className="btn btn-primary" pending={writing} onClick={() => void writeNotice()}>Write a notice</LoadingButton>
+          <LoadingButton type="button" className="btn btn-primary" pending={start.isPending} onClick={() => write("notice")}>Write a notice</LoadingButton>
           <button type="button" className="btn" onClick={() => void decide("notice-needed", { needed: false }, "No notice for this one.", { action: "notice-needed", body: { needed: true } })}>Not needed</button>
         </>
       )}
       {step.kind === "difference" && (
         <>
-          <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => void claim((eventId) => navigate(`/events/${eventId}`))}>Claim the rest</button>
+          <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ action: "claim" })}>Claim the rest</button>
           <button type="button" className="btn" aria-expanded={panel === "price"} onClick={() => toggle("price")}>Send a new price</button>
           <button type="button" className="btn" disabled={act.isPending} onClick={() => void decide("accept-rest", { accepted: true }, "Accepted their answer.", { action: "accept-rest", body: { accepted: false } })}>Accept their answer</button>
         </>
       )}
       {step.kind === "in_payments" && <Link className="btn" to="/payments">Open Payments</Link>}
-      {step.kind === "finish" && <button type="button" className="btn" onClick={() => void decide("close", {}, `Closed “${variation.title}”.`, { action: "reopen" })}>Yes, close it</button>}
       {step.why && <button type="button" className="btn btn-quiet" aria-expanded={panel === "why"} onClick={() => toggle("why")}>Why?</button>}
     </>
   );
@@ -130,10 +122,11 @@ function VariationNextStep({ step, variation }: { step: VariationStep; variation
   );
 }
 
-/** What was decided on this page, and the way back. */
-function Decided({ variation }: { variation: VariationDetail }) {
-  const act = useVariationAction(variation.id);
-  const { closed_on: closed, answer, payment } = variation;
+/** What was decided about the change, and the way back. */
+export function Decided({ eventId, variation }: { eventId: string; variation: VariationDetails }) {
+  const act = useVariationAction(eventId);
+  const { stage, answer, payment } = variation;
+  const closed = stage === "closed";
   const rows = [
     ...(answer === "less" && variation.rest_accepted && !closed ? [{ words: "You accepted the Engineer's answer.", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
     ...(!answer && variation.notice_not_needed && !closed ? [{ words: "You said this needs no notice.", undo: "Ask me again", action: "notice-needed", body: { needed: true } }] : []),
@@ -148,24 +141,5 @@ function Decided({ variation }: { variation: VariationDetail }) {
       ))}
       {act.isError && <Failed error={act.error} />}
     </>
-  );
-}
-
-const SHARED = ["card", "write", "answer", "contract_date", "due"];
-
-/** What this variation needs now, most urgent first, with what's already decided under it. */
-export function VariationNext({ variation }: { variation: VariationDetail }) {
-  const { items, settled } = variation.next;
-  const empty = variation.closed_on ? `Closed on ${dayLabel(variation.closed_on)}.` : "Nothing needed right now. If a new email changes that, you'll see it here.";
-  return (
-    <div className="stack">
-      <NextBox empty={empty}>
-        {items.map((step) => SHARED.includes(step.kind)
-          ? <Step key={step.id} step={step as unknown as NextStep} home={`variations/${variation.id}`} />
-          : <VariationNextStep key={step.id} step={step} variation={variation} />)}
-      </NextBox>
-      <Decided variation={variation} />
-      {settled.map((row) => <SettledLine key={row.issue_id} row={row} />)}
-    </div>
   );
 }

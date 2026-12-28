@@ -7,8 +7,7 @@ import pytest
 from core.test_practice_clinic import both, clinic  # noqa: F401
 from records.models import Event
 from tracking import dispute_next, disputes, whats_next
-from tracking.models import Issue, Payment, Variation
-from tracking.variation_next import for_variation
+from tracking.models import Issue, Payment
 
 pytestmark = pytest.mark.django_db
 TYPES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "types.ts"
@@ -16,16 +15,14 @@ TYPES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "type
 
 def kinds_in_the_app():
     """Every kind of step the app can draw, read from its own list."""
-    found = re.findall(r'interface (?:Next|Payment|Variation)Step.*?\n  kind: ([^;]+);', TYPES.read_text(), re.S)
-    assert len(found) == 3
+    found = re.findall(r'interface (?:Next|Payment)Step.*?\n  kind: ([^;]+);', TYPES.read_text(), re.S)
+    assert len(found) == 2
     return {kind for union in found for kind in re.findall(r'"(\w+)"', union)}
 
 
 def shown(project):
     for event in Event.objects.filter(project=project, binned_at=None):
         yield from whats_next.for_event(event, project.owner)["items"]
-    for variation in Variation.objects.filter(project=project):
-        yield from for_variation(variation, project.owner)["items"]
     for payment in Payment.objects.filter(project=project):
         yield from whats_next.for_payment(payment, project.owner)["items"]
 

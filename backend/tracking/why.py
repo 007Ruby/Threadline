@@ -75,7 +75,7 @@ def of_deadline(deadline, user):
         record = source["start_record"]
         if record:
             record = {"item_id": record["item_id"], "title": record["title"], "date": record["date"], "link": f"/events/{record['event_id']}?item={record['item_id']}"}
-            if event.is_payment or event.is_variation:
+            if event.is_payment:
                 record["link"] = record_link(place, record["item_id"])
         return _why(place, clause=source["clause"], record=record, started="The date was set by hand", origin=source["origin"],
                     entered_by=source["confirmed_by"] if source["origin"] == "manual" else None,
@@ -111,12 +111,12 @@ VARIATION_STARTED = {"instructed": "You were told to make the change", "aware": 
 
 def _variation_start(variation, counted_from):
     """What started a variation's clock: the price you sent, or the first shared record from the day you were told."""
-    place = _event_place(variation.file)
+    place = _event_place(variation.event)
     if counted_from == "price_sent":
-        record = _from_sent(variations.price(variation), variation.file, place)
+        record = _from_sent(variations.price(variation), variation.event, place)
     else:
         link = (
-            ItemEventLink.objects.filter(event=variation.file, unlinked_at__isnull=True, item__occurred_at__date=variation.instructed_on)
+            ItemEventLink.objects.filter(event=variation.event, unlinked_at__isnull=True, item__occurred_at__date=variation.instructed_on)
             .filter(link_shared()).select_related("item").order_by("item__occurred_at").first()
         )
         record = _record(link.item, variation.instructed_on, place) if link else None
@@ -129,7 +129,7 @@ def of_variation(variation, rule):
     if found is None:
         return None
     record, started = _variation_start(variation, found["counted_from"])
-    return _why(_event_place(variation.file), clause=found["clause"], record=record, started=started, start=found["start"], start_label=found["counted_from_label"],
+    return _why(_event_place(variation.event), clause=found["clause"], record=record, started=started, start=found["start"], start_label=found["counted_from_label"],
                 days=found["days"], basis=found["basis"], due=found["due"], entered_by=found["entered_by"])
 
 
@@ -140,7 +140,7 @@ def of_target(project, rule, start, target, *, issue=None, payment=None, variati
     if payment:
         place, (record, started) = _payment_place(payment), _payment_start(payment, label)
     elif variation:
-        place, (record, started) = _event_place(variation.file), _variation_start(variation, label)
+        place, (record, started) = _event_place(variation.event), _variation_start(variation, label)
     else:
         place = _event_place(issue.event)
         record, started = _issue_record(issue.event, issue, label, start, place)
