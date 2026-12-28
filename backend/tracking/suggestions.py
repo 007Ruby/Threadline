@@ -54,7 +54,7 @@ KINDS = {
     # The Engineer's reply to a claim. Saying yes only records it: what to do about it is asked next.
     T.CLAIM_REJECTED: Kind("Did the Engineer reject this claim?", "Yes, record it", edits=("rejected_on",)),
     T.DETAILS_ASKED: Kind("They asked for more on your claim", "Write a reply"),
-    T.DISPUTE_STEP: Kind("Has your dispute moved on?", "Yes, record it", edits=("happened_on",)),
+    T.IN_DISPUTE: Kind("Is this claim now in dispute?", "Yes, mark it in dispute", edits=("disputed_on",)),
 }
 CARD_TYPES = list(KINDS)
 # The payment step each card is about, as tracking/reading.py names it, and the date its form asks for.
@@ -67,10 +67,6 @@ DOCUMENT_WORDS = {"notice": "notice", "claim": "claim", "interim_claim": "interi
 # "Is this now a variation?": the type a card offers, read in its title.
 NOW = {"variation": "now a variation", "access_delay": "an access delay", "information_delay": "an information delay",
        "site_conditions": "about site conditions", "other": "caused by something else"}
-
-# What a dispute card asks, for the step it has reached. The names are disputes.record's.
-DISPUTE_WORDS = {"raised": "Is this you raising the dispute?", "decided": "Is this the decision on your dispute?", "objected": "Is this your objection to the decision?",
-                 "final": "Has your dispute gone to its final step?"}
 
 DISMISS_REASONS = {
     "already_done": "Already done",
@@ -87,7 +83,7 @@ EDITS = {
     "sent_on": ("Date sent", "date"),
     "ended_on": ("When the effects ended", "date"),
     "rejected_on": ("Rejected on", "date"),
-    "happened_on": ("When it happened", "date"),
+    "disputed_on": ("In dispute since", "date"),
     "outcome": ("How it ended", "choice"),
 }
 
@@ -178,8 +174,6 @@ def card(suggestion, user):
         title = f"Has “{suggestion.issue.rfi.title}” been answered?"  # Names it, so it's clear wherever it's shown.
     if suggestion.type == T.TYPE_CHANGE:
         title = kind.title % NOW[suggestion.payload["to"]]
-    if suggestion.type == T.DISPUTE_STEP:
-        title = DISPUTE_WORDS[suggestion.payload["step"]]
     form = None
     if suggestion.type in PAYMENT_STEPS:
         title = kind.title % f"{suggestion.payment.month:%B}"
@@ -359,10 +353,10 @@ def accept(actor, suggestion, ticked=None, given=None):
         from tracking import variations
 
         variations.set_in_writing(actor, event.variation, True)
-    elif t == T.DISPUTE_STEP:
+    elif t == T.IN_DISPUTE:
         from tracking import disputes
 
-        disputes.record(actor, issue, suggestion.payload["step"], _day(chosen.get("happened_on"), first.occurred_at.date() if first else today))
+        disputes.start(actor, issue, _day(chosen.get("disputed_on"), first.occurred_at.date() if first else today))
     elif t == T.DETAILS_ASKED and first is not None:
         result["link"] = f"/?item={first.pk}" if first.owner_id == actor.pk else link_to(first, suggestion)  # Your own email has "Draft response".
     elif t == T.TYPE_CHANGE:

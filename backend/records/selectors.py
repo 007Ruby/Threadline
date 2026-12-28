@@ -4,7 +4,7 @@ Functions that show items take the person asking, and show only what records/vis
 """
 from datetime import date, timedelta
 
-from django.db.models import Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, F, Max, Min, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 
 from records.dates import calculate_due_date
@@ -20,7 +20,8 @@ def _person_name(user):
 
 
 def events_with_summary(project, user):
-    from tracking.suggestions import CARD_TYPES  # Imported here: tracking builds on records.
+    from tracking.models import Issue  # Imported here: tracking builds on records.
+    from tracking.suggestions import CARD_TYPES
 
     next_open = Deadline.objects.filter(event=OuterRef("pk"), status=Deadline.Status.OPEN, due_date__isnull=False)
     # A subquery, so it can't multiply the other counts' joins.
@@ -31,7 +32,9 @@ def events_with_summary(project, user):
     )
     # Only records this person can see count, so a colleague's private record leaves no trace.
     seen = ACTIVE_LINK & (Q(item_links__item__owner=user) | Q(item_links__item__private=False))
+    disputed = Issue.objects.filter(event=OuterRef("pk"), rejection_disputed=True, outcome="")
     return Event.objects.filter(project=project, binned_at__isnull=True).select_related("variation__asked_for_in").annotate(
+        in_dispute=Exists(disputed),
         item_count=Count("item_links", filter=seen, distinct=True),
         last_activity=Max("item_links__item__occurred_at", filter=seen),
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),

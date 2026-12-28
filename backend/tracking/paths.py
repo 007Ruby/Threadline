@@ -86,13 +86,9 @@ GROUPS = {
     ],
     "A rejected claim and a dispute": [
         Path("Your claim was rejected", "Keep talking, dispute it or accept it", "code", "step:rejected"),
-        Path("You're disputing it", "Follow each step your contract sets", "code", "step:dispute"),
-        Path("Your contract's dispute steps aren't confirmed", "Check how your contract settles a dispute", "code", "step:dispute_route"),
-        Path("You sent the notice of dispute", "Record that it's been raised", "ai", "card:dispute_step:raised"),
-        Path("A decision arrived", "Record the decision", "ai", "card:dispute_step:decided"),
-        Path("You sent an objection to the decision", "Record the objection", "ai", "card:dispute_step:objected"),
-        Path("It went to arbitration or court", "Record it", "ai", "card:dispute_step:final"),
-        Path("The dispute ended", "Settle it, with what was won", "ai", "card:settled_check:dispute_ended"),
+        Path("You challenged the rejection", "Mark the claim as in dispute", "ai", "card:in_dispute"),
+        Path("It's in dispute", "Nothing, until someone records how it ended", "code", "step:in_dispute"),
+        Path("The dispute was settled", "Record it, with what was agreed", "ai", "card:settled_check:dispute_settled"),
     ],
     "Finishing": [
         Path("Everything is settled, or its effects ended with nothing open", "Close the event", "code", "step:close"),

@@ -5,16 +5,14 @@ answer, and "this is your claim" needs an email you sent, on a claim that hasn't
 """
 from records.models import AISuggestion, EmailDetail
 from tracking import disputes, issues, variations
-from tracking.models import Issue, SentRecord
+from tracking.models import DISPUTE_OUTCOMES, Issue, SentRecord
 
 T = AISuggestion.Type
 Doc = SentRecord.Kind
 # What the AI may say an email you sent is. Never a notice of suspension or termination.
 SENT_AS = (Doc.NOTICE, Doc.CLAIM, Doc.INTERIM_CLAIM, Doc.FINAL_CLAIM, Doc.RFI, Doc.PRICE, Doc.CONFIRMATION)
 ANSWERS = (*variations.Answer.values, variations.DISCUSSING, variations.SOMETHING_ELSE)
-# The step a dispute is waiting for at each stage, as disputes.record names it.
-DISPUTE_NEXT = {"raise": "raised", "decision": "decided", "object": "objected", "final": "final"}
-OUTCOMES = (Issue.Outcome.CLAIM_AGREED, Issue.Outcome.NO_CLAIM_NEEDED, Issue.Outcome.DROPPED, Issue.Outcome.DISPUTE_ENDED)
+OUTCOMES = (Issue.Outcome.CLAIM_AGREED, Issue.Outcome.NO_CLAIM_NEEDED, Issue.Outcome.DROPPED, *DISPUTE_OUTCOMES)
 
 
 def _from_you(item):
@@ -107,24 +105,25 @@ def _details(event, item, proposal, issue):
     return {"key": f"details-{item.pk}"} if asked else None
 
 
-def _dispute(event, item, proposal, issue):
-    step = proposal.get("step")
-    if issue is None or DISPUTE_NEXT.get(disputes.stage(issue)) != step or step is None:
+def _in_dispute(event, item, proposal, issue):
+    """Either side can say it's in dispute, once the claim has gone out."""
+    if not _claim_sent(issue) or disputes.stage(issue) == "in_dispute":
         return None
-    return {"payload": {"step": step}, "key": step, "ai_values": {"happened_on": item.occurred_at.date().isoformat()}}
+    on, rejected = item.occurred_at.date(), disputes.dates(issue)["rejected"]
+    return None if rejected and on < rejected else {"ai_values": {"disputed_on": on.isoformat()}}
 
 
 def _settled(event, item, proposal, issue):
     outcome = proposal.get("outcome")
     if issue is None:
         return None
-    if outcome == Issue.Outcome.DISPUTE_ENDED and not issue.rejection_disputed:
+    if outcome in DISPUTE_OUTCOMES and not issue.rejection_disputed:
         return None
     return {"ai_values": {"outcome": outcome}} if outcome in OUTCOMES else {}
 
 
 ON_THE_EVENT = {T.MARK_SENT: _sent, T.VARIATION_ANSWERED: _answered, T.IN_WRITING: _in_writing}
-ON_A_CLAIM = {T.CLAIM_REJECTED: _rejected, T.DETAILS_ASKED: _details, T.DISPUTE_STEP: _dispute, T.SETTLED_CHECK: _settled}
+ON_A_CLAIM = {T.CLAIM_REJECTED: _rejected, T.DETAILS_ASKED: _details, T.IN_DISPUTE: _in_dispute, T.SETTLED_CHECK: _settled}
 NEEDS_ISSUE = (*ON_A_CLAIM, T.RFI_ANSWERED)
 
 
@@ -142,12 +141,12 @@ def still_fits(suggestion):
     event, type = suggestion.event, suggestion.type
     if type == T.TYPE_CHANGE:
         return event.type != suggestion.payload.get("to")
-    if type not in (T.VARIATION_ANSWERED, T.IN_WRITING, T.DISPUTE_STEP):
+    if type not in (T.VARIATION_ANSWERED, T.IN_WRITING, T.IN_DISPUTE):
         return True
     variation = variations.of(event)
     if type == T.IN_WRITING:
         return variation is not None and not variation.in_writing
-    if type == T.DISPUTE_STEP:
-        return DISPUTE_NEXT.get(disputes.stage(suggestion.issue)) == suggestion.payload.get("step")
+    if type == T.IN_DISPUTE:
+        return disputes.stage(suggestion.issue) != "in_dispute" and not suggestion.issue.settled
     latest = suggestion.item
     return variation is not None and (not variation.answer or latest is None or answer_fits(event, latest, suggestion.ai_values.get("answer", "")))

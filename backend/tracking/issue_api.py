@@ -34,7 +34,7 @@ def event_issues(event):
 
 class IssueActionView(ProjectAPIView):
     """POST issues/<id>/<action>/: aware, claim, settle, reopen, agreed, answer, and for a rejected claim reject,
-    dispute, undispute and dispute-step.
+    dispute and undispute.
 
     settle, reject, dispute and agreed can carry agreed_days and agreed_amount: what the Engineer agreed, in full or in part.
     """
@@ -58,13 +58,11 @@ class IssueActionView(ProjectAPIView):
         elif action == "reopen":
             issues.reopen(request.user, issue)
         elif action == "dispute":
-            disputes.start(request.user, issue, date.run_validation(request.data.get("on_date")))
+            disputes.start(request.user, issue, date.run_validation(request.data.get("on_date")), request.data.get("note"), date.run_validation(request.data.get("rejected_on")))
         elif action == "reject":
             disputes.reject(request.user, issue, serializers.DateField().run_validation(request.data.get("on_date")))
         elif action == "undispute":
             disputes.stop(request.user, issue)
-        elif action == "dispute-step":
-            disputes.record(request.user, issue, request.data.get("step"), serializers.DateField().run_validation(request.data.get("on_date")))
         elif action == "fixed":
             issues.fixed(request.user, issue)
         elif action == "not-fixed":

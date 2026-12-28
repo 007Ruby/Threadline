@@ -16,7 +16,7 @@ from tracking import why as why_date
 from tracking.checks import check_event
 from tracking.linked_claims import aware_words
 from tracking.moving import blocker, likely_payment, looks_like_payment, looks_like_variation
-from tracking.models import Issue, Payment, PaymentLine
+from tracking.models import DISPUTE_OUTCOMES, Issue, Payment, PaymentLine
 
 T = AISuggestion.Type
 SOON_DAYS = 21  # A due date this close comes before anything without one.
@@ -165,14 +165,14 @@ def order(entry):
         return 0, due
     if entry.get("reminded"):
         return 0, today  # Someone chose this day for it, so it isn't left behind other questions.
-    if entry["kind"] in ("aware", "contract_date", "dispute_route"):
+    if entry["kind"] in ("aware", "contract_date"):
         return 3, today
     return (2 if due else 1), due or today
 
 
 def _agreed(issue):
     """What a claim ended with, and which month's statement asked for the money."""
-    if issue.outcome not in (Issue.Outcome.CLAIM_AGREED, Issue.Outcome.DISPUTE_ENDED):
+    if issue.outcome not in (Issue.Outcome.CLAIM_AGREED, *DISPUTE_OUTCOMES):
         return {}
     return {"agreed": {"days": issue.agreed_days, "amount": issue.agreed_amount, "words": issues.agreed_words(issue, issue.project.currency),
                        "asked_for_in": payment_ref(issue.asked_for_in) if issue.asked_for_in else None}}
@@ -191,7 +191,7 @@ def _finished(event, variation, found, open_issues):
 def for_event(event, user):
     """The event's list, most urgent first, with what's settled so it can be reopened."""
     if event.binned_at is not None:
-        return {"items": [], "settled": [], "dispute": None}
+        return {"items": [], "settled": []}
     check_event(event)
     found = list(event.issues.filter(kind__in=[Issue.Kind.NOTICE, Issue.Kind.QUESTION]).select_related("event", "notice", "detailed_claim", "final_claim", "rfi").order_by("created_at"))
     open_issues = [issue for issue in found if not issue.settled]
@@ -204,9 +204,9 @@ def for_event(event, user):
     steps = [s for s in steps if not (s["kind"] == "write" and s["document"] in says_sent)]
     # "Did the Engineer reject this claim?" answers "Waiting for the Engineer's reply" too.
     rejected = {s["issue_id"] for s in cards if s["type"] == T.CLAIM_REJECTED}
-    # "Is this the decision on your dispute?" answers the dispute's own step.
-    moved = {s["issue_id"] for s in cards if s["type"] == T.DISPUTE_STEP}
-    steps = [s for s in steps if not (s["kind"] == "dispute" and s["issue_id"] in moved)]
+    # "Is this now in dispute?" answers "What now?".
+    disputed = {s["issue_id"] for s in cards if s["type"] == T.IN_DISPUTE}
+    steps = [s for s in steps if not (s["kind"] in ("rejected", "outcome") and s["issue_id"] in disputed)]
     steps = [s for s in steps if not (s["kind"] == "outcome" and s["issue_id"] in rejected)]
     variation = variations.of(event)
     if variation is not None:
@@ -250,9 +250,8 @@ def for_event(event, user):
                             "As a variation, Threadline also follows its price, the Engineer's answer and when it's paid. Nothing already here is lost."))
     if _finished(event, variation, found, open_issues) and not cards and not early:
         entries.append(item("close", "close", "Close this event?", "There's nothing left to do here." if variation else "Everything here is settled." if found else "Its effects have ended, and nothing is open."))
-    in_dispute = next((issue for issue in open_issues if issue.rejection_disputed), None)
     return {
-        "items": sorted(entries, key=order), "dispute": disputes.progress(in_dispute) if in_dispute else None,
+        "items": sorted(entries, key=order),
         "settled": [{"issue_id": str(i.pk), "label": i.get_outcome_display(), "on": i.settled_on, "kind": i.kind, **_agreed(i)} for i in found if i.settled],
     }
 
@@ -294,7 +293,7 @@ def _payment_steps(payment, user):
                    **_own_target(payment.project, "monthly_statement", payments.start_of(payment, "monthly_statement"), due["statement"], payment=payment), **base)
         for issue in payments.agreed_to_ask_for(payment):
             yield item(f"{issue.pk}-agreed", "agreed", f"Include the {_money(payment, issue.agreed_amount)} agreed for “{issue.event.title}”",
-                       f"{'You won this when the dispute ended' if issue.outcome == Issue.Outcome.DISPUTE_ENDED else 'The Engineer agreed this claim'}. It's only paid once you ask for it in a monthly statement.",
+                       f"{'You won this when the dispute ended' if issue.outcome in DISPUTE_OUTCOMES else 'The Engineer agreed this claim'}. It's only paid once you ask for it in a monthly statement.",
                        short=f"{month} statement: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
         for variation in variations.to_ask_for(payment):
             yield item(f"{variation.pk}-variation", "variation", f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",

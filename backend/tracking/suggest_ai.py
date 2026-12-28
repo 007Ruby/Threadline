@@ -47,11 +47,11 @@ From the event's records and the contract passages, list what the contractor may
 - "claim_rejected": the Engineer turned down a claim in <issues>, all of it or part of it.
 - "details_asked": the Engineer or Employer asks for more information, records or a breakdown on a notice or claim in
   <issues>, and nothing in <records> answers it yet.
-- "dispute_step": a dispute in <issues> reached the step it's waiting for. Give "step" as "raised" (the contractor sent its
-  notice of dispute or referred it), "decided" (a decision arrived), "objected" (the contractor sent its objection) or
-  "final" (it went to arbitration or court).
+- "in_dispute": either side says in writing that a claim in <issues> is now in dispute, such as a notice of dispute, a notice
+  of dissatisfaction, or a referral to a board, arbitration or court. Disagreeing, or asking to talk, isn't a dispute.
 - "settled_check": an email suggests an open issue in <issues> was agreed, resolved or dropped. Give "outcome" as
-  "claim_agreed", "no_claim_needed", "dropped" or "dispute_ended".
+  "claim_agreed", "no_claim_needed", "dropped", or for one in dispute "dispute_settled", "dispute_won", "dispute_lost" or
+  "dispute_dropped".
 - "reopen_event": the event is closed, and a new record shows it isn't over.
 - "effects_ended": a record says the event's effects have ended, for example access was given, the missing drawing arrived,
   or the crane is working again, and <event> shows them as ongoing.
@@ -75,7 +75,7 @@ For each give:
   "contractor" (the contractor's own plant, staff, subcontractors, suppliers, methods or programme).
 - "entitlement" and "entitlement_quote": for the same two types, the passage that may give the contractor time or
   money for that cause, and its exact words. This is a different passage from the one about giving notice.
-- "issue": the issue key from <issues>, for rfi_answered, settled_check, claim_rejected, details_asked and dispute_step,
+- "issue": the issue key from <issues>, for rfi_answered, settled_check, claim_rejected, details_asked and in_dispute,
   and for out_of_date when there is one.
 - "reason": one plain sentence saying why.
 
