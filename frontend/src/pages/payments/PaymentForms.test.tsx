@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const card = (overrides: Partial<Card> = {}): Card => ({
   id: "s1", type: "ipc_received", title: "Is this the IPC for October?", action: "Check and record it", small: false,
-  reason: "Its subject says No. 7, the same as the statement for October.", new_evidence: "", event: null, issue_id: null,
+  reason: "Its subject says No. 7, the same as the IPA for October.", new_evidence: "", event: null, issue_id: null,
   payment: { id: "o1", month: "October 2026", asked: 4850000 },
   sources: [{ item_id: "i1", title: "Interim Payment Certificate No. 7", date: "2026-12-10", quote: "", link: "/payments?payment=o1&item=i1" }],
   form: { on: "2026-12-10", amount: "3920000.00", quote: "IPC 7 is certified at AED 3,920,000.", lines: [{ kind: "refused", amount: "930000.00", quote: "" }] },
@@ -42,7 +42,7 @@ test("an amount the email doesn't say is asked for, never guessed", async () => 
   expect(screen.getByRole("button", { name: "Save the IPC" })).toBeDisabled();
 });
 
-test("a remittance and a statement open their own forms", async () => {
+test("a remittance and an IPA open their own forms", async () => {
   const api = stubApi({ [`POST ${P}/suggestions/s1/accept/`]: {} });
   renderInProject(<SuggestionCard here card={card({ type: "payment_received", form: { on: "2026-12-16", amount: "1000000.00", quote: "", lines: [] } })} />);
   await userEvent.click(screen.getByRole("button", { name: "Check and record it" }));

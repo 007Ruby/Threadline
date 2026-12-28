@@ -16,7 +16,7 @@ const TIMELINE = [
   entry({ id: "r1", kind: "receipt", date: "2026-12-16", title: "AED 1,000,000.00 received" }),
   entry({ id: "i1", date: "2026-12-12", title: "Tax invoice", sent_as: sentAs("invoice", "Tax invoice") }),
   entry({ id: "c1", kind: "milestone", milestone_kind: "certified", date: "2026-12-10", title: "Certified" }),
-  entry({ id: "s1", title: "Interim Statement No. 7", sent_as: sentAs("statement", "Statement") }),
+  entry({ id: "s1", title: "Interim Statement No. 7", sent_as: sentAs("statement", "IPA") }),
 ];
 const payment = {
   id: "o1", month: "2026-10-01", month_label: "October 2026", number: 7, asked: 4850000, certified: 3920000, paid: 1000000, owed: 4116000, status: "Part paid", stage: "waiting_payment",
@@ -52,10 +52,10 @@ test("the IPC shows what was certified and left out, and what was claimed", asyn
   expect(api.sent(`POST ${P}ipc/`)[0]).toMatchObject({ certified_on: "2026-12-10", certified_amount: "3950000" });
 });
 
-test("the statement's amount and dates are corrected on its own row", async () => {
+test("the IPA's amount and dates are corrected on its own row", async () => {
   const api = await openRow(/Interim Statement No. 7/, { [`POST ${P}statement-change/`]: payment });
-  await userEvent.click(screen.getByRole("button", { name: "Change the statement" }));
-  const form = screen.getByRole("form", { name: "Change the statement" });
+  await userEvent.click(screen.getByRole("button", { name: "Change the IPA" }));
+  const form = screen.getByRole("form", { name: "Change the IPA" });
   await userEvent.clear(within(form).getByLabelText("Received by the Engineer"));
   await userEvent.click(within(form).getByRole("button", { name: "Save" }));
   expect(api.sent(`POST ${P}statement-change/`)).toEqual([{ amount: "4850000", sent_on: "2026-11-14", received_on: null }]);

@@ -1,4 +1,4 @@
-"""What a claim won is kept, and its money is asked for in the next monthly statement."""
+"""What a claim won is kept, and its money is asked for in the next IPA."""
 from datetime import date
 from decimal import Decimal
 

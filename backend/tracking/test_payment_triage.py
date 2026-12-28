@@ -72,7 +72,7 @@ def test_an_ipc_goes_to_the_month_with_its_number_not_just_the_earliest(october,
     november.sent_records.update(title="Interim Statement No. 8")
     item = email(mailbox, "Interim Payment Certificate No. 8")
     assert payments.matching(item) == (november, "ipc")
-    assert payments.why_matched(november, item, "ipc") == "Its subject says No. 8, the same as the statement for November."
+    assert payments.why_matched(november, item, "ipc") == "Its subject says No. 8, the same as the IPA for November."
     assert payments.matching(email(mailbox, "Interim Payment Certificate No. 9", key="b")) is None  # Neither month's.
 
 

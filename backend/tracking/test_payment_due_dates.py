@@ -52,7 +52,7 @@ def test_the_payment_explains_its_due_date(project, user, october):
     rule(project, user, "payment", 56, "statement_received")
     why = payments.data(october, full=True)["why"]
     assert (why["start"], why["days"], why["due"]) == (date(2026, 11, 14), 56, date(2027, 1, 9))
-    assert why["counted_from_label"] == "the Engineer receiving the statement" and why["clause"]["quote"] == "within 56 (fifty-six) days"
+    assert why["counted_from_label"] == "the Engineer receiving the IPA" and why["clause"]["quote"] == "within 56 (fifty-six) days"
 
 
 def test_received_before_it_was_sent_is_refused(project, user, october):
