@@ -3,6 +3,7 @@ from django.urls import path
 from tracking import api, issue_api, payment_api, suggestion_api, trail_api, variation_api
 
 urlpatterns = [
+    path("contract/changes/", api.ContractChangesView.as_view()),
     path("contract-dates/", api.ContractDatesView.as_view()),
     path("contract-dates/agree-all/", api.AgreeAllView.as_view()),
     path("contract-dates/check/", api.CheckContractView.as_view()),

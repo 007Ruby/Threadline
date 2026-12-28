@@ -86,6 +86,19 @@ class ContractDate(ProjectOwnedModel):
         return None
 
 
+class ContractBasics(ProjectOwnedModel):
+    """The price and completion date in the signed contract, once a manager has checked them. Changes are never added here:
+    they're worked out from variation orders and agreed claims (see tracking/contract_changes.py)."""
+
+    price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    completion_on = models.DateField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project"], name="one_contract_basics_per_project")]
+
+
 class ContractReading(ProjectOwnedModel):
     """The latest time Threadline read the contract for its dates, so it's read once by itself and people can see how it went."""
 
