@@ -128,7 +128,7 @@ def test_a_written_instruction_ends_the_wait_for_one(project, user, email):
 @pytest.mark.parametrize(("document", "fits"), [("notice", False), ("claim", True), ("interim_claim", False), ("final_claim", False), ("rfi", True), ("suspension", False), ("termination", False)])
 def test_what_you_sent_has_to_be_what_the_event_is_waiting_for(claim, email, document, fits):
     email(claim.event, "Please find our document attached.", sent=True)
-    made, prompt = ask(claim.event, "our document attached", "mark_sent", document=document)
+    made, prompt = ask(claim.event, "find our document attached", "mark_sent", document=document)
     assert bool(made) is fits and "Email you sent" in prompt
 
 
@@ -156,9 +156,9 @@ def test_a_price_opens_the_form_with_its_figures(variation, user, email):
 def test_a_new_price_is_noticed_only_after_an_answer(variation, email, user):
     variations.record_price(user, variation, date(2026, 12, 10), "90000", 6)
     email(variation.event, "Our revised price is AED 80,000.", sent=True)
-    assert ask(variation.event, "Our revised price", "mark_sent", document="price")[0] == []
+    assert ask(variation.event, "Our revised price is AED 80,000", "mark_sent", document="price")[0] == []
     variations.record_answer(user, variation, "less", date(2026, 12, 20))
-    assert len(ask(variation.event, "Our revised price", "mark_sent", document="price")[0]) == 1
+    assert len(ask(variation.event, "Our revised price is AED 80,000", "mark_sent", document="price")[0]) == 1
 
 
 def test_a_rejected_claim_and_a_request_for_more(claim, user, email):
