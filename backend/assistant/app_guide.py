@@ -285,6 +285,11 @@ Contract
   Threadline shows what it read first: the parts, the first clauses, and anything that looks wrong, such as blank pages or
   skipped clause numbers. Nothing uses it until the manager presses "Use this contract". Scans can't be read yet.
 - A new version suggests changes to contract dates people already accepted, and a manager accepts each one.
+- "Changes to the contract" is below the text. It shows the price and completion date as they stand, once a manager has checked what was
+  signed, then each change with "Why?", which quotes the document and links to its event. The contract's own text is never edited.
+- "Work, price and time" lists variation orders and agreed claims. Something only agreed in an email isn't listed until an order
+  arrives. "Terms" lists signed amendments: a manager chooses "Add a signed amendment" and confirms both sides signed it. New
+  times in it are suggested, and change due dates only once a manager accepts them in Settings, Contract dates.
 - The contract's full text, part by part, with a contents list. Links from due dates and chatbot answers open
   the exact clause and highlight the quoted words for a few seconds.
 
