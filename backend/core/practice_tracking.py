@@ -213,7 +213,7 @@ def seed(user, project, events, noor):
     final.save()
     milestones.add(user, slab, "effects_ended", today - timedelta(days=5))
 
-    # A claim the Engineer agreed. Its money goes in the next statement due.
+    # A claim the Engineer agreed. Its money goes in the next IPA due.
     detour = services.create_event(user, project, title=EXTRA_EVENTS[4], type="access_delay", description="The Employer moved the site entrance, so deliveries took a longer route.")
     moved = services.create_manual_item(user, project, "Site entrance moved to Gate 4", "SAMA moved the site entrance to Gate 4 this morning.", today - timedelta(days=95))
     decision = services.create_manual_item(user, project, "Engineer's determination, Gate 4 detour", "The Engineer agrees AED 145,000 and 6 days for the Gate 4 detour.", today - timedelta(days=4))
@@ -269,7 +269,7 @@ def seed(user, project, events, noor):
         payments.record_receipt(user, done, paid_on, done.invoice_amount)
         done.closed_by, done.closed_on = user, paid_on
         done.save()
-    # The month before the one waiting for its tax invoice: the statement went out, and the IPC is late.
+    # The month before the one waiting for its tax invoice: the IPA went out, and the IPC is late.
     waiting_ipc = Payment.objects.create(project=project, month=six, asked_amount=Decimal("2900000"))
     SentRecord.objects.create(project=project, payment=waiting_ipc, kind=SentRecord.Kind.STATEMENT, title="Interim Statement No. 6", sent_on=six + timedelta(days=37), marked_by=user)
     run_checks(project)  # Adds the cards worked out by code, and this month's and last month's payments.

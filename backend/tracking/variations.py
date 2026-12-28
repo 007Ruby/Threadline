@@ -1,4 +1,4 @@
-"""Variations: a change to the work, from being told to make it to asking for the money in a monthly statement.
+"""Variations: a change to the work, from being told to make it to asking for the money in an IPA.
 
 Each step is something a person records or accepts, and any of them can be corrected. Due dates come only from the
 contract's own confirmed periods. Nothing here calls the AI.
@@ -106,7 +106,7 @@ def discussed(variation):
 
 
 def owed(variation):
-    """Money the Engineer agreed, which is only paid once a monthly statement asks for it."""
+    """Money the Engineer agreed, which is only paid once an IPA asks for it."""
     return variation.agreed_amount if variation.answer and variation.agreed_amount else payments.ZERO
 
 
@@ -288,7 +288,7 @@ def record_answer(actor, variation, answer, answered_on, amount=None, days=None,
     elif answer != Answer.LESS:
         amount = days = None  # Nothing was agreed, so there are no figures.
     if variation.asked_for_in_id and not amount:
-        raise ValidationError({"amount": "Its money is already in a statement. Take it out of that statement first."})
+        raise ValidationError({"amount": "Its money is already in an IPA. Take it out of that IPA first."})
     keep(actor, variation, item)
     before = variation.answer
     variation.answer, variation.answered_on, variation.agreed_amount, variation.agreed_days = answer, answered_on, amount, days
@@ -398,7 +398,7 @@ def follow_notice(actor, variation):
 def clear_answer(actor, variation):
     """An answer recorded by mistake, or replaced by a new price. It goes back to waiting."""
     if variation.asked_for_in_id:
-        raise ValidationError({"detail": "Its money is already in a statement. Take it out of that statement first."})
+        raise ValidationError({"detail": "Its money is already in an IPA. Take it out of that IPA first."})
     variation.answer, variation.answered_on, variation.agreed_amount, variation.agreed_days, variation.rest_accepted = "", None, None, None, False
     _milestone(actor, variation, list(MILESTONE.values()))
     _save(actor, variation, "answer_cleared")
@@ -425,13 +425,13 @@ def claim(actor, variation):
 
 @transaction.atomic
 def ask_for(actor, payment, variation, included):
-    """Say the agreed money is in this month's statement, or take that back."""
+    """Say the agreed money is in this month's IPA, or take that back."""
     variation.asked_for_in = payment if included else None
     return _save(actor, variation, "asked_for", payment=payment.pk, included=included)
 
 
 def to_ask_for(payment):
-    """Agreed variations no statement has asked for yet. They're offered on the next statement due, and only there."""
+    """Agreed variations no IPA has asked for yet. They're offered on the next IPA due, and only there."""
     waiting = Payment.objects.filter(project=payment.project, closed_on__isnull=True).exclude(sent_records__kind=SentRecord.Kind.STATEMENT)
     if waiting.order_by("month").first() != payment:
         return []

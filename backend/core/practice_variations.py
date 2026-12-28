@@ -47,7 +47,7 @@ def seed(user, project, events):
     sending.mark_sent(user, project, kind=SentRecord.Kind.NOTICE, title="Notice: balcony screens", sent_on=ago(70), event=screens.event)
     issues.confirm_aware(user, variations.claim(user, screens), ago(80))
 
-    # Agreed, so the next monthly statement asks whether to include it.
+    # Agreed, so the next IPA asks whether to include it.
     doors = add("Extra fire doors", "EI-035", 60, "Add two fire doors on Level 1 of Building A.")
     variations.record_price(user, doors, ago(52), "76000", 0)
     variations.record_answer(user, doors, "agreed", ago(30))

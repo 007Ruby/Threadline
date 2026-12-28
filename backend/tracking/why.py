@@ -86,7 +86,7 @@ def of_deadline(deadline, user):
                 entered_by=rule.entered_by if rule else None, **count)
 
 
-STARTED = {"month_end": "The month's work ended", "statement": "The statement was marked as sent", "ipc": "The IPC was recorded", "invoice": "The tax invoice was marked as sent"}
+STARTED = {"month_end": "The month's work ended", "statement": "The IPA was marked as sent", "ipc": "The IPC was recorded", "invoice": "The tax invoice was marked as sent"}
 
 
 def _payment_start(payment, counted_from):

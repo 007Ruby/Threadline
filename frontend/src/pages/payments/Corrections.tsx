@@ -10,7 +10,7 @@ import { useMoney } from "./money";
 import { InvoiceForm, IpcForm, MoneyInForm } from "./PaymentForms";
 import { recorded, usePaymentAction } from "./PaymentNext";
 
-/** What was asked for, and when the statement went out and arrived. */
+/** What was asked for, and when the IPA went out and arrived. */
 function StatementChange({ payment, onDone }: { payment: PaymentDetail; onDone: () => void }) {
   const act = usePaymentAction(payment.id);
   const [amount, setAmount] = useState(payment.asked === null ? "" : String(Number(payment.asked)));
@@ -18,9 +18,9 @@ function StatementChange({ payment, onDone }: { payment: PaymentDetail; onDone: 
   const [receivedOn, setReceivedOn] = useState(payment.dates.statement_received ?? "");
   const save = () => act.mutate({ action: "statement-change", body: { amount: amount || null, sent_on: sentOn, received_on: receivedOn || null } }, { onSuccess: onDone });
   return (
-    <form className="next-form" aria-label="Change the statement" onSubmit={(event) => { event.preventDefault(); save(); }}>
+    <form className="next-form" aria-label="Change the IPA" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <label className="field">Amount asked for<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-      <label className="field">Statement sent<input type="date" value={sentOn} onChange={(event) => setSentOn(event.target.value)} /></label>
+      <label className="field">IPA sent<input type="date" value={sentOn} onChange={(event) => setSentOn(event.target.value)} /></label>
       <label className="field">Received by the Engineer<input type="date" value={receivedOn} onChange={(event) => setReceivedOn(event.target.value)} /></label>
       <button type="submit" className="btn" disabled={!sentOn || act.isPending}>Save</button>
       {act.isError && <Failed error={act.error} />}
@@ -90,12 +90,12 @@ function InvoiceFigures({ payment }: { payment: PaymentDetail }) {
 }
 
 /**
- * A payment's figures live with what happened: the statement, the IPC, the tax invoice and each receipt. Opening one
+ * A payment's figures live with what happened: the IPA, the IPC, the tax invoice and each receipt. Opening one
  * shows its figures and lets anyone correct them. null leaves the row as it is on an event.
  */
 export function correctionFor(payment: PaymentDetail, entry: TimelineEntry): ReactNode {
   if (entry.sent_as?.document_kind === "statement") {
-    return <Change name="the statement" figures={<Asked payment={payment} />} form={(close) => <StatementChange payment={payment} onDone={close} />} />;
+    return <Change name="the IPA" figures={<Asked payment={payment} />} form={(close) => <StatementChange payment={payment} onDone={close} />} />;
   }
   if (entry.sent_as?.document_kind === "invoice") {
     return <Change name="the tax invoice" figures={<InvoiceFigures payment={payment} />} form={(close) => <InvoiceChange payment={payment} onDone={close} />} />;

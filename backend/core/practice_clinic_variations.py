@@ -79,7 +79,7 @@ def seed(user, project, ago, paid, mailbox):
     changed = priced("Garden benches", "", 21, "14000", 2, 15, began="requested")
     variations.record_answer(user, changed, "revise", ago(4))
 
-    # Finished: its money was in a paid month's statement. And one moved to the Bin.
+    # Finished: its money was in a paid month's IPA. And one moved to the Bin.
     signs = priced("Building signs", "SI-01", 330, "15000", 0, 325)
     variations.record_answer(user, signs, "agreed", ago(320))
     variations.ask_for(user, paid, signs, True)

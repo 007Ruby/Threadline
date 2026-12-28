@@ -3,7 +3,7 @@ import { toIso } from "../../data/dates";
 
 export interface Agreed { agreed_days: string | null; agreed_amount: string | null; on_date?: string }
 
-/** What was agreed: time, money or both. Money agreed is then asked for in the next monthly statement. */
+/** What was agreed: time, money or both. Money agreed is then asked for in the next IPA. */
 export function AgreedForm({ start, save, dated = false, pending, onSave, onReject }: {
   start?: { days: number | null; amount: number | null }; save: string; pending: boolean; onSave: (agreed: Agreed) => void;
   // dated also asks which day it was. onReject records a part agreed, with the rest turned down.

@@ -122,7 +122,7 @@ export function Decided({ eventId, variation }: { eventId: string; variation: Va
   const closed = stage === "closed";
   const rows = [
     ...(answer && answer !== "agreed" && variation.rest_accepted && !closed ? [{ words: answer === "cancelled" ? "You said the cancelled change cost you nothing." : "You accepted the Engineer's answer.", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
-    ...(payment ? [{ words: <>Its money is in <Link to={`/payments?payment=${payment.id}`}>{payment.month}'s statement</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: payment.id, included: false } }] : []),
+    ...(payment ? [{ words: <>Its money is in <Link to={`/payments?payment=${payment.id}`}>{payment.month}'s IPA</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: payment.id, included: false } }] : []),
   ];
   return (
     <>

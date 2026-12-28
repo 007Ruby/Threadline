@@ -146,7 +146,7 @@ def steps(variation, user):
         yield from _decide(variation, base)
     if current == "statement":
         yield item(f"{variation.pk}-money", "in_payments", f"{variations.figures(variation, variation.agreed_amount, None)} to be paid with a month's work",
-                   "Once the work is done, include it in that month's statement. Payments reminds you when the next one is due.", waiting=True, **base)
+                   "Once the work is done, include it in that month's IPA. Payments reminds you when the next one is due.", waiting=True, **base)
     rule = _rule_to_check(variation, current)
     if rule:
         yield item(f"rule-{rule}", "contract_date", "", rule=rule, **base)

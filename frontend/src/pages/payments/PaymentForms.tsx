@@ -85,7 +85,7 @@ function AmountForm({ name, label, dateLabel, optional = false, what, start, pen
 /** Money in, on the day it arrived. A part payment keeps the payment open. */
 export const MoneyInForm = (props: FormProps) => <AmountForm {...props} name="Record money received" label="Amount received" dateLabel="Date received" what="how much was paid" />;
 
-export const StatementSentForm = (props: FormProps) => <AmountForm {...props} name="Record the statement" label="Amount asked for (optional)" dateLabel="Date sent" what="how much you asked for" optional />;
+export const StatementSentForm = (props: FormProps) => <AmountForm {...props} name="Record the IPA" label="Amount asked for (optional)" dateLabel="Date sent" what="how much you asked for" optional />;
 
 /** The tax invoice: its total includes VAT, so it's what the Employer has to pay. Starts from the certified amount. */
 export function InvoiceForm({ start, suggested, certified, pending, error, onSave }: {

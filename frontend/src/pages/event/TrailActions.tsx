@@ -14,7 +14,7 @@ export const DOCUMENT_KINDS: Record<string, string> = {
 };
 /** What a payment's emails and documents can be marked as. */
 export const PAYMENT_DOCUMENTS: Record<string, string> = {
-  statement: "Statement", invoice: "Tax invoice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
+  statement: "IPA", invoice: "Tax invoice", response: "Follow-up", suspension: "Notice of suspension", termination: "Notice of termination",
 };
 /** A variation has two more of its own. */
 export const VARIATION_DOCUMENTS: Record<string, string> = { ...DOCUMENT_KINDS, price: "Your price and time", confirmation: "Your confirmation of what you were told" };
@@ -94,7 +94,7 @@ export function PublishedRowActions({ entry, home }: { entry: TimelineEntry; hom
   );
 }
 
-/** On a sent email or uploaded letter: say what it was, such as the notice or the monthly statement. */
+/** On a sent email or uploaded letter: say what it was, such as the notice or the IPA. */
 export function MarkAsDocument({ entry, home, kinds, label }: { entry: TimelineEntry; home: string; kinds: Record<string, string>; label: string }) {
   const [open, setOpen] = useState(false);
   if (entry.sent_as) return null;

@@ -203,7 +203,7 @@ export function SettledLine({ row }: { row: SettledRow }) {
   return (
     <div className="small quiet settled-line">
       {row.label}{row.on && `, ${dayLabel(row.on)}`}{agreed?.words && `: ${agreed.words}`}.{" "}
-      {agreed?.asked_for_in && <><Link to={`/payments?payment=${agreed.asked_for_in.id}`}>Asked for in {agreed.asked_for_in.month}'s statement</Link>.{" "}</>}
+      {agreed?.asked_for_in && <><Link to={`/payments?payment=${agreed.asked_for_in.id}`}>Asked for in {agreed.asked_for_in.month}'s IPA</Link>.{" "}</>}
       {agreed && <><button type="button" className="linklike" aria-expanded={changing} onClick={() => setChanging(!changing)}>{agreed.words ? "Change" : "Add what was agreed"}</button>{" "}</>}
       <button type="button" className="linklike" onClick={() => act.mutate({ action: "reopen" })}>Reopen</button>
       {changing && agreed && <AgreedForm start={agreed} save="Save" pending={act.isPending} onSave={(body) => act.mutate({ action: "agreed", body }, { onSuccess: () => setChanging(false) })} />}

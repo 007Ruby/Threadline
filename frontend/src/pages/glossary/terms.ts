@@ -1,7 +1,7 @@
 /** What each term means, in words for someone who has never run a contract. Never about this contract: that's Why?'s job. */
 export const TERMS = {
-  statement: { ask: "What's a monthly statement?", means: "Your application for payment: the work you did that month and how much you're asking for." },
-  ipc: { ask: "What's an IPC?", means: "An Interim Payment Certificate. The Engineer checks your statement and certifies how much the Employer must pay for that month. It can be less than you asked for." },
+  statement: { ask: "What's an IPA?", means: "An Interim Payment Application: the work done so far and how much you're asking for, usually sent every month. Some contracts call it a Statement." },
+  ipc: { ask: "What's an IPC?", means: "An Interim Payment Certificate. The Engineer checks your IPA and certifies how much the Employer must pay for that month. It can be less than you asked for." },
   certified: { ask: "What does certified mean?", means: "The amount the Engineer agrees the Employer must pay you. It's written on the IPC, usually before VAT." },
   refused: { ask: "What does refused mean?", means: "Work you asked to be paid for that the Engineer left out of the IPC. You can ask again with better records, claim it or accept it." },
   retention: { ask: "What's retention?", means: "Part of each payment the Employer holds back, and releases later in the project. It's normal, so there's nothing to chase yet." },
