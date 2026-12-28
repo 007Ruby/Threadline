@@ -121,10 +121,18 @@ A change to the work
   was said, or "It's in writing now" says one arrived.
 - "Send your price and time" writes it, or records one already sent. The Engineer's answer is recorded with "They've
   answered". When an email looks like the price or the answer, "Check and record it" opens a form filled in from it.
+- "New event" asks how a variation began: you were told to make a change, you think it's a change and nobody has said so, or they
+  asked for a proposal. If you think it's a change, the notice goes first, then "Do they accept it's a variation?".
+- Before a price goes out they can say: not a variation; not going ahead; send a proposal; a variation order, straight away; still
+  discussing; or something else. After it, they can also agree, agree less or ask for changes to the proposal.
+- While they want a proposal, every step says "Don't start this work yet", until a variation order is recorded.
+- A variation order has its own number, and can't be recorded on two events. With a price it's also their answer. Without one, the work can
+  start and its price is still to be agreed. If they agree but send no order, "Ask for the variation order" shows,
+  because only an order changes the contract.
 - Until the Engineer agrees, "Protect your right to" the extra days suggests a notice, counted from the day the
   contractor was told. "Not needed" turns it down.
 - "They've answered" offers everything the Engineer can say, and each says what follows. Agreed: the money goes into the next
-  payment. Not a variation, but do it anyway: claim it, keep talking or accept. Not going ahead: the app asks whether it already
+  payment. Not a variation: claim it, keep talking or accept. Not going ahead: the app asks whether it already
   cost time or money, and that can be claimed. Still discussing, or something else: it stays open and no dates change.
 - If the Engineer agrees less, the contractor can claim the rest, send a new price or accept their answer. Agreeing settles the
   notice, and taking the answer back opens it again.
