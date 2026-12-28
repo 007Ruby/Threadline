@@ -1,7 +1,7 @@
 """A second practice project that shows every step Threadline has, one record for each.
 
-The first practice project tells the story of one job, so it can't hold every step: its contract deletes the dispute
-board, for one. This one has its own short contract, with a board. It's written for practice, names nobody real and
+The first practice project tells the story of one job, so it can't hold every step: its contract sets no last day to
+challenge a rejected claim, for one. This one has its own short contract, which does. It's written for practice, names nobody real and
 isn't copied from a standard form. seed_practice adds it only when asked, because someone in two projects is asked
 which one each new email belongs to.
 """
@@ -17,7 +17,7 @@ from core.simple_pdf import simple_pdf
 from projects.models import MailboxConnection, ProjectMembership
 from projects.services import create_project
 from records.quotes import quote_in
-from tracking.models import ContractDate, ContractReading, DisputeRoute
+from tracking.models import ContractDate, ContractReading
 from tracking.rules import BY_KEY
 
 PROJECT = {
@@ -44,9 +44,7 @@ and send the full claim within 42 days of becoming aware of it. While the effect
 an update shall follow every 30 days, and the last claim within 28 days of the effects ending.
 20.2 Reply to a Claim. The Engineer shall reply to a claim within 42 days of receiving it.
 20.3 Disputes. If the Engineer rejects a claim, the Contractor may refer the dispute to the Dispute Board
-within 28 days. The Dispute Board shall give its decision within 84 days of the referral.
-Either side may object to the decision within 28 days of it. If one does, both shall try to settle
-the dispute amicably for 56 days from the objection, and after that it goes to arbitration.
+within 28 days of the rejection.
 """
 
 # (rule, days or None, counted from, the contract's words, how it stands). "check" waits for someone to accept it.
@@ -64,14 +62,11 @@ DATES = [
     ("verbal_confirmation", 3, "instructed", "in writing within 3 days of being given", "accepted"),
     ("variation_price", 14, "instructed", "within 14 days of the instruction", "differs"),
     ("variation_reply", 21, "price_sent", "within 21 days of receiving it", "accepted"),
-    ("dispute_raise", 28, "claim_rejected", "within 28 days", "accepted"),
-    ("dispute_decision", 84, "dispute_raised", "give its decision within 84 days of the referral", "accepted"),
-    ("dispute_objection", 28, "dispute_decided", "object to the decision within 28 days of it", "accepted"),
-    ("dispute_talks", 56, "dispute_objected", "the dispute amicably for 56 days from the objection", "accepted"),
+    ("dispute_raise", 28, "claim_rejected", "within 28 days of the rejection", "accepted"),
     ("suspension_notice", 21, "notice_sent", "suspend the work after giving 21 days of notice", "accepted"),
     ("termination_notice", 14, "notice_sent", "end the Contract after giving 14 days of notice", "accepted"),
 ]
-CLAUSES = {"dispute_raise": "20.3", "variation_reply": "13.4", "variation_price": "13.3"}  # Their words alone fit more than one clause.
+CLAUSES = {"variation_reply": "13.4", "variation_price": "13.3"}  # Their words alone fit more than one clause.
 TYPED_DAYS, TARGET_DAYS = 21, 10
 
 
@@ -102,9 +97,6 @@ def _contract_dates(user, noor, project):
         if standing == "differs":  # Typed by hand, and the contract says something else.
             date.period_days, date.entered_by_hand, date.suggested, date.source_quote, date.source_label, date.source_chunk = TYPED_DAYS, True, read, "", "", None
         date.save()
-    chunk, quote = _where(project, "both shall try to settle"), "both shall try to settle"
-    DisputeRoute.objects.create(project=project, steps=["decision", "talks", "final"], decider="board", final="arbitration", source_chunk=chunk,
-                                source_label=f"{chunk.part.name}, {chunk.heading}", source_quote=quote, confirmed_by=user, confirmed_at=now)
     # Filled in here, so it isn't also waiting to be read.
     ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": now, "rules": list(BY_KEY)})
 
