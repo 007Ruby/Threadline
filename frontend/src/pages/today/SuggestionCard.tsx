@@ -136,7 +136,7 @@ function VariationForm({ card }: { card: Card }) {
 }
 
 // Asked as a question, so the way out is "No".
-const YES_OR_NO = ["claim_rejected", "in_writing", "in_dispute", "type_change"];
+const YES_OR_NO = ["claim_rejected", "in_writing", "in_dispute", "type_change", "amendment"];
 const FOR_VARIATIONS = ["variation_priced", "variation_answered"];
 
 /** One suggestion: what, why in a line, the main action, then Why?, changes and Not needed. On its own page (here), it doesn't name it. */

@@ -410,12 +410,53 @@ export interface ContractCheck {
   file: string;
   uploaded_by: string;
   replaces: boolean;
+  // An amendment is added beside the contract, once it's confirmed as signed by both sides.
+  amendment?: boolean;
   // Word files have no pages until they're printed.
   pages: number | null;
   clauses: number;
   words: number;
   warnings: string[];
   parts: { name: string; sections: number; first: string[] }[];
+}
+
+/** Where a change comes from: the event, and the shared email whose words say so. */
+export interface ContractChange {
+  id: string;
+  kind: "variation" | "claim";
+  label: string;
+  number: string;
+  title: string;
+  on: string | null;
+  amount: number | null;
+  days: number | null;
+  note: string;
+  event: { id: string; title: string; link: string };
+  // Null when someone recorded it by hand.
+  record: { title: string; date: string; quote: string; link: string } | null;
+}
+
+export interface ContractAmendment {
+  id: string;
+  title: string;
+  on: string | null;
+  dates: { rule: string; label: string; from: string; to: string; status: "suggested" | "confirmed"; quote: string }[];
+  event: { id: string; title: string; link: string } | null;
+  chunk_id: string | null;
+}
+
+/** What has changed since the contract was signed. Worked out from what's recorded, never typed. */
+export interface ContractChanges {
+  price: { original: number | null; change: number; now: number | null };
+  completion: { original: string | null; days: number; now: string | null };
+  // Whether a manager has checked the price and date in the signed contract.
+  confirmed: boolean;
+  confirmed_by: string | null;
+  // What the contract's own words give, until then.
+  suggested: { price?: { value: number; clause: ContractDateClause }; completion_on?: { value: string; clause: ContractDateClause } };
+  work: ContractChange[];
+  terms: ContractAmendment[];
+  can_manage: boolean;
 }
 
 export interface ContractChunkText {

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useContract, useContractText } from "../api/queries";
+import { useContract, useContractChanges, useContractText } from "../api/queries";
 import type { ContractChunkText } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { findQuote } from "../data/quote";
+import { ContractChanges, useStanding } from "./contract/ContractChanges";
 import { CheckUpload, UploadButton } from "./contract/ContractUpload";
 
 const HIGHLIGHT_MS = 2000;
@@ -30,11 +31,17 @@ export function ContractPage() {
   const project = useProject();
   const contract = useContractText(project.id);
   const about = useContract(project.id);
+  const standing = useStanding(useContractChanges(project.id).data);
   const [params] = useSearchParams();
   const target = params.get("chunk");
   const quote = params.get("quote");
   const [flashing, setFlashing] = useState(Boolean(target));
   const loaded = contract.isSuccess;
+
+  const toChanges = params.has("amendment");
+  useEffect(() => {
+    if (loaded && toChanges) document.getElementById("changes")?.scrollIntoView?.();
+  }, [loaded, toChanges]);
 
   useEffect(() => {
     if (!loaded || !target) return;
@@ -68,10 +75,12 @@ export function ContractPage() {
         {parts.map((part) => (
           <a key={part.id ?? part.name} href={`#part-${part.id}`}>{part.name}</a>
         ))}
+        <a href="#changes"><strong>Changes to the contract</strong></a>
       </nav>
       <article className="contract-text">
         <div className="section-head"><h1>Contract</h1>{manages && !check && <div className="row"><UploadButton label="Upload a new version" /></div>}</div>
         {check && <CheckUpload check={check} />}
+        {standing.length > 0 && <p>{standing.map((row) => `${row.name}: ${row.now}`).join(". ")}. <a href="#changes">See what changed</a></p>}
         <p><Link to="/settings?tab=contract-dates">Dates read from this contract, and reading it again</Link></p>
         {parts.map((part) => (
           <section key={part.id ?? part.name} id={`part-${part.id}`} aria-label={part.name}>
@@ -84,6 +93,7 @@ export function ContractPage() {
             ))}
           </section>
         ))}
+        <ContractChanges eventId={params.get("amendment")} />
       </article>
     </div>
   );

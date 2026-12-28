@@ -20,6 +20,7 @@ export const TERMS = {
   verbal: { ask: "Why does it need to be in writing?", means: "Without a written instruction, it's hard to show you were told to make the change, and you may not be paid for it." },
   price: { ask: "What goes in this?", means: "What the change will cost and how many extra days it needs, with how you worked them out." },
   order: { ask: "What's a variation order?", means: "The written instruction that makes a change part of the contract. It has its own number, and usually says the price and any extra days. Until you have one, starting the work is a risk." },
+  amendment: { ask: "What's an amendment?", means: "A document both sides sign to change the contract's own terms, such as a payment time. A variation order changes the work, not the terms." },
   answer: { ask: "What can the Engineer answer?", means: "They can agree your price and time, give their own figures, or say it isn't a variation at all." },
   dispute: { ask: "What's a dispute?", means: "A formal disagreement after a claim is rejected. Each contract has its own steps for settling one, so get legal advice. Threadline only keeps the records together." },
   suspension: { ask: "What's a notice of suspension?", means: "A warning that you'll stop or slow the work if you still aren't paid when its notice period ends. Stopping without the right to can put you in breach, so get advice first." },
@@ -39,7 +40,7 @@ const FOR_DOCUMENT: Partial<Record<string, TermName>> = { notice: "notice", clai
 const FOR_CARD: Partial<Record<string, TermName>> = {
   notice_needed: "notice", late_answer_notice: "notice", rfi_needed: "rfi", rfi_answered: "rfi", effects_ended: "effects_ended",
   statement_sent: "statement", ipc_received: "ipc", payment_received: "payment", variation_priced: "price", variation_answered: "answer", claim_rejected: "dispute",
-  in_writing: "verbal", in_dispute: "dispute", details_asked: "claim", type_change: "variation",
+  in_writing: "verbal", in_dispute: "dispute", amendment: "amendment", details_asked: "claim", type_change: "variation",
 };
 const FOR_STEP: Partial<Record<string, TermName>> = {
   want_claim: "claim", outcome: "reply", answer: "rfi", aware: "aware", statement: "statement", ipc: "ipc", invoice: "tax_invoice", money: "payment",
