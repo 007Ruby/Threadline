@@ -155,14 +155,23 @@ export interface NextStep {
 
 /** The same, on a payment. short names the month too, for a list of several. */
 export interface PaymentStep extends Omit<NextStep, "kind"> {
-  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "variation" | "fixed";
-  // Money agreed on a claim, to ask for in this month's statement: where it came from.
+  kind: "card" | "write" | "contract_date" | "due" | "statement" | "ipc" | "invoice" | "money" | "paid" | "refused" | "unexplained" | "agreed" | "variation" | "interest" | "fixed";
+  // Money agreed on a claim, to ask for in this month's IPA: where it came from.
   event_id?: string;
   short: string;
   payment: { id: string; title: string; month: string };
-  // A variation the Engineer agreed, whose money this month's statement can ask for.
+  // A variation the Engineer agreed, whose money this month's IPA can ask for.
   variation?: { id: string; event_id: string; title: string };
   line_id?: string;
+  // On the IPA: what belongs in it and what doesn't, each with the payment it came from.
+  remember?: { text: string; payment: { id: string; title: string; month: string } }[];
+  // Interest on late months: which months, and the contract's own words for it.
+  late_ids?: string[];
+  clause?: { chunk_id: string; label: string; quote: string } | null;
+  // Late, so what it cost you can be claimed.
+  can_claim?: boolean;
+  // Asking the Engineer why work was left out: your own email to answer, or a message to copy.
+  ask_why?: { item_id: string | null; text: string };
   // A notice of suspension or termination whose notice period is over.
   ended?: boolean;
   not_fixed?: boolean;
