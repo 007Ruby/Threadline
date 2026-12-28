@@ -1,3 +1,5 @@
+import { putToPerson, type Question } from "./confirm";
+
 // Where the API lives: empty locally (Vite forwards /api), the API's own address when hosted.
 export const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
@@ -32,9 +34,20 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     if (!csrfToken()) await fetch(`${API_BASE}/api/auth/csrf/`, { credentials: "include" });
     headers.set("X-CSRFToken", csrfToken());
   }
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
-  if (!response.ok) throw await readError(response);
-  return response;
+  const agreed: string[] = [];
+  for (;;) {
+    const response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
+    if (response.ok) return response;
+    const error = await readError(response);
+    const questions = response.status === 409 ? (error.data?.confirm as Question[] | undefined) : undefined;
+    if (!questions) throw error;
+    // The server noticed something odd and saved nothing. Carrying on sends the same request, naming what was agreed to.
+    const reason = await putToPerson(questions);
+    if (reason === null) throw new ApiError(409, "Nothing was saved.");
+    agreed.push(...questions.map((question) => question.key));
+    headers.set("X-Confirmed", agreed.join(","));
+    if (reason) headers.set("X-Reason", encodeURIComponent(reason));
+  }
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

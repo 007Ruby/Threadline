@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, usePayments, useProjectMutation } from "../api/queries";
 import { Attachments } from "./inbox/Attachments";
+import { HeldEmail } from "./inbox/HeldEmail";
 import { ResponseActions } from "./inbox/ResponseActions";
 import { NoProject } from "./inbox/NoProject";
 import { ProjectMove } from "./inbox/ProjectMove";
@@ -218,6 +219,7 @@ export function InboxPage() {
                   <strong>Looks like phishing.</strong> {selected.suspicious_reason} Don't follow its links or sign in through it.
                 </div>
               )}
+              {selected.held && <HeldEmail item={selected} />}
               <EmailMeta item={selected} />
               <References references={selected.references} />
               <p className="prewrap reader-text">{selected.body || "No details were added."}</p>

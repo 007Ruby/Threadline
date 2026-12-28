@@ -13,6 +13,7 @@ import { sendJson } from "../../lib/api";
 import { ContractDateCheck } from "../contractDates/ContractDateCheck";
 import { KIND_NOUN } from "../drafting/DraftPage";
 import { DisputeStep } from "../disputes/DisputeStep";
+import { LookedAt } from "../inbox/HeldEmail";
 import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
 import { ChangeDate, DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { sendReport } from "../reports/ReportForm";
@@ -128,6 +129,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   if (step.kind === "is_payment") return <IsPayment step={step} home={home} />;
   if (step.kind === "is_variation") return <IsVariation step={step} home={home} />;
   if (step.kind === "rejected" || step.kind === "in_dispute") return <DisputeStep step={step} />;
+  if (step.kind === "held") return <NextItem title={step.title} text={step.text} actions={<><Link className="btn btn-primary" to={step.link!}>Open it</Link><LookedAt itemId={step.item_id!} /></>} />;
   if (step.kind === "ai_failed") return <ReadAgain step={step} home={home} />;
   if (step.kind === "contract_date") return <ContractDateCheck rule={step.rule!} />;
 

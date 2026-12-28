@@ -12,7 +12,8 @@ interface Props {
 }
 
 /**
- * Shown before publishing when the text copies private wording or cites a record the project can't see.
+ * Shown before publishing when the text copies private wording, cites a record the project can't see, states a figure
+ * with no source or uses wording that could cost you.
  * Going back is the default. Publishing anyway is allowed; the server checks again and records the override.
  */
 export function PublishWarning({ warnings, action, pending, onBack, onConfirm }: Props) {
@@ -45,6 +46,23 @@ export function PublishWarning({ warnings, action, pending, onBack, onConfirm }:
               ))}
             </ul>
             <p className="small">Publishing the text won't share these records, but everyone above will read these words.</p>
+          </section>
+        )}
+        {(warnings.figures?.length ?? 0) > 0 && (
+          <section className="stack" aria-label="Figures with no source">
+            <h3>Figures with no source</h3>
+            <ul className="stack warning-list">
+              {warnings.figures!.map((found, index) => <li key={index}><strong>{found.figure}</strong> <span className="small quiet">in “{found.sentence}”</span></li>)}
+            </ul>
+            <p className="small">These aren't in the event's records, the clauses used or your comments.</p>
+          </section>
+        )}
+        {(warnings.wording?.length ?? 0) > 0 && (
+          <section className="stack" aria-label="Wording to check">
+            <h3>Wording to check</h3>
+            <ul className="stack warning-list">
+              {warnings.wording!.map((found, index) => <li key={index}><strong>{found.why}{found.words && <>: “{found.words}”</>}</strong> <span className="small quiet">{found.words ? `in “${found.sentence}”` : found.sentence}</span></li>)}
+            </ul>
           </section>
         )}
         {warnings.unshared.length > 0 && (
