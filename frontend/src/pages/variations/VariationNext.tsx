@@ -2,13 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
 import type { NextStep, VariationDetails } from "../../api/types";
-import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { daysUntil } from "../../data/dates";
 import { sendJson } from "../../lib/api";
-import { KIND_NOUN } from "../drafting/DraftPage";
+import { DocumentButtons } from "../event/DocumentButtons";
 import { nextTitle, useStartDraft } from "../event/EventNext";
 import { MarkSentForm } from "../event/TrailActions";
 import { Term } from "../glossary/Term";
@@ -31,24 +30,8 @@ export const answerBody = ({ on, ...figures }: AnswerGiven) => ({ answered_on: o
 
 type Panel = "" | ChasePanel | "sent" | "answer" | "why" | "price";
 
-/** The buttons for a document of your own: write it, carry on with it, or say it's gone. */
-function DocumentButtons({ step, home, open, toggle }: { step: NextStep; home: string; open: boolean; toggle: () => void }) {
-  const { start, write } = useStartDraft(home);
-  const noun = KIND_NOUN[step.document as keyof typeof KIND_NOUN];
-  const { state = "new", draft_id, publication_id } = step.progress ?? {};
-  return (
-    <>
-      {state === "new" && <LoadingButton type="button" className="btn btn-primary" pending={start.isPending} onClick={() => write(step.document!)}>Write the {noun}</LoadingButton>}
-      {state === "draft" && <Link className="btn btn-primary" to={`/drafts/${draft_id}`}>Continue the {noun}</Link>}
-      {state === "published" && <Link className="btn" to={`/published/${publication_id}`}>Open the {noun}</Link>}
-      <button type="button" className={state === "published" ? "btn btn-primary" : "btn"} aria-expanded={open} onClick={toggle}>I've sent it</button>
-      {start.isError && <Failed error={start.error} />}
-    </>
-  );
-}
-
 // The steps only a variation has. The rest are the event's own.
-const OWN = ["instruction", "price", "reply", "protect", "difference", "in_payments"];
+const OWN = ["instruction", "price", "reply", "difference", "in_payments"];
 export const isVariationStep = (step: NextStep) => OWN.includes(step.kind);
 
 /** One step on a variation. Each one is a suggestion: every step can be done, corrected or turned down. */
@@ -75,12 +58,6 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
       )}
       {step.kind === "reply" && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've answered</button>}
       {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
-      {step.kind === "protect" && (
-        <>
-          <LoadingButton type="button" className="btn btn-primary" pending={start.isPending} onClick={() => write("notice")}>Write a notice</LoadingButton>
-          <button type="button" className="btn" onClick={() => void decide("notice-needed", { needed: false }, "No notice for this one.", { action: "notice-needed", body: { needed: true } })}>Not needed</button>
-        </>
-      )}
       {step.kind === "difference" && (
         <>
           <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ action: "claim" })}>Claim the rest</button>
@@ -129,7 +106,6 @@ export function Decided({ eventId, variation }: { eventId: string; variation: Va
   const closed = stage === "closed";
   const rows = [
     ...(answer === "less" && variation.rest_accepted && !closed ? [{ words: "You accepted the Engineer's answer.", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
-    ...(!answer && variation.notice_not_needed && !closed ? [{ words: "You said this needs no notice.", undo: "Ask me again", action: "notice-needed", body: { needed: true } }] : []),
     ...(payment ? [{ words: <>Its money is in <Link to={`/payments?payment=${payment.id}`}>{payment.month}'s statement</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: payment.id, included: false } }] : []),
   ];
   return (

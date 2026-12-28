@@ -133,6 +133,24 @@ def of_variation(variation, rule):
                 days=found["days"], basis=found["basis"], due=found["due"], entered_by=found["entered_by"])
 
 
+def of_notice(event):
+    """Behind a notice nobody has started yet, counted from the day you became aware."""
+    from tracking import event_next  # It explains its dates here.
+
+    found = event_next.explain(event)
+    if found is None:
+        return None
+    variation = variations.of(event)
+    place, start = _event_place(event), found["start"]
+    link = (
+        ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True, item__occurred_at__date=start)
+        .filter(link_shared()).select_related("item").order_by("item__occurred_at").first()
+    )
+    return _why(place, clause=found["clause"], record=_record(link.item, start, place) if link else None,
+                started="You were told to make the change" if variation and not event.aware_on else "You became aware of it", start=start, start_label=found["counted_from_label"],
+                days=found["days"], basis=found["basis"], due=found["due"], entered_by=found["entered_by"])
+
+
 def of_target(project, rule, start, target, *, issue=None, payment=None, variation=None):
     """Behind a person's own target: who set it, and what the contract does say, if anything."""
     date = ContractDate.objects.get(project=project, rule=rule)

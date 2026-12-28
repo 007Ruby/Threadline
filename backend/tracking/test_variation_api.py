@@ -40,7 +40,7 @@ def test_every_step_goes_through_and_shows_on_the_trail(client, made):
 
 
 @pytest.mark.parametrize(("action", "body", "undo"), [
-    ("in-writing", {"in_writing": False}, {"in_writing": True}), ("notice-needed", {"needed": False}, {"needed": True}), ("accept-rest", {"accepted": True}, {"accepted": False}),
+    ("in-writing", {"in_writing": False}, {"in_writing": True}), ("accept-rest", {"accepted": True}, {"accepted": False}),
 ])
 def test_each_choice_can_be_undone(client, made, action, body, undo):
     before = shown(client, made)

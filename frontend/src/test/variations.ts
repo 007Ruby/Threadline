@@ -3,7 +3,7 @@ import type { EventDetail, NextStep, TimelineEntry, VariationDetails } from "../
 /** What a variation adds to its event, where the Engineer agreed less than was asked for. */
 export const VARIATION: VariationDetails = {
   reference: "EI-038", instructed_on: "2026-11-09", in_writing: true, stage: "decide", status: "Not agreed", asked: { amount: 310000, days: 9, on: "2026-11-12" }, answer: "less",
-  agreed: { amount: 205000, days: 0, on: "2026-12-24" }, rest_accepted: false, notice_not_needed: false, claimed: false, payment: null,
+  agreed: { amount: 205000, days: 0, on: "2026-12-24" }, rest_accepted: false, claimed: false, payment: null,
 };
 
 export const CHANGE_EVENT: EventDetail = {

@@ -264,8 +264,6 @@ class Variation(ProjectOwnedModel):
     agreed_days = models.PositiveIntegerField(null=True, blank=True)
     # A person decided to take the Engineer's figures.
     rest_accepted = models.BooleanField(default=False)
-    # A person said this change needs no notice.
-    notice_not_needed = models.BooleanField(default=False)
     # The notice that agreeing settled, so taking the answer back opens it again.
     settled_notice = models.ForeignKey("Issue", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # The payment whose statement asked for what was agreed.

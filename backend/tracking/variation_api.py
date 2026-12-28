@@ -34,7 +34,7 @@ class VariationView(ProjectAPIView):
 
 
 class VariationActionView(VariationView):
-    """POST events/<id>/variation/<action>/: in-writing, price, price-change, answer, answer-clear, accept-rest, notice-needed, claim, payment."""
+    """POST events/<id>/variation/<action>/: in-writing, price, price-change, answer, answer-clear, accept-rest, claim, payment."""
 
     http_method_names = ["post", "options"]
 
@@ -57,8 +57,6 @@ class VariationActionView(VariationView):
             variations.clear_answer(user, variation)
         elif action == "accept-rest":
             variations.accept_rest(user, variation, yes("accepted"))
-        elif action == "notice-needed":
-            variations.need_notice(user, variation, yes("needed"))
         elif action == "claim":
             variations.claim(user, variation)
         elif action == "payment":

@@ -3,7 +3,7 @@ import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
 import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useEventNext, useProjectMutation } from "../../api/queries";
-import type { Draft, NextStep, SettledRow, VariationDetails } from "../../api/types";
+import type { Draft, EventDetail, NextStep, SettledRow } from "../../api/types";
 import { LoadingButton } from "../../app/LoadingButton";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
@@ -20,6 +20,7 @@ import { sendReport } from "../reports/ReportForm";
 import { SuggestionCard } from "../today/SuggestionCard";
 import { Decided, isVariationStep, VariationNextStep } from "../variations/VariationNext";
 import { AgreedForm } from "./AgreedForm";
+import { EarlyStep, isEarlyStep, TurnedDown } from "./EarlyStep";
 import { MarkSentForm } from "./TrailActions";
 
 export const NOTHING_NEXT = "Nothing needed right now. If a new email changes that, you'll see it here.";
@@ -214,7 +215,8 @@ export function SettledLine({ row }: { row: SettledRow }) {
 }
 
 /** What this event needs now, most urgent first. Under it, what's already decided or settled, in case it needs changing. */
-export function EventNext({ eventId, variation, onClose }: { eventId: string; variation?: VariationDetails | null | undefined; onClose: () => void }) {
+export function EventNext({ event, onClose }: { event: EventDetail; onClose: () => void }) {
+  const { id: eventId, variation } = event;
   const project = useProject();
   const found = useEventNext(project.id, eventId);
   if (found.isError) return <Failed error={found.error} />;
@@ -223,10 +225,11 @@ export function EventNext({ eventId, variation, onClose }: { eventId: string; va
     <div className="stack">
       {found.data?.dispute && <DisputeThread dispute={found.data.dispute} />}
       <NextBox empty={found.isPending ? "Checking what this event needs…" : NOTHING_NEXT}>
-        {(found.data?.items ?? []).map((step) => variation && isVariationStep(step)
+        {(found.data?.items ?? []).map((step) => isEarlyStep(step) ? <EarlyStep key={step.id} step={step} eventId={eventId} /> : variation && isVariationStep(step)
           ? <VariationNextStep key={step.id} step={step} eventId={eventId} variation={variation} />
           : <Step key={step.id} step={step} home={`events/${eventId}`} onClose={onClose} />)}
       </NextBox>
+      {event.status === "open" && <TurnedDown event={event} />}
       {variation && <Decided eventId={eventId} variation={variation} />}
       {settled.map((row) => <SettledLine key={row.issue_id} row={row} />)}
     </div>

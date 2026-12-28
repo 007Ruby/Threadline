@@ -45,6 +45,9 @@ class Event(ProjectOwnedModel):
     type = models.CharField(max_length=20, choices=Type.choices, blank=True)
     type_name = models.CharField(max_length=60, blank=True)  # What the person calls it, when it's Other.
     occurred_on = models.DateField(null=True, blank=True)
+    aware_on = models.DateField(null=True, blank=True)  # When you became aware of it. A notice counts from this day.
+    notice_not_needed = models.BooleanField(default=False)  # Someone turned the notice down. It can be asked again.
+    first_step_not_needed = models.BooleanField(default=False)  # The same, for telling the Engineer or asking them.
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     # True for a payment's file. Its payment is event.payment (see tracking.models.Payment.file).
     is_payment = models.BooleanField(default=False)

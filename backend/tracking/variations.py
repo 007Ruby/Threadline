@@ -54,7 +54,7 @@ def claimed(variation):
 def starts(variation):
     """The dates a period can count from. Being told to make a change is when you became aware of what it costs you."""
     sent = price(variation)
-    return {"instructed": variation.instructed_on, "aware": variation.instructed_on, "price_sent": sent.sent_on if sent else None}
+    return {"instructed": variation.instructed_on, "aware": issues.first_aware(variation.event), "price_sent": sent.sent_on if sent else None}
 
 
 def explain(variation, rule):
@@ -96,9 +96,9 @@ def status(variation):
 
 
 def unanswered_notice(variation):
-    """Whether a notice may still be needed: nothing's agreed, and nobody said it costs no time or needs none."""
+    """Whether a notice may still be needed: nothing's agreed, and nobody said it costs no time."""
     return not (variation.answer == Answer.AGREED or variation.rest_accepted or variation.event.status == Event.Status.CLOSED
-                or variation.notice_not_needed or variation.asked_days == 0 or notice(variation))
+                or variation.asked_days == 0 or notice(variation))
 
 
 # Recording ---------------------------------------------------------------------------------------------------------
@@ -279,12 +279,6 @@ def accept_rest(actor, variation, accepted):
 
 
 @transaction.atomic
-def need_notice(actor, variation, needed):
-    variation.notice_not_needed = not needed
-    return _save(actor, variation, "notice_needed", needed=needed)
-
-
-@transaction.atomic
 def claim(actor, variation):
     """Claim what isn't agreed, on this event. It starts with the notice, unless that's already gone."""
     issue = issues.start(actor, variation.event, Issue.Kind.NOTICE)
@@ -356,6 +350,6 @@ def data(variation):
         "stage": stage(variation), "status": status(variation),
         "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if sent else None},
         "answer": variation.answer or None, "agreed": {"amount": variation.agreed_amount, "days": variation.agreed_days, "on": variation.answered_on},
-        "rest_accepted": variation.rest_accepted, "notice_not_needed": variation.notice_not_needed, "claimed": claimed(variation),
+        "rest_accepted": variation.rest_accepted, "claimed": claimed(variation),
         "payment": {"id": str(variation.asked_for_in_id), "month": f"{variation.asked_for_in.month:%B %Y}"} if variation.asked_for_in_id else None,
     }

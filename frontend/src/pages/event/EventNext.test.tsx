@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { NextStep } from "../../api/types";
+import type { EventDetail, NextStep } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
 import { stubApi } from "../../test/stubApi";
@@ -43,7 +43,7 @@ function show(items: NextStep[], extra: Record<string, unknown> = {}, settled: u
   renderInProject(
     <ToastProvider>
       <Routes>
-        <Route path="/events/e1" element={<EventNext eventId="e1" onClose={onClose} />} />
+        <Route path="/events/e1" element={<EventNext event={{ id: "e1", status: "open" } as EventDetail} onClose={onClose} />} />
         <Route path="/drafts/:id" element={<p>Draft page</p>} />
       </Routes>
     </ToastProvider>,

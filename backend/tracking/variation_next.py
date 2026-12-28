@@ -1,18 +1,13 @@
 """What a variation adds to its event's What's next. Each step is worked out from what's recorded and the contract's dates.
 
-Its notice, claim and questions are the event's own steps (tracking/whats_next.py). Steps show as they apply, not in a fixed track: a price can be sent before anything is in writing, and a notice may be
-needed at any point until the Engineer agrees. Each due date can explain itself, and each step can be declined.
+Its notice, claim and questions are the event's own steps (tracking/event_next.py and whats_next.py). Steps show as they
+apply, not in a fixed track: a price can be sent before anything is in writing. Each due date can explain itself, and each step can be declined.
 """
-from django.utils import timezone
-
 from records.models import AISuggestion
-from tracking import contract_dates, variations
+from tracking import contract_dates, event_next, variations
 from tracking import why as why_date
 from tracking.models import ContractDate
 from tracking.whats_next import _chase, ago, day, document, item
-
-LATE_NOTICE = "The time for giving notice has passed, which can cost you the claim. Send it now, say why it's late, and get advice."
-
 
 ANSWERS = {AISuggestion.Type.VARIATION_PRICED: "price", AISuggestion.Type.VARIATION_ANSWERED: "reply"}
 
@@ -66,22 +61,6 @@ def _reply(variation, user, base):
                subject="The Engineer's answer,", short=f"{variation.title}: the Engineer's answer", due=due, holder="engineer", why=why_date.of_variation(variation, "variation_reply"), **chase, **base)
 
 
-def _protect(variation, base):
-    """A notice keeps the right to what isn't agreed yet, while the two sides are still talking."""
-    date = ContractDate.objects.filter(project=variation.project, rule="notice").first()
-    if date and date.confirmed and date.state == ContractDate.State.NOT_FOUND and not date.period_days:
-        return  # This contract asks for no notice, so none is suggested.
-    due, days = _due(variation, "notice"), variation.asked_days
-    what = "the extra day" if days == 1 else f"the {days} extra days" if days else "extra time and money"
-    if due and due < timezone.localdate():
-        text = LATE_NOTICE
-    else:
-        until = f"If you don't give notice by {day(due)}, you could lose the right to claim." if due else "A notice keeps your right to claim."
-        text = f"The Engineer hasn't agreed this yet. {until} You don't have to claim later."
-    yield item(f"{variation.pk}-protect", "protect", f"Protect your right to {what}", text, subject=f"Protect your right to {what},", short=f"{variation.title}: give notice",
-               due=due, why=why_date.of_variation(variation, "notice"), document="notice", **base)
-
-
 def _decide(variation, base):
     asked, agreed = (variations.figures(variation, *pair) for pair in ((variation.asked_amount, variation.asked_days), (variation.agreed_amount, variation.agreed_days)))
     said = f"You asked for {asked}. " if asked else ""
@@ -95,12 +74,13 @@ def _decide(variation, base):
 
 def _rule_to_check(variation, current):
     """The one contract date the step at hand relies on that nobody has accepted, so it's asked where it's needed."""
-    wanted = (["notice"] if variations.unanswered_notice(variation) else []) + {"verbal": ["verbal_confirmation"], "price": ["variation_price"], "answer": ["variation_reply"]}.get(current, [])
+    wanted = {"verbal": ["verbal_confirmation"], "price": ["variation_price"], "answer": ["variation_reply"]}.get(current, [])
+    if event_next.notice_needed(variation.event) and not contract_dates.is_confirmed(variation.project, "notice"):
+        return None  # The notice's own period is asked first, as a missing one can cost the claim.
     dates = {date.rule: date for date in ContractDate.objects.filter(project=variation.project, rule__in=wanted)}
     for rule in wanted:
         date = dates.get(rule)
-        # A missing notice period always asks, as it can cost the claim. The others only when the contract was read.
-        if not (date and date.confirmed) and (rule == "notice" or (date and date.suggested)):
+        if date and not date.confirmed and date.suggested:
             return rule
     return None
 
@@ -116,8 +96,6 @@ def steps(variation, user):
         yield from _price(variation, user, base)
     if current == "answer":
         yield from _reply(variation, user, base)
-    if variations.unanswered_notice(variation):
-        yield from _protect(variation, base)
     if current == "decide":
         yield from _decide(variation, base)
     if current == "statement":

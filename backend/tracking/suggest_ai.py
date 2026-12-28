@@ -149,7 +149,7 @@ def validate(proposal, record_keys, clause_keys, issue_keys, event=None):
         fields.update(clause=clause, payload={"cause": proposal["cause"], "entitlement": entitlement})
         # The first source's date is the starting guess for when the contractor became aware.
         first = next(i for i in record_keys.values() if str(i.pk) == sources[0]["item_id"])
-        fields["ai_values"] = {"aware_on": first.occurred_at.date().isoformat()}
+        fields["ai_values"] = {"aware_on": (event.aware_on or first.occurred_at.date()).isoformat()}
     if proposal["type"] == "type_change":
         if proposal.get("to") not in Event.Type.values or event is None or proposal["to"] in (event.type, Event.Type.OTHER):
             return None  # The same type, or Other, which needs a name only a person can give.

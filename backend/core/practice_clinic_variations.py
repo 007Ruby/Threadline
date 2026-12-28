@@ -23,7 +23,7 @@ def seed(user, project, ago, paid, mailbox):
     # Told verbally and confirmed by you, with no written instruction back yet. No notice needed.
     desk = add("Reception desk height", "", 9, in_writing=False, description="The Engineer asked for a lower reception desk while on site.")
     sending.mark_sent(user, project, kind=SentRecord.Kind.CONFIRMATION, title="Confirming your instruction: reception desk height", sent_on=ago(7), event=desk.event)
-    variations.need_notice(user, desk, False)
+    services.update_event(user, desk.event, notice_not_needed=True)
 
     # Your price: being written, and published but not sent.
     lights = add("Waiting room lights", "SI-11", 6)

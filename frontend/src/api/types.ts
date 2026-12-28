@@ -118,7 +118,7 @@ export interface Chase { sent_id: string; title: string; sent_on: string; remind
 export interface NextStep {
   id: string;
   kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "dispute" | "dispute_route"
-    | "instruction" | "price" | "reply" | "protect" | "difference" | "in_payments";
+    | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "in_payments";
   title: string;
   subject?: string;
   text: string;
@@ -256,6 +256,11 @@ export interface StaffReportDetail extends StaffReport {
 export interface EventDetail extends Omit<EventSummary, "item_count" | "last_activity" | "next_due"> {
   timeline: TimelineEntry[];
   suggested_due_dates?: DueDateSource[];
+  // When you became aware of it, which a notice counts from. Empty means the first record's date.
+  aware_on?: string | null;
+  // Turned down by a person, and can be asked again.
+  notice_not_needed?: boolean;
+  first_step_not_needed?: boolean;
   // Set while the event is in the Bin: it can be read, but nothing can be added until it's restored.
   binned_at?: string | null;
   // Every reference in the event's records.
@@ -707,7 +712,6 @@ export interface VariationDetails {
   answer: "agreed" | "less" | null;
   agreed: ChangeFigures;
   rest_accepted: boolean;
-  notice_not_needed: boolean;
   // What isn't agreed is being claimed on this event.
   claimed: boolean;
   // The payment whose statement asked for the agreed money.

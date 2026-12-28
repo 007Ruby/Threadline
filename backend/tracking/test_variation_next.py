@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import pytest
 from django.utils import timezone
 
+from records import services
 from tracking import issues, payments, variations, whats_next
 from tracking.models import ContractDate, Payment
 from tracking.today import today_for
@@ -62,7 +63,7 @@ def test_no_notice_is_suggested_when_none_is_needed(variation, user, project, re
     if reason == "no time":
         variations.record_price(user, variation, date(2026, 12, 18), "90000", 0)
     elif reason == "declined":
-        variations.need_notice(user, variation, False)
+        services.update_event(user, variation.event, notice_not_needed=True)
     else:
         ContractDate.objects.filter(project=project, rule="notice").update(state="not_found", period_days=None)
     assert "protect" not in steps(variation, user)

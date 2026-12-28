@@ -25,7 +25,7 @@ const show = async (variation: Partial<VariationDetails> = {}, steps: NextStep[]
   const api = stubApi({
     [`GET ${E}/`]: { ...CHANGE_EVENT, timeline, variation: { ...VARIATION, ...variation } }, [`GET ${E}/next/`]: { items: steps, settled: [] },
     [`GET ${E}/drafts/`]: [], [`GET ${E}/published/`]: [], [`GET ${P}/contract-dates/`]: { dates: [], can_edit: true },
-    ...Object.fromEntries(["claim", "accept-rest", "price", "price-change", "answer", "answer-clear", "in-writing", "notice-needed", "payment"].map((action) => [`POST ${V}/${action}/`, VARIATION])), ...routes,
+    ...Object.fromEntries(["claim", "accept-rest", "price", "price-change", "answer", "answer-clear", "in-writing", "payment"].map((action) => [`POST ${V}/${action}/`, VARIATION])), ...routes,
   });
   renderInProject(<ToastProvider><Routes><Route path="/events/:eventId" element={<EventDetailPage />} /><Route path="*" element={<p>Another page</p>} /></Routes></ToastProvider>, "/events/e1");
   await screen.findByRole("heading", { name: "Rooftop plant move" });
@@ -66,13 +66,13 @@ test("or you send a new price, starting from the last one", async () => {
 });
 
 test("a notice is started here, or isn't needed", async () => {
-  const api = await show({}, [variationStep("protect")], { [`POST ${E}/drafts/`]: { id: "d1" } });
+  const api = await show({}, [variationStep("protect", { document: "notice" })], { [`POST ${E}/drafts/`]: { id: "d1" }, [`PATCH ${E}/`]: {} });
   const box = within(screen.getByRole("region", { name: "What's next" }));
   expect(box.getByRole("button", { name: "What's a notice?" })).toBeInTheDocument();
   await userEvent.click(box.getByRole("button", { name: "Not needed" }));
-  await userEvent.click(box.getByRole("button", { name: "Write a notice" }));
+  await userEvent.click(box.getByRole("button", { name: "Write the notice" }));
   await screen.findByText("Another page");
-  expect(api.sent(`POST ${V}/notice-needed/`)).toEqual([{ needed: false }]);
+  expect(api.sent(`PATCH ${E}/`)).toEqual([{ notice_not_needed: true }]);
   expect(api.sent(`POST ${E}/drafts/`)).toEqual([{ kind: "notice" }]);
 });
 
