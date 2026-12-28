@@ -49,5 +49,5 @@ def test_guide_covers_variations_and_disputes():
 
 
 def test_guide_says_how_to_add_a_contract():
-    for phrase in ["Upload the contract", "Use this contract", "Scans can't be read yet"]:
+    for phrase in ["Upload the contract", "Use this contract", "Changes to the contract", "Add a signed amendment", "Scans can't be read yet"]:
         assert phrase in APP_GUIDE
