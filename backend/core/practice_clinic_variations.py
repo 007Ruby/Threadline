@@ -68,6 +68,17 @@ def seed(user, project, ago, paid, mailbox):
     variations.record_answer(user, canopy, "cancelled", ago(19))
     variations.accept_rest(user, canopy, True)
 
+    # What a variation order can do: give less than you asked, or order the work before its price is agreed.
+    mirror = priced("Corridor mirrors", "", 24, "26000", 3, 18, began="requested")
+    variations.record_order(user, mirror, ago(6), "VO-31", "20000", 1)
+    lamps = add("Bedside lamps", "", 26, began="noticed", description="The room layout shows lamps that aren't in the contract drawings.")
+    variations.record_price(user, lamps, ago(20), "17000", 0)
+    variations.record_answer(user, lamps, "agreed", ago(8))
+    urgent = add("Emergency exit signs", "SI-18", 7)
+    variations.record_order(user, urgent, ago(5), "VO-32")
+    changed = priced("Garden benches", "", 21, "14000", 2, 15, began="requested")
+    variations.record_answer(user, changed, "revise", ago(4))
+
     # Finished: its money was in a paid month's statement. And one moved to the Bin.
     signs = priced("Building signs", "SI-01", 330, "15000", 0, 325)
     variations.record_answer(user, signs, "agreed", ago(320))

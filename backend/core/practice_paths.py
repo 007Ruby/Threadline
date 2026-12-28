@@ -16,8 +16,8 @@ T = AISuggestion.Type
 FIRST_EVENTS = ["Loading bay locked by the Employer's contractor", "Façade bracket drawing missing", "Old pipe found under Building A", "Stair nosing colour",
                 "Noise limits near the hospital, more asked for", "Late delivery slots, now in dispute"]
 
-ANSWER_WORDS = {"agreed": "agreed", "less": "agreed for less", "not_variation": "not a variation, but do it anyway", "cancelled": "not going ahead",
-                "discussing": "still discussing it", "other": "something else", "": "not clear"}
+ANSWER_WORDS = {"agreed": "agreed", "less": "agreed for less", "not_variation": "not a variation", "cancelled": "not going ahead",
+                "discussing": "still discussing it", "revise": "send a changed proposal", "order": "a variation order", "other": "something else", "": "not clear"}
 
 
 class Practice:
@@ -120,10 +120,16 @@ def seed_every_step(user, project, mailbox):
         ("Fish tank in reception", "SI-23", "The Employer has decided not to go ahead with the fish tank.", "decided not to go ahead", "cancelled", "They say the change isn't going ahead."),
         ("Signage lighting", "SI-24", "We'd like to meet next week to go through your price for SI-24.", "go through your price for SI-24", "discussing", "They want to talk about the price."),
         ("Door closers", "SI-25", "Please get two more quotes for SI-25 before we look at it again.", "Please get two more quotes", "other", "They want something from you before they answer."),
+        ("Quiet room carpet", "SI-28", "Please revise your proposal for SI-28 to use the cheaper carpet.", "Please revise your proposal for SI-28", "revise", "They want your proposal changed before they decide."),
+        ("Bike shelter", "SI-29", "Variation Order VO-33 is attached for the bike shelter, at AED 24,000 with 2 additional days.", "Variation Order VO-33 is attached", "order", "It's a variation order for this change."),
         ("Ceiling fans", "SI-26", "Noted on SI-26. Let's keep an eye on the programme.", "Noted on SI-26", "", "They replied to your price, but it isn't clear what they decided."),
     ):
         variation = p.change(title, f"an email looks like this answer: {ANSWER_WORDS[answer]}.", 16, ref, price=("24000", 2, 12))
         p.answer_card(variation.event, f"RE: {ref} {title.lower()}", body, 1, quote, answer, reason)
+    bench = p.change("Deeper treatment benches", "an email accepts it's a change and asks for a proposal.", 12, began="noticed")
+    sending.mark_sent(user, project, kind="notice", title="Notice: deeper treatment benches", sent_on=p.ago(9), event=bench.event)
+    p.answer_card(bench.event, "RE: treatment benches", "We accept this is a change. Please send your proposal for the deeper benches.", 1, "Please send your proposal for the deeper benches", "proposal",
+                  "They accept it's a change, and want your price before ordering it.")
     changed = p.change("Wall protection rails", "the Engineer changed an answer you'd already recorded.", 30, "SI-27", price=("28000", 2, 26))
     variations.record_answer(user, changed, "not_variation", p.ago(15))
     p.answer_card(changed.event, "SI-27, revised response", "On review, we accept SI-27 as a variation and agree AED 28,000 and 2 additional days.", 1, "we accept SI-27 as a variation",
@@ -165,4 +171,6 @@ def seed_every_step(user, project, mailbox):
     p.inbox("Trench at grid C4", "We hit rock at grid C4 that isn't in the ground report.", 0, "We hit rock at grid C4", title="Rock at grid C4", type="site_conditions")
     p.inbox("Sandstorm yesterday", "The sandstorm stopped all outside work yesterday.", 0, "The sandstorm stopped all outside work", title="Sandstorm stopped outside work", type="other", type_name="Severe weather")
     p.inbox("Site walk with Omar", "Omar told us on site to move the mirrors in the therapy room. Nothing in writing yet.", 0, "Omar told us on site to move the mirrors", title="Therapy room mirrors moved", type="variation", in_writing=False)
+    p.inbox("Treatment room windows", "Before we decide, please price larger windows for the treatment rooms.", 1, "please price larger windows", title="Larger treatment room windows", type="variation", began="requested")
+    p.inbox("Handrail height", "The new handrail height isn't in our contract drawings, so we consider it a variation.", 0, "we consider it a variation", title="New handrail height", type="variation", began="noticed")
     p.inbox("Second floor behind", "The second floor is two weeks behind. We need to talk about why.", 0, title="Second floor running late", type=None)
