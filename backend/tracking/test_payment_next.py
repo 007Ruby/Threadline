@@ -19,7 +19,7 @@ def today():
 
 @pytest.fixture
 def payment(project, user, today):
-    """Last month's payment, on a contract that counts everything from the Engineer receiving the statement."""
+    """Last month's payment, on a contract that counts everything from the Engineer receiving the IPA."""
     ProjectMembership.objects.create(project=project, user=user, role="manager")
     for rule, days, start in (("monthly_statement", 7, "month_end"), ("ipc", 28, "statement_received"), ("payment", 56, "statement_received")):
         ContractDate.objects.create(project=project, rule=rule, state="period", period_days=days, counted_from=start, confirmed_by=user,
@@ -38,7 +38,7 @@ def post(user, payment, action, body):
 
 def test_each_step_follows_what_was_recorded(payment, user, today):
     [step] = items(payment, user)
-    assert step["kind"] == "statement" and step["subject"] == "Monthly statement" and step["due_date"] is not None
+    assert step["kind"] == "statement" and step["subject"] == "IPA" and step["due_date"] is not None
     payments.record_statement(user, payment, today - timedelta(days=10), "500000")
     [step] = items(payment, user)
     assert step["kind"] == "ipc" and step["waiting"] and "You asked for AED 500,000." in step["text"]
@@ -63,7 +63,7 @@ def test_late_money_says_what_is_still_to_come(payment, user, today):
     payments.record_receipt(user, payment, today - timedelta(days=2), "100000")
     [step] = items(payment, user)
     assert not step["waiting"] and step["due_date"] == today - timedelta(days=4)
-    assert step["text"] == "AED 100,000 has arrived. AED 300,000 is still to come."
+    assert step["text"] == "AED 100,000 has arrived. AED 300,000 is still to come. It's already certified, so don't add it to another IPA."
 
 
 def test_no_tax_invoice_needed_moves_it_on_and_can_be_undone(payment, user, today):
@@ -83,7 +83,7 @@ def test_refused_work_is_asked_about_then_goes_in_the_next_statement(payment, us
     post(user, payment, "refused", {"line_id": str(line.pk), "decision": "ask_later"})
     assert "refused" not in [i["kind"] for i in items(payment, user)]
     this_month = payments.start_month(user, payment.project, today)
-    assert items(this_month, user)[0]["text"] == "Include the AED 90,000 refused last month, which you chose to ask for again."
+    assert [r["text"] for r in items(this_month, user)[0]["remember"]] == [f"Include the AED 90,000 left out of {payment.month:%B}'s IPC, which you chose to ask for again."]
     post(user, payment, "refused", {"line_id": str(line.pk), "decision": "open"})  # Undo.
     line.refresh_from_db()
     assert line.decision == "open" and line.amount == Decimal("90000")
