@@ -118,7 +118,7 @@ export interface Chase { sent_id: string; title: string; sent_on: string; remind
 export interface NextStep {
   id: string;
   kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "in_dispute"
-    | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "not_variation" | "cancelled" | "in_payments";
+    | "accepted" | "order" | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "not_variation" | "cancelled" | "in_payments";
   title: string;
   subject?: string;
   text: string;
@@ -306,6 +306,8 @@ export interface Suggestion {
   cause_quote?: string;
   // False when the email only reports a change that was said out loud.
   in_writing?: boolean;
+  // How a suggested variation began. See VariationDetails.
+  began?: Began;
 }
 
 export interface EventRef {
@@ -668,7 +670,7 @@ export interface SuggestionCard {
   payment?: { id: string; month: string; asked: number | null } | null;
   // A payment or variation card's form, filled in from the email. quote is where the amount was found. days and answer
   // are only on a variation's, with what was asked for.
-  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[]; days?: number | null; answer?: string; asked?: { amount: number | null; days: number | null } } | null;
+  form?: { on: string | null; amount: string | null; quote: string; lines: { kind: string; amount: string; quote: string }[]; days?: number | null; answer?: string; number?: string; asked?: { amount: number | null; days: number | null; on?: string | null } } | null;
   // link opens the record where this person can see it: on its event or payment, or in their own inbox.
   sources: { item_id: string; title: string; date: string; quote: string; link: string }[];
   clause: { chunk_id: string; label: string; quote: string } | null;
@@ -688,6 +690,9 @@ export interface SuggestionCard {
 /** What was asked for, or agreed, on a variation. Null when it isn't recorded. Zero days means no extra time. */
 export interface ChangeFigures { amount: number | null; days: number | null; on: string | null }
 
+/** You were told to make a change, you think it's one and nobody has said so, or they asked for a proposal. */
+export type Began = "instructed" | "noticed" | "requested";
+
 /** What a variation adds to its event: what was asked for, what the Engineer agreed and where that's got to. */
 export interface VariationDetails {
   // What the letters call it, such as "EI-044".
@@ -695,7 +700,11 @@ export interface VariationDetails {
   instructed_on: string | null;
   // False when it was only said out loud.
   in_writing: boolean;
-  stage: "verbal" | "price" | "answer" | "decide" | "statement" | "finish" | "closed";
+  began?: Began;
+  // They want a proposal before ordering it, and the order once it came. Only an order lets the work start.
+  proposal_asked_on?: string | null;
+  order?: { number: string; on: string } | null;
+  stage: "accepted" | "verbal" | "price" | "answer" | "decide" | "statement" | "finish" | "closed";
   status: string;
   asked: ChangeFigures;
   answer: "agreed" | "less" | "not_variation" | "cancelled" | null;

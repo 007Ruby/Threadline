@@ -31,7 +31,7 @@ export const answerBody = ({ on, ...figures }: AnswerGiven) => ({ answered_on: o
 type Panel = "" | ChasePanel | "sent" | "answer" | "why" | "price";
 
 // The steps only a variation has. The rest are the event's own.
-const OWN = ["instruction", "price", "reply", "difference", "not_variation", "cancelled", "in_payments"];
+const OWN = ["accepted", "order", "instruction", "price", "reply", "difference", "not_variation", "cancelled", "in_payments"];
 export const isVariationStep = (step: NextStep) => OWN.includes(step.kind);
 
 /** One step on a variation. Each one is a suggestion: every step can be done, corrected or turned down. */
@@ -58,6 +58,7 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
       )}
       {step.talking && <button type="button" className="btn" aria-expanded={panel === "price"} onClick={() => toggle("price")}>Send a new price</button>}
       {step.kind === "price" && <button type="button" className="btn btn-quiet" aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've already answered</button>}
+      {(step.kind === "accepted" || step.kind === "order") && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>{step.kind === "order" ? "They've sent it" : "They've replied"}</button>}
       {step.kind === "reply" && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've answered</button>}
       {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "difference" && (
@@ -107,7 +108,7 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
         </div>
       )}
       {panel === "answer" && (
-        <AnswerForm asked={variation.asked} pending={act.isPending} onSave={(answer) => act.mutate({ action: "answer", body: answerBody(answer) }, { onSuccess: () => setPanel("") })} />
+        <AnswerForm asked={step.kind === "order" ? variation.agreed : variation.asked} priced={Boolean(variation.asked.on)} {...(step.kind === "order" ? { only: ["order"], start: { answer: "order", amount: variation.agreed.amount, days: variation.agreed.days } } : {})} pending={act.isPending} onSave={(answer) => act.mutate({ action: "answer", body: answerBody(answer) }, { onSuccess: () => setPanel("") })} />
       )}
       {(act.isError || start.isError) && <Failed error={act.error ?? start.error} />}
     </NextItem>

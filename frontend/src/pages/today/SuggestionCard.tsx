@@ -132,7 +132,7 @@ function VariationForm({ card }: { card: Card }) {
   const start = { ...card.form!, unclear: card.form!.amount === null && (card.form!.days ?? null) === null };
   const props = { start, pending: act.isPending, error: act.error, onSave: (form: PriceSent) => act.mutate({ action: "accept", body: { form } }) };
   if (card.type === "variation_priced") return <PriceForm {...props} />;
-  return <AnswerForm {...props} asked={card.form!.asked ?? {}} />;
+  return <AnswerForm {...props} asked={card.form!.asked ?? {}} priced={Boolean(card.form!.asked?.on)} />;
 }
 
 // Asked as a question, so the way out is "No".

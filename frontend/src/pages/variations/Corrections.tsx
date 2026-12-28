@@ -38,6 +38,18 @@ function AnswerChange({ event, onDone }: { event: ChangeEvent; onDone: () => voi
   );
 }
 
+function OrderChange({ event, onDone }: { event: ChangeEvent; onDone: () => void }) {
+  const act = useVariationAction(event.id);
+  const { variation } = event;
+  return (
+    <div className="stack">
+      <AnswerForm start={{ answer: "order", on: variation.order?.on ?? null, number: variation.order?.number, amount: variation.agreed.amount, days: variation.agreed.days }} asked={variation.asked} only={["order"]} save="Save changes" pending={act.isPending} error={act.error}
+        onSave={(given) => act.mutate({ action: "answer", body: answerBody(given) }, { onSuccess: onDone })} />
+      <div><button type="button" className="linklike small" onClick={() => act.mutate({ action: "order-clear" }, { onSuccess: onDone })}>There's no order yet. Take it off.</button></div>
+    </div>
+  );
+}
+
 function PriceChange({ event, onDone }: { event: ChangeEvent; onDone: () => void }) {
   const act = useVariationAction(event.id);
   const { variation } = event;
@@ -62,6 +74,7 @@ export function correctionFor(event: ChangeEvent, entry: TimelineEntry): ReactNo
   if (entry.milestone_kind === "variation_agreed" || entry.milestone_kind === "variation_less") {
     return <Change name="the answer" figures={<Said lead="The Engineer agreed" {...agreed} none="No amount or days are recorded as agreed." />} form={(close) => <AnswerChange event={event} onDone={close} />} />;
   }
+  if (entry.milestone_kind === "variation_ordered") return <Change name="the order" figures={<p>{event.variation.order?.number || "It has no number recorded."}</p>} form={(close) => <OrderChange event={event} onDone={close} />} />;
   if (entry.milestone_kind === "instructed") return <Change name="the details" form={(close) => <DetailsChange event={event} onDone={close} />} />;
   return null;
 }

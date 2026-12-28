@@ -19,6 +19,7 @@ export const TERMS = {
   variation: { ask: "What's a variation?", means: "A change to the work you agreed to do, instructed by the Engineer. You ask for the extra cost and time it brings." },
   verbal: { ask: "Why does it need to be in writing?", means: "Without a written instruction, it's hard to show you were told to make the change, and you may not be paid for it." },
   price: { ask: "What goes in this?", means: "What the change will cost and how many extra days it needs, with how you worked them out." },
+  order: { ask: "What's a variation order?", means: "The written instruction that makes a change part of the contract. It has its own number, and usually says the price and any extra days. Until you have one, starting the work is a risk." },
   answer: { ask: "What can the Engineer answer?", means: "They can agree your price and time, give their own figures, or say it isn't a variation at all." },
   dispute: { ask: "What's a dispute?", means: "A formal disagreement after a claim is rejected. Each contract has its own steps for settling one, so get legal advice. Threadline only keeps the records together." },
   suspension: { ask: "What's a notice of suspension?", means: "A warning that you'll stop or slow the work if you still aren't paid when its notice period ends. Stopping without the right to can put you in breach, so get advice first." },
@@ -43,7 +44,7 @@ const FOR_CARD: Partial<Record<string, TermName>> = {
 const FOR_STEP: Partial<Record<string, TermName>> = {
   want_claim: "claim", outcome: "reply", answer: "rfi", aware: "aware", statement: "statement", ipc: "ipc", invoice: "tax_invoice", money: "payment",
   refused: "refused", unexplained: "certified",
-  rejected: "dispute", in_dispute: "dispute", instruction: "verbal", price: "price", reply: "answer", protect: "notice", not_variation: "variation", cancelled: "claim", is_variation: "variation", variation: "variation",
+  accepted: "variation", order: "order", rejected: "dispute", in_dispute: "dispute", instruction: "verbal", price: "price", reply: "answer", protect: "notice", not_variation: "variation", cancelled: "claim", is_variation: "variation", variation: "variation",
 };
 
 /** The term a step or suggestion most needs explained, if it has one. */
