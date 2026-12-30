@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EventDetail, NextStep } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
+import { chooseMore } from "../../test/more";
 import { stubApi } from "../../test/stubApi";
 import { EventNext, NOTHING_NEXT } from "./EventNext";
 
@@ -90,18 +91,18 @@ test("Why? gives the clause, the record and the count", async () => {
 
 test("the date can be changed, and put back", async () => {
   const { api } = show([step({ due_date: "2027-01-20", date_changed: true })]);
-  await userEvent.click(await screen.findByRole("button", { name: "Change date" }));
+  await chooseMore("Change date");
   await userEvent.clear(screen.getByLabelText("Due date"));
   await userEvent.type(screen.getByLabelText("Due date"), "2027-01-10");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  await userEvent.click(screen.getByRole("button", { name: "Change date" }));
+  await chooseMore("Change date");
   await userEvent.click(screen.getByRole("button", { name: "Go back to 15 January 2027" }));
   expect(api.sent(`PATCH ${P}/deadlines/d1/`)).toEqual([{ due_date_override: "2027-01-10" }, { due_date_override: null }]);
 });
 
 test("Not needed can be undone", async () => {
   const { api } = show([step()], { [`POST ${P}/issues/i1/claim/`]: {}, [`POST ${P}/issues/i1/reopen/`]: {} });
-  await userEvent.click(await screen.findByRole("button", { name: "Not needed" }));
+  await chooseMore("Not needed");
   expect(api.sent(`POST ${P}/issues/i1/claim/`)).toEqual([{ wants_claim: false }]);
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/issues/i1/reopen/`)).toHaveLength(1);
@@ -113,7 +114,7 @@ test("becoming aware is confirmed in one click, or changed", async () => {
   delete aware.decline;
   const { api } = show([aware], { [`POST ${P}/issues/i1/aware/`]: {} });
   await userEvent.click(await screen.findByRole("button", { name: "Yes" }));
-  await userEvent.click(screen.getByRole("button", { name: "Change date" }));
+  await userEvent.click(screen.getByRole("button", { name: "No, change it" }));
   await userEvent.clear(screen.getByLabelText("Became aware on"));
   await userEvent.type(screen.getByLabelText("Became aware on"), "2026-12-03");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -134,7 +135,7 @@ test("a late reply leads with a follow-up, and still takes their answer", async 
 
 test("while the effects continue, the day they end can be recorded", async () => {
   const { api } = show([step({ subject: "Next interim claim", can_end_effects: true })], { [`POST ${P}/events/e1/milestones/`]: {} });
-  await userEvent.click(await screen.findByRole("button", { name: "The effects have ended" }));
+  await chooseMore("The effects have ended");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(api.sent(`POST ${P}/events/e1/milestones/`)).toEqual([{ kind: "effects_ended", on_date: "2026-12-26" }]);
 });
@@ -143,7 +144,7 @@ test("a due date you added is done or not needed; one from the AI is also report
   const mine = step({ kind: "due", title: "Send the pumping records", subject: "Send the pumping records", why: { ...step().why!, origin: "ai" } });
   delete mine.decline;
   const { api } = show([mine], { [`POST ${P}/reports/`]: {} });
-  await userEvent.click(await screen.findByRole("button", { name: "Not needed" }));
+  await chooseMore("Not needed");
   expect(api.sent(`PATCH ${P}/deadlines/d1/`)).toEqual([{ status: "not_applicable", status_reason: "Not needed" }]);
   expect(api.sent(`POST ${P}/reports/`)).toEqual([{ kind: "due_date_not_applicable", target_id: "d1", comment: "", escalate: false }]);
   await userEvent.click(screen.getByRole("button", { name: "Mark as done" }));
@@ -176,7 +177,7 @@ test("Undo is still offered once the step has left the page", async () => {
     [`POST ${P}/issues/i1/claim/`]: () => { done = true; return {}; },
     [`POST ${P}/issues/i1/reopen/`]: {},
   });
-  await userEvent.click(await screen.findByRole("button", { name: "Not needed" }));
+  await chooseMore("Not needed");
   expect(await screen.findByText(NOTHING_NEXT)).toBeInTheDocument();
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/issues/i1/reopen/`)).toHaveLength(1);

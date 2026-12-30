@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PaymentDetail, PaymentRow, PaymentStep } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
+import { chooseMore } from "../../test/more";
 import { stubApi } from "../../test/stubApi";
 import { PaymentsPage } from "./PaymentsPage";
 
@@ -94,7 +95,7 @@ test("the tax invoice is marked sent, or not needed with undo", async () => {
   await userEvent.type(screen.getByLabelText("Invoice number (optional)"), "TI-007");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(api.sent(`POST ${P}/payments/o1/invoice/`)).toEqual([{ sent_on: "2026-12-26", number: "TI-007", amount: "4116000" }]);
-  await userEvent.click(screen.getByRole("button", { name: "Not needed" }));
+  await chooseMore("Not needed");
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(api.sent(`POST ${P}/payments/o1/invoice-needed/`)).toEqual([{ needed: false }, { needed: true }]);
 });
@@ -134,7 +135,7 @@ test("late money leads with a follow-up, and money received is recorded", async 
 
 test("the date moves when the Engineer received the IPA later", async () => {
   const api = open(detail({ why: { counted_from: "statement_received" }, next: [next({ kind: "money", subject: "AED 1", due_date: "2027-01-09" })] }), { [`POST ${P}/payments/o1/statement-received/`]: {} });
-  await userEvent.click(await screen.findByRole("button", { name: "Change date" }));
+  await chooseMore("Change when the IPA was received");
   const day = screen.getByLabelText("The Engineer received the IPA on");
   expect(day).toHaveValue("2026-11-14");
   await userEvent.clear(day);
@@ -166,7 +167,7 @@ test("the IPA lists what belongs in it, each with a link", async () => {
 
 test("interest is put in the IPA or left out, with the clause to read", async () => {
   const api = open(detail({ next: [next({ kind: "interest", title: "Ask for interest on what was paid late?", late_ids: ["o2"], clause: { chunk_id: "k8", label: "Conditions, 14.8", quote: "interest on late payment" } })] }), { [`POST ${P}/payments/o1/interest/`]: {} });
-  await userEvent.click(await screen.findByRole("button", { name: "See the clause" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Why?" }));
   expect(screen.getByRole("link", { name: "Conditions, 14.8" })).toHaveAttribute("href", "/contract?chunk=k8&quote=interest%20on%20late%20payment");
   await userEvent.click(screen.getByRole("button", { name: "Don't ask" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
@@ -175,7 +176,7 @@ test("interest is put in the IPA or left out, with the clause to read", async ()
 
 test("a claim is offered only when it's late", async () => {
   const api = open(detail({ next: [next({ kind: "ipc", title: "Waiting for the Engineer's IPC", due_date: "2026-11-02", can_claim: true })] }), { [`POST ${P}/payments/o1/claim-late/`]: { event_id: "e5" } });
-  await userEvent.click(await screen.findByRole("button", { name: "Start a claim" }));
+  await chooseMore("Start a claim");
   expect(api.sent(`POST ${P}/payments/o1/claim-late/`)).toHaveLength(1);
 });
 
