@@ -29,7 +29,7 @@ const BEGAN: { id: Began; label: string }[] = [
 /** What the first step will be, so choosing a type never feels like a leap. */
 function firstStep(type: EventType, inWriting: boolean, began: Began) {
   if (type === "variation" && began === "noticed") return "tell the Engineer you think it's a change, with a notice.";
-  if (type === "variation" && began === "requested") return "send your proposal. Don't start the work until it's ordered.";
+  if (type === "variation" && began === "requested") return "send your proposal. Starting before a variation order arrives may risk time or money.";
   if (type === "variation") return inWriting ? "send your price and time." : "confirm the instruction in writing.";
   return {
     access_delay: "ask the Engineer when you'll get in, saying what's blocked and since when.", information_delay: "ask for it with an RFI.",

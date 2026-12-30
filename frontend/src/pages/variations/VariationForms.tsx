@@ -48,7 +48,7 @@ export function PriceForm({ start, pending, error, save = "Save", onSave }: Form
 /** Everything they can say about a change, and what follows from it. */
 export const ANSWERS: { id: Answer; label: string; next: string }[] = [
   { id: "order", label: "They sent a variation order", next: "You can start the work, and what it gives goes into Changes to the contract." },
-  { id: "proposal", label: "Yes, send a proposal", next: "You send the work, price and time. Don't start until it's ordered." },
+  { id: "proposal", label: "Yes, send a proposal", next: "You send the work, price and time. Starting before a variation order arrives may risk time or money." },
   { id: "agreed", label: "Agreed, with price and time", next: "The money goes into your next payment, and any notice is settled." },
   { id: "less", label: "Agreed for less, or none of it", next: "You choose: claim the rest, send a new price, or accept." },
   { id: "revise", label: "They want changes to it", next: "You send a changed proposal. The first one stays on the record." },
