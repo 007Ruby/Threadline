@@ -10,8 +10,8 @@ import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
 import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
-import { ChaseButtons, ChasePanels, CopyMessage, OwnDates, type ChasePanel } from "../next/Chase";
-import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
+import { ChaseButton, ChasePanels, CopyMessage, OwnDates, remindOption, type ChasePanel } from "../next/Chase";
+import { DateForm, NextBox, NextItem, option, WhyDue } from "../next/NextBox";
 import { InvoiceForm, IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
 export function usePaymentAction(paymentId: string) {
@@ -83,11 +83,12 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
       late={late}
       holder={step.holder}
       help={term && <Term name={term} />}
+      why={step.why ? { open: panel === "why", toggle: () => toggle("why") } : step.clause && { open: panel === "clause", toggle: () => toggle("clause") }}
       actions={
         <>
-          {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+          {chasing && <ChaseButton step={step} late={late} panel={panel} toggle={toggle} />}
           {main && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{main}</button>}
-          {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+          {!chasing && <ChaseButton step={step} late={late} panel={panel} toggle={toggle} />}
           {step.kind === "paid" && <button type="button" className="btn btn-primary" onClick={() => act.mutate({ action: "close" })}>Yes, it's paid</button>}
           {step.kind === "unexplained" && (
             <>
@@ -99,23 +100,21 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           {step.kind === "agreed" && (
             <>
               <button type="button" className="btn btn-primary" onClick={() => includeAgreed()}>It's in this IPA</button>
-              <Link className="btn btn-quiet" to={`/events/${step.event_id}`}>Open the event</Link>
+              <Link className="btn" to={`/events/${step.event_id}`}>Open the event</Link>
             </>
           )}
           {step.kind === "variation" && (
             <>
               <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>It's in this IPA</button>
-              <Link className="btn btn-quiet" to={`/events/${step.variation!.event_id}`}>Open the event</Link>
+              <Link className="btn" to={`/events/${step.variation!.event_id}`}>Open the event</Link>
             </>
           )}
           {step.kind === "interest" && (
             <>
               <button type="button" className="btn btn-primary" onClick={() => void interest(true, "It's in this IPA.")}>It's in this IPA</button>
               <button type="button" className="btn" onClick={() => void interest(false, "Interest left out.")}>Don't ask</button>
-              <button type="button" className="btn btn-quiet" aria-expanded={panel === "clause"} onClick={() => toggle("clause")}>See the clause</button>
             </>
           )}
-          {step.can_claim && <button type="button" className="btn btn-quiet" onClick={() => void claimLate()}>Start a claim</button>}
           {step.kind === "refused" && (
             <>
               {step.ask_why && (step.ask_why.item_id
@@ -128,18 +127,20 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           )}
           {step.kind === "fixed" && <button type="button" className="btn" onClick={() => issue.mutate({ action: "fixed" })}>{step.ended ? "Yes, it's been put right" : "It's been put right"}</button>}
           {step.kind === "fixed" && step.ended && !step.not_fixed && <button type="button" className="btn" onClick={() => issue.mutate({ action: "not-fixed" })}>No</button>}
-          {step.why && <button type="button" className="btn btn-quiet" aria-expanded={panel === "why"} onClick={() => toggle("why")}>Why?</button>}
-          {countsFromReceipt && <button type="button" className="btn btn-quiet" aria-expanded={panel === "received"} onClick={() => toggle("received")}>Change date</button>}
-          {step.kind === "invoice" && <button type="button" className="btn btn-quiet" onClick={noInvoice}>Not needed</button>}
         </>
       }
+      more={[
+        ...remindOption(step, toggle),
+        ...option(step.can_claim, "Start a claim", "For when the delay cost you time or money. Opens an event linked to this payment, starting with a notice.", () => void claimLate()),
+        ...option(countsFromReceipt, "Change when the IPA was received", "The due date is counted from that day, so it moves too.", () => toggle("received")),
+        ...option(step.kind === "invoice", "Not needed", "This payment moves on without a tax invoice.", () => void noInvoice()),
+      ]}
     >
       {step.remember && step.remember.length > 0 && (
         <ul aria-label="Remember" className="small">
           {step.remember.map((line) => <li key={line.text}>{line.text} Open {line.payments.map((from, n) => <span key={from.id}>{n > 0 && ", "}<Link to={`/payments?payment=${from.id}`}>{from.month}</Link></span>)}</li>)}
         </ul>
       )}
-      {step.can_claim && <p className="small quiet">Only start a claim if the delay cost you time or money, such as slowing the work.</p>}
       <OwnDates step={step} />
       {panel === "ask-why" && <CopyMessage start={step.ask_why!.text} />}
       {panel === "clause" && step.clause && (

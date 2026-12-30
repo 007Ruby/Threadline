@@ -14,8 +14,8 @@ import { ContractDateCheck } from "../contractDates/ContractDateCheck";
 import { KIND_NOUN } from "../drafting/DraftPage";
 import { DisputeStep } from "../disputes/DisputeStep";
 import { LookedAt } from "../inbox/HeldEmail";
-import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
-import { ChangeDate, DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
+import { ChaseButton, ChasePanels, OwnDates, remindOption, type ChasePanel } from "../next/Chase";
+import { ChangeDate, DateForm, NextBox, NextItem, option, WhyDue } from "../next/NextBox";
 import { sendReport } from "../reports/ReportForm";
 import { SuggestionCard } from "../today/SuggestionCard";
 import { Decided, isVariationStep, VariationNextStep } from "../variations/VariationNext";
@@ -138,9 +138,6 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   const noun = KIND_NOUN[(step.document ?? "claim") as keyof typeof KIND_NOUN];
   const progress = step.progress?.state ?? "new";
   const chasing = Boolean(step.chase) && (late || step.reminded);
-  const quiet = (label: string, next: Panel) => (
-    <button type="button" className="btn btn-quiet" aria-expanded={panel === next} onClick={() => toggle(next)}>{label}</button>
-  );
   const main = (label: string) => (
     <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "main"} onClick={() => toggle("main")}>{label}</button>
   );
@@ -163,23 +160,25 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
           <button type="button" className="btn" onClick={() => issue("claim", { wants_claim: false }, "No claim needed. The notice stays on record.")}>No claim needed</button>
         </>
       )}
-      {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+      {chasing && <ChaseButton step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "outcome" && main("They've replied")}
       {step.kind === "answer" && main("It's answered")}
-      {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+      {!chasing && <ChaseButton step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "aware" && <button type="button" className="btn" onClick={() => issue("aware", { on_date: step.aware_on })}>Yes</button>}
       {step.kind === "due" && <button type="button" className="btn btn-primary" onClick={() => deadline("done", `Done: ${step.title}`)}>Mark as done</button>}
       {step.kind === "close" && <button type="button" className="btn" onClick={onClose}>Yes, close it</button>}
-      {step.can_end_effects && quiet("The effects have ended", "end")}
-      {step.why && quiet("Why?", "why")}
-      {step.deadline_id && quiet("Change date", "date")}
-      {step.kind === "aware" && quiet("Change date", "aware")}
-      {step.decline && <button type="button" className="btn btn-quiet" onClick={() => issue(step.decline!.action, step.decline!.body, "Marked as not needed.")}>{step.decline.label}</button>}
-      {step.kind === "due" && <button type="button" className="btn btn-quiet" onClick={() => deadline("not_applicable", "Marked as not needed.")}>Not needed</button>}
+      {step.kind === "aware" && <button type="button" className="btn" aria-expanded={panel === "aware"} onClick={() => toggle("aware")}>No, change it</button>}
     </>
   );
+  const more = [
+    ...remindOption(step, toggle),
+    ...option(step.can_end_effects, "The effects have ended", "Records the day it stopped costing you time or money. Your final claim is counted from it.", () => toggle("end")),
+    ...option(step.deadline_id, "Change date", "Sets this due date by hand.", () => toggle("date")),
+    ...(step.decline ? [{ label: step.decline.label, says: step.progress?.draft_id ? "Takes this off What's next. The draft is kept." : "Takes this off What's next. You can undo it.", onSelect: () => void issue(step.decline!.action, step.decline!.body, "Marked as not needed.") }] : []),
+    ...option(step.kind === "due", "Not needed", "Takes this date off What's next and the Calendar. You can undo it.", () => void deadline("not_applicable", "Marked as not needed.")),
+  ];
   return (
-    <NextItem title={nextTitle(step)} text={step.text} late={late} holder={step.holder} help={term && <Term name={term} />} actions={actions}>
+    <NextItem title={nextTitle(step)} text={step.text} late={late} holder={step.holder} help={term && <Term name={term} />} why={step.why && { open: panel === "why", toggle: () => toggle("why") }} actions={actions} more={more}>
       <OwnDates step={step} />
       <ChasePanels step={step} panel={panel} onDone={() => setPanel("")} />
       {panel === "why" && step.why && <WhyDue why={step.why} deadlineId={step.deadline_id} />}

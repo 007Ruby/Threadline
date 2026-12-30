@@ -8,8 +8,8 @@ import { daysUntil, dueWords, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { AgreedForm } from "../event/AgreedForm";
 import { Term } from "../glossary/Term";
-import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
-import { ChangeDate, NextItem, WhyDue } from "../next/NextBox";
+import { ChaseButton, ChasePanels, OwnDates, remindOption, type ChasePanel } from "../next/Chase";
+import { ChangeDate, NextItem, option, WhyDue } from "../next/NextBox";
 
 type Panel = "" | ChasePanel | "why" | "date" | "mark" | "ended";
 const ENDINGS = [
@@ -47,19 +47,18 @@ export function DisputeStep({ step }: { step: NextStep }) {
   const actions = rejected ? (
     <>
       <button type="button" className="btn" disabled={act.isPending} onClick={() => void run("settle", { outcome: "rejection_accepted" }, "Rejection accepted.")}>Accept it</button>
-      <ChaseButtons step={step} late={false} panel={panel} toggle={toggle} />
+      <ChaseButton step={step} late={false} panel={panel} toggle={toggle} />
       <button type="button" className="btn" aria-expanded={panel === "mark"} onClick={() => toggle("mark")}>Mark as in dispute</button>
-      {step.why && <button type="button" className="btn btn-quiet" aria-expanded={panel === "why"} onClick={() => toggle("why")}>Why?</button>}
-      {step.deadline_id && <button type="button" className="btn btn-quiet" aria-expanded={panel === "date"} onClick={() => toggle("date")}>Change date</button>}
     </>
   ) : (
-    <>
-      <button type="button" className="btn" aria-expanded={panel === "ended"} onClick={() => toggle("ended")}>It's ended</button>
-      <button type="button" className="btn btn-quiet" disabled={act.isPending} onClick={() => void act.mutate({ action: "undispute" })}>It isn't in dispute</button>
-    </>
+    <button type="button" className="btn" aria-expanded={panel === "ended"} onClick={() => toggle("ended")}>It's ended</button>
   );
+  const more = rejected ? [
+    ...remindOption(step, toggle),
+    ...option(step.deadline_id, "Change date", "Sets this due date by hand.", () => toggle("date")),
+  ] : option(true, "It isn't in dispute", "Goes back to the rejected claim, with its choices.", () => act.mutate({ action: "undispute" }));
   return (
-    <NextItem title={rejected && step.due_date ? `Challenge the rejection, ${dueWords(step.due_date)}` : step.title} text={step.text} late={late} help={<Term name="dispute" />} actions={actions}>
+    <NextItem title={rejected && step.due_date ? `Challenge the rejection, ${dueWords(step.due_date)}` : step.title} text={step.text} late={late} help={<Term name="dispute" />} why={step.why && { open: panel === "why", toggle: () => toggle("why") }} actions={actions} more={more}>
       <OwnDates step={step} />
       <ChasePanels step={step} panel={panel} onDone={() => setPanel("")} />
       {panel === "why" && step.why && <WhyDue why={step.why} deadlineId={step.deadline_id} />}

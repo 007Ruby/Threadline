@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
 import type { DueWhy } from "../../api/types";
@@ -27,14 +27,49 @@ export function NextBox({ children, empty, shown: limit = SHOWN }: { children: R
   );
 }
 
-/** One thing to do: what, a sentence about it, then the buttons. Anything they open goes below. */
-export function NextItem({ title, text, late, holder, help, actions, children }: { title: string; holder?: "engineer" | "employer" | null | undefined; help?: ReactNode; text?: ReactNode; late?: boolean; actions?: ReactNode; children?: ReactNode }) {
+/** Something you can do but usually don't need to. says is one line on what it does, so nobody has to guess. */
+export interface MoreOption { label: string; says: string; onSelect: () => void }
+
+/** An option that only shows sometimes, for building the list. */
+export const option = (show: unknown, label: string, says: string, onSelect: () => void): MoreOption[] => (show ? [{ label, says, onSelect }] : []);
+
+export function MoreList({ options, onPick }: { options: MoreOption[]; onPick: () => void }) {
+  const id = useId();
+  return (
+    <div className="more-panel" role="group" aria-label="More">
+      {options.map(({ label, says, onSelect }, index) => (
+        <button key={label} type="button" aria-label={label} aria-describedby={`${id}-${index}`} onClick={() => { onPick(); onSelect(); }}>
+          <strong>{label}</strong><span id={`${id}-${index}`}>{says}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Why? in the corner of an item, away from the buttons that do something. */
+export interface WhyToggle { open: boolean; toggle: () => void }
+
+export const WhyCorner = ({ open, toggle }: WhyToggle) => <button type="button" className="btn btn-quiet next-why" aria-expanded={open} onClick={toggle}>Why?</button>;
+
+/**
+ * One thing to do: what, a sentence about it, then the buttons. At most two do the usual things, unless it's a real
+ * choice, where every answer shows. Why? is in the corner, and the rest wait under More. What they open goes below.
+ */
+export function NextItem({ title, text, late, holder, help, why, actions, more = [], children }: { why?: WhyToggle | false | null | undefined; more?: MoreOption[]; title: string; holder?: "engineer" | "employer" | null | undefined; help?: ReactNode; text?: ReactNode; late?: boolean; actions?: ReactNode; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
     <article className="next-item" aria-label={title}>
+      {why && <WhyCorner {...why} />}
       {holder && <p className="turn">{holder === "engineer" ? "With the Engineer" : "With the Employer"}</p>}
       <div className="next-title"><h3 className={late ? "due-text" : undefined}>{title}</h3>{help}</div>
       {text && <p>{text}</p>}
-      {actions && <div className="next-actions">{actions}</div>}
+      {(actions || more.length > 0) && (
+        <div className="next-actions">
+          {actions}
+          {more.length > 0 && <button type="button" className="btn btn-quiet next-more" aria-expanded={open} onClick={() => setOpen(!open)}>More</button>}
+        </div>
+      )}
+      {open && more.length > 0 && <MoreList options={more} onPick={() => setOpen(false)} />}
       {children}
     </article>
   );

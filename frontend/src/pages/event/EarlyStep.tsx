@@ -8,7 +8,7 @@ import { daysUntil, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
-import { DateForm, NextItem, WhyDue } from "../next/NextBox";
+import { DateForm, NextItem, option, WhyDue } from "../next/NextBox";
 import { DocumentButtons } from "./DocumentButtons";
 import { nextTitle } from "./EventNext";
 import { MarkSentForm } from "./TrailActions";
@@ -35,16 +35,14 @@ export function EarlyStep({ step, eventId }: { step: NextStep; eventId: string }
   const term = termFor(step);
   // Awaited rather than passed as onSuccess: a finished step leaves the page, and its onSuccess would go with it.
   const turnDown = () => save.mutateAsync({ [FLAG[kind]]: true }).then(() => toast({ message: "Marked as not needed.", onAction: () => save.mutate({ [FLAG[kind]]: false }) }), () => undefined);
-  const actions = (
-    <>
-      <DocumentButtons step={step} home={home} open={panel === "sent"} toggle={() => toggle("sent")} />
-      {step.why && <button type="button" className="btn btn-quiet" aria-expanded={panel === "why"} onClick={() => toggle("why")}>Why?</button>}
-      {kind === "protect" && <button type="button" className="btn btn-quiet" aria-expanded={panel === "aware"} onClick={() => toggle("aware")}>Change when you became aware</button>}
-      <button type="button" className="btn btn-quiet" disabled={save.isPending} onClick={() => void turnDown()}>Not needed</button>
-    </>
-  );
+  const more = [
+    ...option(kind === "protect", "Change when you became aware", "The time for giving notice is counted from that day, so its date moves too.", () => toggle("aware")),
+    ...option(true, "Not needed", "Takes this off What's next. You can ask for it again below the box.", () => void turnDown()),
+  ];
   return (
-    <NextItem title={nextTitle(step)} text={step.text} late={Boolean(step.due_date && daysUntil(step.due_date) < 0)} help={term && <Term name={term} />} actions={actions}>
+    <NextItem title={nextTitle(step)} text={step.text} late={Boolean(step.due_date && daysUntil(step.due_date) < 0)} help={term && <Term name={term} />}
+      why={step.why && { open: panel === "why", toggle: () => toggle("why") }} more={more}
+      actions={<DocumentButtons step={step} home={home} open={panel === "sent"} toggle={() => toggle("sent")} />}>
       {panel === "why" && step.why && <WhyDue why={step.why} deadlineId={null} />}
       {panel === "sent" && <MarkSentForm home={home} kinds={SENT[kind]} publicationId={step.progress?.publication_id} onDone={() => setPanel("")} />}
       {panel === "aware" && (
