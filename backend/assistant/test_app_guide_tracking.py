@@ -20,7 +20,7 @@ def test_guide_covers_whats_next_and_payments_of_their_own():
 
 
 def test_guide_covers_payments_inboxes_and_serious_notices():
-    for phrase in ["Refused by the Engineer", "Choose a project", "Get legal advice before sending", "never says you\n  can terminate"]:
+    for phrase in ["Refused by the Engineer", "Choose a project", "Legal advice recommended before you send this", "never says you\n  can terminate"]:
         assert phrase in APP_GUIDE
 
 

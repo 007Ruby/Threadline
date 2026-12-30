@@ -114,7 +114,7 @@ test("a variation says how it began, and one you noticed isn't asked how you wer
   expect(screen.queryByRole("radio", { name: "Verbally" })).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("tell the Engineer you think it's a change, with a notice.");
   await userEvent.click(screen.getByRole("radio", { name: "They asked you for a proposal" }));
-  expect(screen.getByRole("status")).toHaveTextContent("Don't start the work until it's ordered.");
+  expect(screen.getByRole("status")).toHaveTextContent("Starting before a variation order arrives may risk time or money.");
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ began: "requested", in_writing: true });
 });

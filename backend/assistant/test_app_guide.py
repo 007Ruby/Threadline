@@ -48,7 +48,7 @@ def test_guide_covers_event_types():
 
 
 def test_guide_covers_variations_and_disputes():
-    for phrase in ["Get this instruction in writing", "send a proposal", "Don't start this work yet", "Protect your right to", "It's in this IPA", "Mark as in dispute", "doesn't track dispute deadlines"]:
+    for phrase in ["Get this instruction in writing", "send a proposal", "Starting before it arrives may risk time or money", "Protect your right to", "It's in this IPA", "Mark as in dispute", "doesn't track dispute deadlines"]:
         assert phrase in APP_GUIDE
 
 
