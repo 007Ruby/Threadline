@@ -63,7 +63,19 @@ def test_late_money_says_what_is_still_to_come(payment, user, today):
     payments.record_receipt(user, payment, today - timedelta(days=2), "100000")
     [step] = items(payment, user)
     assert not step["waiting"] and step["due_date"] == today - timedelta(days=4)
-    assert step["text"] == "AED 100,000 has arrived. AED 300,000 is still to come. It's already certified, so don't add it to another IPA."
+    assert step["text"] == "AED 100,000 has arrived. AED 300,000 is still to come."
+    assert "Don't add it to another IPA" in step["why"]["note"]
+
+
+def test_the_vat_is_explained_when_the_invoice_is_more_than_was_certified(payment, user, today):
+    payments.record_statement(user, payment, today - timedelta(days=60))
+    payments.record_ipc(user, payment, today - timedelta(days=30), "800000")
+    payments.record_invoice(user, payment, today - timedelta(days=30), amount="840000")
+    text = lambda: items(payment, user)[0]["text"]  # noqa: E731
+    assert text().startswith("AED 800,000 certified, plus 5% VAT. The Employer had until ")
+    payment.invoice_amount = 820000  # Not the usual rate, so no rate is claimed.
+    payment.save()
+    assert text().startswith("AED 800,000 certified, and the tax invoice says AED 820,000.")
 
 
 def test_no_tax_invoice_needed_moves_it_on_and_can_be_undone(payment, user, today):

@@ -54,13 +54,13 @@ def test_the_three_replies_each_lead_somewhere(add, user, said, step):
 def test_a_proposal_says_not_to_start_until_its_ordered(add, user):
     found = add(began="requested")
     assert variations.on_hold(found) and not event_next.notice_needed(found.event)  # Nothing's ordered, so there's nothing to protect.
-    assert kinds(found, user)["price"]["title"] == "Send your proposal" and "Don't start this work yet" in kinds(found, user)["price"]["text"]
+    assert kinds(found, user)["price"]["title"] == "Send your proposal" and "No variation order yet. Starting before it arrives may risk" in kinds(found, user)["price"]["text"]
     variations.record_price(user, found, TODAY(), "310000", 6)
     waiting = kinds(found, user)["reply"]
-    assert waiting["title"] == "Waiting for the variation order" and "Don't start this work yet" in waiting["text"]
+    assert waiting["title"] == "Waiting for the variation order" and "No variation order yet. Starting before it arrives may risk" in waiting["text"]
     answer(user, found, "order", number="VO-07", amount="310000", days=6)
     assert not variations.on_hold(found) and found.answer == "agreed" and found.order_number == "VO-07"
-    assert "Don't start" not in str(kinds(found, user))
+    assert "Starting before" not in str(kinds(found, user))
 
 
 def test_an_order_for_less_changes_only_what_it_gives(add, user):
@@ -109,7 +109,7 @@ def test_agreeing_without_an_order_asks_for_one(add, user):
     assert "order" not in kinds(instructed, user)  # The written instruction it began with already ordered it.
     variations.record_price(user, found, TODAY(), "310000", 6)
     answer(user, found, "agreed")
-    assert "The contract only changes once there is one." in kinds(found, user)["order"]["text"] and "close" not in kinds(found, user)
+    assert "The contract only changes once it does." in kinds(found, user)["order"]["text"] and "close" not in kinds(found, user)
     answer(user, found, "order", number="VO-11")
     assert "order" not in kinds(found, user) and found.agreed_amount == 310000  # What was agreed stays.
 
