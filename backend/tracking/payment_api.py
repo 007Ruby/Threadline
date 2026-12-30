@@ -54,7 +54,7 @@ class PaymentView(ProjectAPIView):
 
 class PaymentActionView(ProjectAPIView):
     """POST payments/<id>/<action>/: statement, statement-received, statement-change, ipc, ipc-remove,
-    explain, agreed, invoice, invoice-needed, received, close, reopen, refused.
+    explain, agreed, interest, claim-late, invoice, invoice-needed, received, close, reopen, refused.
     """
 
     def post(self, request, project_id, payment_id, action):
@@ -82,6 +82,13 @@ class PaymentActionView(ProjectAPIView):
         elif action == "agreed":
             issue = get_object_or_404(Issue, pk=request.data.get("issue_id"), project=self.project)
             payments.ask_for_agreed(request.user, payment, issue, serializers.BooleanField().run_validation(request.data.get("included")))
+        elif action == "interest":
+            ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False).run_validation(request.data.get("late_ids"))
+            late = list(Payment.objects.filter(pk__in=ids, project=self.project))
+            included = serializers.BooleanField(allow_null=True).run_validation(request.data.get("included"))
+            payments.ask_for_interest(request.user, payment, late, included)
+        elif action == "claim-late":
+            payments.claim_late(request.user, payment)
         elif action == "explain":
             payments.explain_shortfall(request.user, payment, request.data.get("kind"))
         elif action == "invoice":

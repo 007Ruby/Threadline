@@ -269,7 +269,7 @@ def morning_brief(project, today, user):
     }
 
 
-PAYMENT_DUE = {"statement": "Monthly statement", "ipc": "IPC", "payment": "Payment"}
+PAYMENT_DUE = {"statement": "IPA", "ipc": "IPC", "payment": "Payment"}
 
 
 def _payment_dates(project, first, last):

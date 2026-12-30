@@ -6,10 +6,10 @@ from core.test_practice_every_step import kinds_in_the_app
 from records.models import AISuggestion, Event, Item
 from records.quotes import quote_in
 from tracking import suggest_ai, suggestions, whats_next
+from tracking.models import Payment
 from tracking.paths import PATHS
 
 pytestmark = pytest.mark.django_db
-FOR_PAYMENTS = {*suggestions.PAYMENT_STEPS}
 
 
 def of_card(card, event):
@@ -33,6 +33,9 @@ def shown(project):
         for step in whats_next.for_event(event, project.owner)["items"]:
             detail = {"first": event.type, "write": step.get("document")}.get(step["kind"])
             names |= {of_card(step["card"], event)} if step["kind"] == "card" else {f"step:{step['kind']}{f':{detail}' if detail else ''}"}
+    for payment in Payment.objects.filter(project=project):
+        for step in whats_next.for_payment(payment, project.owner)["items"]:
+            names.add(f"pay:card:{AISuggestion.objects.get(pk=step['card']['id']).type}" if step["kind"] == "card" else f"pay:{step['kind']}")
     for found in AISuggestion.objects.filter(project=project, type="new_event", status="pending"):
         told = {"requested": ":asked", "noticed": ":noticed"}.get(found.payload.get("began"), ":written" if found.payload.get("in_writing", True) else ":verbal") if found.payload.get("type") == "variation" else ""
         names.add(f"inbox:new_event:{found.payload.get('type') or 'unclear'}{told}")
@@ -46,8 +49,10 @@ def test_every_path_has_an_example_to_try(both):  # noqa: F811
 
 def test_nothing_is_suggested_that_isnt_on_the_list():
     listed = {tuple(path.shows.split(":")[:2]) for path in PATHS}
-    assert {str(kind.value) for kind in suggestions.KINDS if kind not in FOR_PAYMENTS} == {name for where, name in listed if where == "card"}
+    assert {str(kind.value) for kind in suggestions.KINDS if kind not in suggestions.PAYMENT_STEPS} == {name for where, name in listed if where == "card"}
+    assert {path.shows for path in PATHS if path.shows.startswith("pay:card:")} == {f"pay:card:{kind.value}" for kind in suggestions.PAYMENT_STEPS}
     assert {name for where, name in listed if where == "step"} >= kinds_in_the_app(payments=False) - {"card"}
+    assert {name for where, name in listed if where in ("step", "pay")} >= kinds_in_the_app() - {"card"}
 
 
 def test_the_ai_is_told_about_every_suggestion_it_can_make():

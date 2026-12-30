@@ -10,7 +10,7 @@ import { sendJson } from "../../lib/api";
 import { nextTitle, Step } from "../event/EventNext";
 import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
-import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
+import { ChaseButtons, ChasePanels, CopyMessage, OwnDates, type ChasePanel } from "../next/Chase";
 import { DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { InvoiceForm, IpcForm, MoneyInForm, StatementSentForm, type Figures } from "./PaymentForms";
 
@@ -44,7 +44,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
     sendJson(projectPath(project.id, `issues/${step.issue_id}/${action}/`), "POST", body ?? {}),
   );
   const include = useProjectMutation(project.id, (change: () => Promise<unknown>) => change());
-  const [panel, setPanel] = useState<"" | ChasePanel | "main" | "why" | "received">("");
+  const [panel, setPanel] = useState<"" | ChasePanel | "main" | "why" | "received" | "ask-why" | "clause">("");
   const toggle = (next: typeof panel) => setPanel(panel === next ? "" : next);
   const close = () => setPanel("");
   const late = Boolean(step.due_date && daysUntil(step.due_date) < 0);
@@ -62,14 +62,19 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
   const term = termFor(step);
   const includeAgreed = () => {
     const say = (included: boolean) => act.mutateAsync({ action: "agreed", body: { issue_id: step.issue_id, included } });
-    return say(true).then(() => toast({ message: "It's in this statement.", onAction: () => void say(false) }), () => undefined);
+    return say(true).then(() => toast({ message: "It's in this IPA.", onAction: () => void say(false) }), () => undefined);
   };
   const includeVariation = () => {
     const say = (included: boolean) => sendJson(projectPath(project.id, `events/${step.variation!.event_id}/variation/payment/`), "POST", { payment_id: payment.id, included });
-    return include.mutateAsync(() => say(true)).then(() => toast({ message: "It's in this statement.", onAction: () => include.mutate(() => say(false)) }), () => undefined);
+    return include.mutateAsync(() => say(true)).then(() => toast({ message: "It's in this IPA.", onAction: () => include.mutate(() => say(false)) }), () => undefined);
   };
+  const interest = (included: boolean, message: string) => {
+    const say = (value: boolean | null) => act.mutateAsync({ action: "interest", body: { late_ids: step.late_ids, included: value } });
+    return say(included).then(() => toast({ message, onAction: () => void say(null) }), () => undefined);
+  };
+  const claimLate = () => act.mutateAsync({ action: "claim-late" }).then((result) => navigate(`/events/${result.event_id}`), () => undefined);
   const main = MAIN[step.kind];
-  // Many contracts count from the Engineer receiving the statement, which can be later than the day it was sent.
+  // Many contracts count from the Engineer receiving the IPA, which can be later than the day it was sent.
   const countsFromReceipt = step.due_date && payment.why?.counted_from === "statement_received" && payment.dates.statement;
   return (
     <NextItem
@@ -93,19 +98,30 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           )}
           {step.kind === "agreed" && (
             <>
-              <button type="button" className="btn btn-primary" onClick={() => includeAgreed()}>It's in this statement</button>
+              <button type="button" className="btn btn-primary" onClick={() => includeAgreed()}>It's in this IPA</button>
               <Link className="btn btn-quiet" to={`/events/${step.event_id}`}>Open the event</Link>
             </>
           )}
           {step.kind === "variation" && (
             <>
-              <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>It's in this statement</button>
+              <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>It's in this IPA</button>
               <Link className="btn btn-quiet" to={`/events/${step.variation!.event_id}`}>Open the event</Link>
             </>
           )}
+          {step.kind === "interest" && (
+            <>
+              <button type="button" className="btn btn-primary" onClick={() => void interest(true, "It's in this IPA.")}>It's in this IPA</button>
+              <button type="button" className="btn" onClick={() => void interest(false, "Interest left out.")}>Don't ask</button>
+              <button type="button" className="btn btn-quiet" aria-expanded={panel === "clause"} onClick={() => toggle("clause")}>See the clause</button>
+            </>
+          )}
+          {step.can_claim && <button type="button" className="btn btn-quiet" onClick={() => void claimLate()}>Start a claim</button>}
           {step.kind === "refused" && (
             <>
-              <button type="button" className="btn" onClick={() => refused("ask_later", "It'll be in next month's reminder.")}>Ask again next month</button>
+              {step.ask_why && (step.ask_why.item_id
+                ? <Link className="btn btn-primary" to={`/?item=${step.ask_why.item_id}`}>Ask why</Link>
+                : <button type="button" className="btn btn-primary" aria-expanded={panel === "ask-why"} onClick={() => toggle("ask-why")}>Ask why</button>)}
+              <button type="button" className="btn" onClick={() => refused("ask_later", "Your next IPA will remind you.")}>Add it to the next IPA</button>
               <button type="button" className="btn" onClick={() => refused("event")}>Claim it</button>
               <button type="button" className="btn btn-quiet" onClick={() => refused("accepted", "Accepted.")}>Accept it</button>
             </>
@@ -118,11 +134,21 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
         </>
       }
     >
+      {step.remember && step.remember.length > 0 && (
+        <ul aria-label="Remember" className="small">
+          {step.remember.map((line) => <li key={line.text}>{line.text} <Link to={`/payments?payment=${line.payment.id}`}>Open {line.payment.month}</Link></li>)}
+        </ul>
+      )}
+      {step.can_claim && <p className="small quiet">Only start a claim if the delay cost you time or money, such as slowing the work.</p>}
       <OwnDates step={step} />
+      {panel === "ask-why" && <CopyMessage start={step.ask_why!.text} />}
+      {panel === "clause" && step.clause && (
+        <blockquote className="small">“{step.clause.quote}” <Link to={`/contract?chunk=${step.clause.chunk_id}&quote=${encodeURIComponent(step.clause.quote)}`}>{step.clause.label}</Link></blockquote>
+      )}
       <ChasePanels step={step} panel={panel} onDone={close} />
       {panel === "why" && step.why && <WhyDue why={step.why} />}
       {panel === "received" && (
-        <DateForm label="The Engineer received the statement on" initial={payment.dates.statement_received ?? payment.dates.statement!} save="Save" pending={act.isPending}
+        <DateForm label="The Engineer received the IPA on" initial={payment.dates.statement_received ?? payment.dates.statement!} save="Save" pending={act.isPending}
           onSave={(day) => act.mutate({ action: "statement-received", body: { received_on: day } }, { onSuccess: close })} />
       )}
       {panel === "main" && step.kind === "statement" && (

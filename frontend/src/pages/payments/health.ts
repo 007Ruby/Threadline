@@ -22,15 +22,15 @@ function cell(step: HealthStep, done: string, since: string): Cell {
   return { text: `${since} ${days(step.days!)} ago`, note: "The contract gives no deadline", tone: "quiet" };
 }
 
-/** The certificate column. Before there's a statement there's nothing to certify, so it says where the statement is. */
+/** The certificate column. Before there's an IPA there's nothing to certify, so it says where the IPA is. */
 export function certificationCell(row: PaymentRow): Cell {
   const { certification } = row.health!;
   if (certification.state !== "not_started") return cell(certification, "Certified", "Sent");
   const due = row.due.statement;
-  if (due) return { text: `Statement ${dueWords(due)}`, note: "", tone: daysUntil(due) < 0 ? "late" : "quiet" };
+  if (due) return { text: `IPA ${dueWords(due)}`, note: "", tone: daysUntil(due) < 0 ? "late" : "quiet" };
   const start = parseIso(row.month);
   const end = toIso(new Date(start.getFullYear(), start.getMonth() + 1, 0));
-  return { text: "Statement not sent", note: daysUntil(end) >= 0 ? `The month ends on ${exactDay(end)}` : "Ready to send", tone: "quiet" };
+  return { text: "IPA not sent", note: daysUntil(end) >= 0 ? `The month ends on ${exactDay(end)}` : "Ready to send", tone: "quiet" };
 }
 
 /** The money column. It can't be early or late until there's a certificate to pay. */

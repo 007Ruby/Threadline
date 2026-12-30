@@ -283,8 +283,8 @@ class AISuggestion(ProjectOwnedModel):
         INTERIM_CLAIM_DUE = "interim_claim_due", "Interim claim due"
         FINAL_CLAIM_DUE = "final_claim_due", "Final claim due"
         # Payment cards, all worked out by code.
-        STATEMENT_DUE = "statement_due", "Statement due"
-        STATEMENT_SENT = "statement_sent", "Statement sent"
+        STATEMENT_DUE = "statement_due", "IPA due"
+        STATEMENT_SENT = "statement_sent", "IPA sent"
         IPC_RECEIVED = "ipc_received", "IPC received"
         IPC_LATE = "ipc_late", "IPC late"
         INVOICE_NEEDED = "invoice_needed", "Tax invoice not sent"

@@ -44,7 +44,7 @@ KINDS = {
     T.TYPE_CHANGE: Kind("Is this %s?", "Yes, change it"),
     T.EFFECTS_ENDED: Kind("Have the effects ended?", "Record the end date", edits=("ended_on",)),
     # Payment cards open the form a person would fill in by hand, already filled in from the email.
-    T.STATEMENT_SENT: Kind("Is this your %s statement?", "Check and record it", ai=False),
+    T.STATEMENT_SENT: Kind("Is this your %s IPA?", "Check and record it", ai=False),
     T.IPC_RECEIVED: Kind("Is this the IPC for %s?", "Check and record it", ai=False),
     T.PAYMENT_RECEIVED: Kind("Is this money for %s?", "Check and record it", ai=False),
     # The same for a variation: the price you sent, and the Engineer's answer to it.

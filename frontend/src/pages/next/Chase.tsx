@@ -23,11 +23,12 @@ export function followUpText(step: Chased) {
 export function ChaseButtons({ step, late, panel, toggle }: { step: Chased; late: boolean; panel: string; toggle: (next: ChasePanel) => void }) {
   if (!step.chase) return null;
   const strong = late || step.reminded ? "btn btn-primary" : "btn";
+  const ask = step.kind === "money" && late ? "Ask for overdue payment" : "Write a follow-up";
   return (
     <>
       {step.follow_up_item_id
-        ? <Link className={strong} to={`/?item=${step.follow_up_item_id}`}>Write a follow-up</Link>
-        : <button type="button" className={strong} aria-expanded={panel === "follow-up"} onClick={() => toggle("follow-up")}>Write a follow-up</button>}
+        ? <Link className={strong} to={`/?item=${step.follow_up_item_id}`}>{ask}</Link>
+        : <button type="button" className={strong} aria-expanded={panel === "follow-up"} onClick={() => toggle("follow-up")}>{ask}</button>}
       <button type="button" className="btn btn-quiet" aria-expanded={panel === "remind"} onClick={() => toggle("remind")}>{step.chase.remind_on ? "Change reminder" : "Remind me"}</button>
     </>
   );
@@ -45,9 +46,9 @@ export function OwnDates({ step }: { step: Chased }) {
   );
 }
 
-function CopyMessage({ step }: { step: Chased }) {
+export function CopyMessage({ start }: { start: string }) {
   const toast = useToast();
-  const [text, setText] = useState(followUpText(step));
+  const [text, setText] = useState(start);
   return (
     <div className="stack">
       <p className="small quiet">There's no email of yours linked to this, so copy this into a new one.</p>
@@ -62,7 +63,7 @@ export function ChasePanels({ step, panel, onDone }: { step: Chased; panel: stri
   const project = useProject();
   const save = useProjectMutation(project.id, (on: string | null) => sendJson(projectPath(project.id, `sent/${step.chase!.sent_id}/`), "PATCH", { chase_on: on }));
   if (!step.chase) return null;
-  if (panel === "follow-up") return <CopyMessage step={step} />;
+  if (panel === "follow-up") return <CopyMessage start={followUpText(step)} />;
   if (panel !== "remind") return null;
   return (
     <DateForm label="Bring this up on Today from" initial={step.chase.remind_on ?? ""} save="Save" pending={save.isPending} error={save.error} onSave={(day) => save.mutate(day, { onSuccess: onDone })}>

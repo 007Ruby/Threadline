@@ -38,7 +38,7 @@ test("the words underneath follow the month you point at", async () => {
   await userEvent.hover(screen.getByRole("button", { name: "Payment, Jul 2026: 24 days late" }));
   expect(screen.getByText(/The money was due by/).closest("p")).toHaveTextContent("The money was due by 2 Oct 2026 and arrived on 26 Oct 2026.");
   expect(screen.getByRole("link", { name: "Open Jul 2026" })).toHaveAttribute("href", "/payments?payment=j");
-  // December has no statement, so there's nothing to draw yet.
+  // December has no IPA, so there's nothing to draw yet.
   expect(screen.queryByRole("button", { name: /Dec 2026/ })).not.toBeInTheDocument();
 });
 
@@ -63,8 +63,8 @@ test("a contract with no deadline never says late", () => {
   expect(paymentCell(row("x", "2026-06-01", took, waiting))).toEqual({ text: "Certified 90 days ago", note: "The contract gives no deadline", tone: "quiet" });
 });
 
-test("before a statement, the table says where the month is", () => {
-  expect(certificationCell(ROWS[0]!)).toEqual({ text: "Statement not sent", note: "The month ends on 31 Dec 2026", tone: "quiet" });
+test("before an IPA, the table says where the month is", () => {
+  expect(certificationCell(ROWS[0]!)).toEqual({ text: "IPA not sent", note: "The month ends on 31 Dec 2026", tone: "quiet" });
   expect(certificationCell(row("n", "2026-11-01", NONE, NONE)).note).toBe("Ready to send");
   expect(paymentCell(ROWS[0]!).text).toBe("");
 });

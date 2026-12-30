@@ -32,4 +32,4 @@ def test_payment_due_dates_are_on_the_calendar(october, user):
 def test_the_chatbot_reads_each_payments_status_and_amounts(october, user):
     payments.record_ipc(user, october, date(2026, 12, 10), "3920000")
     text = ContextBuilder(october.project, user, FakeProvider()).build("When will IPC 7 be paid?").text
-    assert "October 2026 payment: Statement" in text and "certified 3920000.00" in text
+    assert "October 2026 payment: IPA" in text and "certified 3920000.00" in text

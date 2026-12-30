@@ -72,7 +72,7 @@ export function DisputeStep({ step }: { step: NextStep }) {
       )}
       {panel === "ended" && ending && (
         <>
-          <p className="small">What did you get in the end? Leave both empty if nothing. Any money is suggested for your next monthly statement.</p>
+          <p className="small">What did you get in the end? Leave both empty if nothing. Any money is suggested for your next IPA.</p>
           <AgreedForm dated pending={act.isPending} save="Save how it ended" onSave={(agreed) => void run("settle", { outcome: ending, ...agreed }, "Dispute ended.")} />
         </>
       )}

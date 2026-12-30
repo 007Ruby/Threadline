@@ -102,7 +102,7 @@ def test_filed_mode_matches_the_guide(people):
     noor_gw, noor_count = timeline(noor, project, "Unforeseen groundwater at Building D")
     assert (ruby_count, noor_count) == (8, 10)
     assert "Pumping logs, Building D, 18 Nov to 8 Dec" in noor_gw and "Pumping logs, Building D, 18 Nov to 8 Dec" not in ruby_gw
-    # IPC 7 is a payment, with its own emails: the statement, the IPC, E3, E10, N4 and N9.
+    # IPC 7 is a payment, with its own emails: the IPA, the IPC, E3, E10, N4 and N9.
     records = ruby.get(f"/api/projects/{project.pk}/payments/{ipc7(project).pk}/").json()["timeline"]
     assert len([r for r in records if r["kind"] == "email"]) == 6 and not any("IPC 7" in title for title in titles)
     mine = inbox(noor, project)

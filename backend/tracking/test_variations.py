@@ -89,7 +89,7 @@ def test_agreed_money_goes_in_the_next_statement_only(user, project, variation):
     variations.ask_for(user, december, variation, True)
     assert variations.to_ask_for(december) == [] and variations.stage(variation) == "finish"
     with pytest.raises(ValidationError):
-        variations.clear_answer(user, variation)  # It's in a statement, so that comes out first.
+        variations.clear_answer(user, variation)  # It's in an IPA, so that comes out first.
     variations.ask_for(user, december, variation, False)
     assert variations.stage(variation) == "statement"
 

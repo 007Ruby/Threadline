@@ -31,7 +31,7 @@ def test_novembers_payment_appears_before_any_email(setup, user, monkeypatch):
     data = api_client(user).get(url(setup)).json()
     assert [row["month_label"] for row in data["payments"]] == ["December 2026", "November 2026"]
     november = data["payments"][1]
-    assert november["status"] == "Statement due" and november["due"]["statement"] == "2026-12-07"
+    assert november["status"] == "IPA due" and november["due"]["statement"] == "2026-12-07"
 
 
 def test_no_confirmed_statement_date_makes_no_payment(project, user):
@@ -116,4 +116,4 @@ def test_a_statement_with_no_deadline_is_ready_after_the_month_and_never_late(pr
     assert step["waiting"] and "can go once the month ends on 31 December" in step["text"]
     monkeypatch.setattr(timezone, "localdate", lambda *args: date(2027, 3, 1))
     [step] = whats_next.for_payment(december, user)["items"]
-    assert not step["waiting"] and step["due_date"] is None and payments.status(december) == "Statement not sent"
+    assert not step["waiting"] and step["due_date"] is None and payments.status(december) == "IPA not sent"

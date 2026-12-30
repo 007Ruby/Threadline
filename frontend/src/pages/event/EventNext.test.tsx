@@ -198,7 +198,7 @@ test("a settled claim says what was won and which statement asked for it, and ca
   const won = { issue_id: "i9", label: "Claim agreed", on: "2026-12-22", kind: "notice", agreed: { days: 6, amount: 145000, words: "6 days and AED 145,000", asked_for_in: { id: "o1", month: "December" } } };
   const { api } = show([], { [`POST ${P}/issues/i9/agreed/`]: {} }, [won]);
   expect(await screen.findByText(/Claim agreed, 22 December: 6 days and AED 145,000/)).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Asked for in December's statement" })).toHaveAttribute("href", "/payments?payment=o1");
+  expect(screen.getByRole("link", { name: "Asked for in December's IPA" })).toHaveAttribute("href", "/payments?payment=o1");
   await userEvent.click(screen.getByRole("button", { name: "Change" }));
   await userEvent.clear(screen.getByLabelText("Extra days"));
   await userEvent.click(screen.getByRole("button", { name: "Save" }));

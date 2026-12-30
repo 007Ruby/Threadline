@@ -18,7 +18,7 @@ import { WarningNotices } from "./WarningNotices";
 function steps({ dates, invoice_not_needed: noInvoice, due }: PaymentDetail): ThreadStep[] {
   const when = (day: string | null, waiting: string) => (day ? dayLabel(day) : waiting);
   return [
-    { key: "statement", label: "Statement sent", help: <Term name="statement" />, done: Boolean(dates.statement), note: when(dates.statement, due.statement ? `Due ${dayLabel(due.statement)}` : "Not yet") },
+    { key: "statement", label: "IPA sent", help: <Term name="statement" />, done: Boolean(dates.statement), note: when(dates.statement, due.statement ? `Due ${dayLabel(due.statement)}` : "Not yet") },
     { key: "certified", label: "Certified", help: <Term name="ipc" />, done: Boolean(dates.certified), note: when(dates.certified, due.ipc ? `Due ${dayLabel(due.ipc)}` : "Not yet") },
     { key: "invoice", label: "Tax invoice", help: <Term name="tax_invoice" />, done: Boolean(dates.invoice) || noInvoice, note: noInvoice && !dates.invoice ? "Not needed" : when(dates.invoice, "Not sent yet") },
     { key: "paid", label: "Paid", help: <Term name="payment" />, done: Boolean(dates.paid), note: when(dates.paid, due.payment ? `Due ${dayLabel(due.payment)}` : "Not yet") },
@@ -80,7 +80,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
       </div>
       <header className="record-header">
         <h1>{title}</h1>
-        {payment.number && <p className="quiet">Statement and IPC No. {payment.number}</p>}
+        {payment.number && <p className="quiet">IPA and IPC No. {payment.number}</p>}
         {said && <p className="lede">{said}</p>}
         {payment.event_id && <p>Refused work is claimed in <Link to={`/events/${payment.event_id}`}>{payment.event_title}</Link></p>}
       </header>
@@ -99,7 +99,7 @@ export function PaymentPage({ paymentId }: { paymentId: string }) {
           ]}
         />
         {payment.timeline.length === 0 && <p className="quiet">Nothing yet. File an email here from the Inbox, or add something yourself.</p>}
-        <Trail entries={payment.timeline} home={home} documents={PAYMENT_DOCUMENTS} markLabel="Mark as a statement or invoice" target={params.get("item")} change={(entry) => correctionFor(payment, entry)} />
+        <Trail entries={payment.timeline} home={home} documents={PAYMENT_DOCUMENTS} markLabel="Mark as an IPA or invoice" target={params.get("item")} change={(entry) => correctionFor(payment, entry)} />
       </section>
     </div>
   );
