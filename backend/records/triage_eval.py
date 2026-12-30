@@ -81,7 +81,7 @@ def _setup():
     project = create_project(user, **practice_data.PROJECT)
     mailbox = MailboxConnection.objects.create(project=project, user=user, address=ADDRESS, connected_at=timezone.now())
     load_contract(user, project, practice_data.PART_PRIORITY)
-    scenario = Scenario(practice_data, user, project, mailbox, timezone.now().date(), id_prefix=f"eval-{tag}")
+    scenario = Scenario(practice_data, user, project, mailbox, timezone.localdate(), id_prefix=f"eval-{tag}")
     scenario.load()
     return user, project, mailbox, scenario.events
 

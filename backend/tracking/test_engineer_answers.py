@@ -90,7 +90,7 @@ def test_something_else_is_a_note_and_changes_nothing(variation, user):
         say(user, variation, "other", note=" ")
     say(user, variation, "other", note="They want three quotes first.")
     link = variation.event.item_links.get()
-    assert link.item.body == "They want three quotes first." and link.item.occurred_at.date() == ANSWERED
+    assert link.item.body == "They want three quotes first." and link.item.day == ANSWERED
     assert list(steps(variation, user)) == list(before) and variation.answer == ""
 
 

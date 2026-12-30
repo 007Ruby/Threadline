@@ -19,7 +19,7 @@ def item(project, user):
 
 
 def test_occurred_date_is_kept_exactly(item):
-    assert item.occurred_at.date() == date(2026, 3, 2)
+    assert item.day == date(2026, 3, 2)
 
 
 def test_update_event_audits_what_changed(user, event):

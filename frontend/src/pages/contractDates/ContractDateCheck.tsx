@@ -17,7 +17,8 @@ export function ContractDateCheck({ rule }: { rule: string }) {
   const date = dates.data?.dates.find((candidate) => candidate.rule === rule);
   if (!date || date.status === "confirmed" || date.status === "change_suggested") return null;
   const canEdit = dates.data?.can_edit ?? false;
-  const suggestion = date.suggested;
+  // A reading someone has to check first is settled in Settings, beside the clauses.
+  const suggestion = date.suggested?.check ? null : date.suggested;
   const clause = suggestion?.clause?.chunk_id && <Link to={clauseLink(suggestion.clause.chunk_id, suggestion.clause.quote)}>See clause</Link>;
   const settings = <Link to="/settings?tab=contract-dates">Contract dates</Link>;
   return (
@@ -29,6 +30,7 @@ export function ContractDateCheck({ rule }: { rule: string }) {
       ) : suggestion?.state === "not_found" ? (
         <p><strong>{date.label}:</strong> Threadline couldn't find a time for this in your contract. Right?</p>
       ) : (
+        date.suggested?.check ? <p><strong>{date.label}:</strong> {date.suggested.check.why} Check it in {settings}.</p> :
         <p><strong>{date.label}:</strong> Threadline doesn't know how long your contract gives for this yet. {canEdit ? <>Enter it in {settings}.</> : "Ask a manager to enter it."}</p>
       )}
       {(agree.isError || ask.isError) && <Failed error={agree.error ?? ask.error} />}

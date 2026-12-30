@@ -2,6 +2,7 @@
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from contracts.search import current_chunks
 from projects.access import ProjectAPIView, can_manage
 from tracking import contract_changes, contract_dates
 from tracking.prefill import read_once, reading_data, start_reading
@@ -19,6 +20,8 @@ class ContractChangesView(ProjectAPIView):
         return Response(contract_changes.data(self.project, request.user))
 
     def post(self, request, project_id):
+        if not current_chunks(self.project).exists():
+            raise serializers.ValidationError({"detail": "Add the signed contract first, so these can be checked against it."})
         ends = serializers.DateField(allow_null=True).run_validation(request.data.get("completion_on") or None)
         contract_changes.set_basics(request.user, self.project, request.data.get("price"), ends)
         return Response(contract_changes.data(self.project, request.user))
@@ -54,7 +57,7 @@ class ContractDateView(ProjectAPIView):
 
 class AgreeView(ProjectAPIView):
     def post(self, request, project_id, rule):
-        result = contract_dates.agree(request.user, self.project, rule, preview=_preview(request))
+        result = contract_dates.agree(request.user, self.project, rule, preview=_preview(request), pick=request.data.get("chunk_id"))
         return Response(result if _preview(request) else contract_date_data(result))
 
 

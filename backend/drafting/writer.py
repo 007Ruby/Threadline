@@ -20,7 +20,9 @@ from drafting.instructions import CLAIM_STAGES, REQUIRED, instructions_for
 from drafting.models import Draft, DraftFact, DraftVersion
 from drafting.review import review
 from drafting.sources import gather
-from records.quotes import normalise, quote_in
+from records.quotes import long_enough, normalise, quote_in
+from tracking import ai_problems
+from tracking.ai_problems import Problem
 
 logger = logging.getLogger(__name__)
 
@@ -89,8 +91,13 @@ class FactBook:
     def add(self, raw):
         key, source, quote = str(raw.get("key", "")), str(raw.get("source", "")), str(raw.get("quote", "")).strip()
         statement = str(raw.get("statement", "")).strip()[:500]
-        if not key.startswith("N") or not statement or not quote_in(self.sources.text_of(source), quote):
-            self.new[key] = None  # Misquoted or unknown source: dropped.
+        text = self.sources.text_of(source)
+        problem = (Problem.MALFORMED if not key.startswith("N") or not statement else Problem.NO_SOURCE if not text else Problem.MISQUOTED if not quote_in(text, quote)
+                   else Problem.TOO_SHORT if source not in self.sources.comments and not long_enough(quote) and normalise(quote) != normalise(text) else None)
+        if problem:
+            self.new[key] = None
+            ai_problems.drop(problem)
+            ai_problems.dropped(self.draft.project, ai_problems.Area.DRAFT)
             return
         fields = {"draft": self.draft, "statement": statement, "quote": quote}
         if source in self.sources.records:

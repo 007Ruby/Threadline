@@ -12,7 +12,7 @@ from contracts.search import contract_strategy
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from records.visibility import links_for_audience
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
-from records.quotes import quote_in, states_period
+from records.quotes import quote_in, states_basis, states_period
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,9 @@ Rules:
 def _records(event):
     """Shared records only. Suggested due dates are shown to every member, so they never start from a private one."""
     links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(links_for_audience()).select_related("item")
-    return [link.item for link in links.order_by("item__occurred_at")][-MAX_RECORDS:]
+    from records.held import held
+
+    return [link.item for link in links.order_by("item__occurred_at") if not held(link.item)][-MAX_RECORDS:]
 
 
 def _query(event, records):
@@ -77,7 +79,7 @@ def _existing(event):
 
 def _prompt(event, record_keys, clause_keys):
     records = "\n\n".join(
-        f"[{key}] {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{item.body[:MAX_RECORD_CHARS]}"
+        f"[{key}] {item.day} {item.get_type_display()}: {item.title}\n{item.body[:MAX_RECORD_CHARS]}"
         for key, item in record_keys.items()
     )
     clauses = "\n\n".join(f"[{key}] {passage.part}, {passage.heading}\n{passage.text}" for key, passage in clause_keys.items())
@@ -105,16 +107,22 @@ def _validate(proposal, record_keys, clause_keys):
     quote = str(proposal.get("quote") or "").strip()
     days = proposal.get("period_days")
     basis = proposal.get("day_basis") or "calendar"
-    if item is None or passage is None or not action or basis not in DAY_BASES:
-        return None
-    if not isinstance(days, int) or isinstance(days, bool) or not 0 < days <= 3650:
-        return None
-    if not quote_in(passage.text, quote) or not states_period(quote, days):
-        return None
+    from tracking.ai_problems import Problem, drop
+
+    if item is None or passage is None:
+        return drop(Problem.NO_SOURCE)
+    if not action or basis not in DAY_BASES:
+        return drop(Problem.MALFORMED)
+    if not quote_in(passage.text, quote):
+        return drop(Problem.MISQUOTED)
+    if not isinstance(days, int) or isinstance(days, bool) or not 0 < days <= 3650 or not states_period(quote, days):
+        return drop(Problem.WRONG_NUMBER)
+    if not states_basis(quote, days, basis):
+        return drop(Problem.WRONG_DAYS)
     return {
         "item": item,
         "payload": {
-            "action": action, "start_date": item.occurred_at.date().isoformat(), "period_days": days, "day_basis": basis,
+            "action": action, "start_date": item.day.isoformat(), "period_days": days, "day_basis": basis,
             "chunk_id": passage.chunk_id, "clause_label": f"{passage.part}, {passage.heading}"[:300], "quote": quote,
         },
         "reason": str(proposal.get("reason") or "")[:500],
@@ -135,6 +143,8 @@ def _duplicate(event, fields):
 
 def suggest_due_dates(event, provider):
     """Suggest new due dates for one event. Returns the suggestions created."""
+    from tracking import ai_problems
+
     records = _records(event)
     if not records:
         return []
@@ -147,10 +157,14 @@ def suggest_due_dates(event, provider):
         reply = provider.complete(INSTRUCTIONS, _prompt(event, record_keys, clause_keys))
     except AIServiceError:
         logger.warning("Due date suggestions failed for event %s", event.pk)
+        ai_problems.no_answer(event.project, ai_problems.Area.DUE_DATE)
         return []
     created = []
     for proposal in _parse(reply):
+        ai_problems.start()
         fields = _validate(proposal, record_keys, clause_keys)
+        if fields is None:
+            ai_problems.dropped(event.project, ai_problems.Area.DUE_DATE)
         if fields is None or _duplicate(event, fields):
             continue
         suggestion = AISuggestion.objects.create(

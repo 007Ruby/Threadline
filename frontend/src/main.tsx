@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
+import { ConfirmBox } from "./app/ConfirmBox";
 import { ToastProvider } from "./app/Toast";
 import { WelcomeProvider } from "./pages/landing/Welcome";
 import "./styles.css";
@@ -16,6 +17,7 @@ createRoot(root).render(
         <ToastProvider>
           <WelcomeProvider>
             <App />
+            <ConfirmBox />
           </WelcomeProvider>
         </ToastProvider>
       </BrowserRouter>

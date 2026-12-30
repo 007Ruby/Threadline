@@ -9,12 +9,12 @@ from dataclasses import dataclass, field
 from accounts.domains import company_addresses, company_domains, is_internal
 from contracts.search import contract_strategy
 from records.attachments import item_text
+from records.held import held
 from records.selectors import visible_links
 from records.visibility import links_for_audience
 
 MAX_RECORDS = 40
 MAX_RECORD_CHARS = 1500
-MAX_CLAUSE_CHARS = 1500
 
 
 @dataclass
@@ -38,12 +38,12 @@ class Sources:
     def prompt(self, mark_internal=False):
         """The sources as the AI reads them. mark_internal flags records only the company's own team has seen."""
         records = "\n\n".join(
-            f"[{key}] {item.occurred_at.date()} {item.get_type_display()}"
+            f"[{key}] {item.day} {item.get_type_display()}"
             + (" (internal)" if mark_internal and key in self.internal else "")
             + f": {item.title}\n{item_text(item, MAX_RECORD_CHARS)}"
             for key, item in self.records.items()
         )
-        clauses = "\n\n".join(f"[{key}] {p.part}, {p.heading}\n{p.text[:MAX_CLAUSE_CHARS]}" for key, p in self.clauses.items())
+        clauses = "\n\n".join(f"[{key}] {p.part}, {p.heading}\n{p.text}" for key, p in self.clauses.items())
         comments = "\n\n".join(f"[{key}] {c.text}" for key, c in self.comments.items() if c.text)
         return (
             (self.preface + "\n\n" if self.preface else "")
@@ -61,7 +61,7 @@ def clause_label(part, heading):
 def add_records(sources, items, project):
     domains, addresses = company_domains(project.company), company_addresses(project.company)
     for item in items:
-        if len(sources.records) >= MAX_RECORDS or item in sources.records.values():
+        if len(sources.records) >= MAX_RECORDS or item in sources.records.values() or held(item):
             continue
         key = f"R{len(sources.records) + 1}"
         sources.records[key] = item

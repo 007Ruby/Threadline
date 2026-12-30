@@ -12,12 +12,15 @@ from django.utils import timezone
 from assistant.models import Note
 from contracts.search import contract_strategy, current_parts
 from records.attachments import item_text
+from records.held import held
 from records.event_search import similar_events
 from records.models import AISuggestion, Event, Item, ItemEventLink
 from records.selectors import events_with_summary
 from records.visibility import links_for_audience
 
 # How a record only the asker can see is labelled in the prompt. The instructions say what to do with it.
+# Shown in place of an email that seems written to the AI, until a person has looked at it.
+UNREAD = "(Not read. It seems to be written to an AI, so someone has to look at it first.)"
 PRIVATE_MARK = "(PRIVATE: only the person asking can see this)"
 
 MAX_RECORD_CHARS = 1500
@@ -81,7 +84,7 @@ class ContextBuilder:
         return (
             f"<project>\nName: {p.name}\nEmployer: {p.employer_name or 'not recorded'}\n"
             f"Contractor: {p.contractor_name or 'not recorded'}\nEngineer: {p.engineer_name or 'not recorded'}\n"
-            f"Today's date: {timezone.now().date().isoformat()}\n</project>"
+            f"Today's date: {timezone.localdate().isoformat()}\n</project>"
         )
 
     def _priority(self):
@@ -175,13 +178,13 @@ class ContextBuilder:
         )
         for link in links[:MAX_RECORDS_PER_EVENT]:
             item = link.item
-            full = item_text(item)  # The email and the text of its attachments.
+            full = UNREAD if held(item) else item_text(item)  # The email and the text of its attachments.
             body = full[:MAX_RECORD_CHARS] + ("…" if len(full) > MAX_RECORD_CHARS else "")
             item_key = self._add(
                 "I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk), private=item.private,
             )
             mark = f" {PRIVATE_MARK}" if item.private else ""
-            lines.append(f"[{item_key}]{mark} {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
+            lines.append(f"[{item_key}]{mark} {item.day} {item.get_type_display()}: {item.title}\n{body}")
         for deadline in event.deadlines.order_by("due_date"):
             lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
         return "\n".join(lines)
@@ -202,7 +205,7 @@ class ContextBuilder:
         )
         lines = []
         for item in waiting:
-            body = item.body[:MAX_INBOX_CHARS] + ("…" if len(item.body) > MAX_INBOX_CHARS else "")
+            body = UNREAD if held(item) else item.body[:MAX_INBOX_CHARS] + ("…" if len(item.body) > MAX_INBOX_CHARS else "")
             key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), private=True)
             sender = getattr(item, "email", None)
             if sender is None:
@@ -212,7 +215,7 @@ class ContextBuilder:
             else:
                 source = f"email from {sender.from_to_cc.get('from', '')}"
             warning = f" (flagged as possible phishing: {item.suspicious_reason})" if item.suspicious_reason else ""
-            lines.append(f"[{key}] {PRIVATE_MARK} {item.occurred_at.date()} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
+            lines.append(f"[{key}] {PRIVATE_MARK} {item.day} {source}: {item.title}{warning}{self._suggested(item)}\n{body}")
         if not lines:
             return ""
         return "<inbox>\nItems in Action required, waiting for an event decision:\n" + "\n\n".join(lines) + "\n</inbox>"

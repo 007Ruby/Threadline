@@ -2,15 +2,18 @@
 import re
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from assistant.context import ContextBuilder
 from assistant.models import ChatContext, ChatMessage, ChatThread, Citation
 from assistant.prompts import build_instructions
+from core.figures import missing
 from records.models import Event
 
 CITATION = re.compile(r"\[([CEIN]\d+)\]")
 HISTORY_MESSAGES = 6
+MAX_UNSOURCED = 10
 
 
 def ask(user, project, provider, message, thread=None, event_ids=()):
@@ -24,7 +27,7 @@ def ask(user, project, provider, message, thread=None, event_ids=()):
     conversation = "\n".join(f"{m.get_role_display()}: {m.content}" for m in history)
     prompt = f"{context.text}\n\n<conversation>\n{conversation}\n</conversation>\n\nQuestion: {message}"
     answer = provider.complete(build_instructions(context.preferences), prompt)
-    return _save(user, project, thread, message, answer, context, events)
+    return _save(user, project, thread, message, answer, context, events, conversation)
 
 
 def _history(thread):
@@ -34,7 +37,7 @@ def _history(thread):
 
 
 @transaction.atomic
-def _save(user, project, thread, message, answer, context, events):
+def _save(user, project, thread, message, answer, context, events, asked=""):
     if thread is None:
         thread = ChatThread.objects.create(project=project, user=user, title=message[:120])
     else:
@@ -45,6 +48,7 @@ def _save(user, project, thread, message, answer, context, events):
     reply = ChatMessage.objects.create(
         thread=thread, role=ChatMessage.Role.ASSISTANT, content=answer,
         # Marked even when nothing private is cited, as the AI could still have paraphrased a private record.
+        unsourced=missing(CITATION.sub("", answer), f"{context.text}\n{asked}\n{message}", [timezone.localdate()])[:MAX_UNSOURCED],
         private_in_reach=any(source.private for source in context.sources.values()),
     )
     for key in dict.fromkeys(CITATION.findall(answer)):

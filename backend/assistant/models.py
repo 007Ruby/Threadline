@@ -59,6 +59,8 @@ class ChatMessage(CompanyOwnedModel):
     rating_reason = models.TextField(blank=True)
     trace_id = models.CharField(max_length=100, blank=True)
     # The answer could read records only its asker can see, whether or not it cited them.
+    # Figures in an answer that aren't in anything it was given, as written. Shown under it.
+    unsourced = models.JSONField(default=list, blank=True)
     private_in_reach = models.BooleanField(default=False)
 
 

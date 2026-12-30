@@ -117,7 +117,7 @@ export interface Target { on: string; days: number; basis: string; by: string }
 export interface Chase { sent_id: string; title: string; sent_on: string; remind_on: string | null; target: Target | null }
 export interface NextStep {
   id: string;
-  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "is_payment" | "is_variation" | "rejected" | "in_dispute"
+  kind: "card" | "write" | "want_claim" | "outcome" | "answer" | "aware" | "due" | "contract_date" | "close" | "ai_failed" | "held" | "is_payment" | "is_variation" | "rejected" | "in_dispute"
     | "accepted" | "order" | "first" | "instruction" | "price" | "reply" | "protect" | "difference" | "not_variation" | "cancelled" | "in_payments";
   title: string;
   subject?: string;
@@ -149,6 +149,9 @@ export interface NextStep {
   payment_id?: string | null;
   // Money the Engineer agreed on a variation, which can be paid whatever happens to the rest.
   paid_anyway?: string | null;
+  // An email to read before the AI does.
+  item_id?: string;
+  link?: string;
   // The Engineer said the price or time is still being discussed.
   talking?: boolean;
 }
@@ -356,6 +359,8 @@ export interface Item {
   files?: AttachmentFile[];
   // Why the email looks like phishing, when it does.
   suspicious_reason?: string;
+  // Words that seem written to the AI, until someone has looked at the email.
+  held?: string;
   // Document references found in it, such as "EI-047" or "IPC 7".
   references?: string[];
   // Filed with "Keep private": only its owner sees it. Unfiled items are private anyway.
@@ -503,6 +508,8 @@ export interface ChatMessage {
   rating?: number | null;
   // The answer could read records only you can see, whether or not it cited them.
   private_in_reach?: boolean;
+  // Figures in the answer that aren't in anything it was given.
+  unsourced?: string[];
 }
 
 export interface ChatThreadSummary {
@@ -609,6 +616,9 @@ export interface PublishWarnings {
   private_wording: { wording: string; sentence: string; item_id: string; item_title: string }[];
   unshared: { item_id: string; item_title: string; can_share: boolean }[];
   audience: { label: string; people: string[] };
+  // Figures the draft states that no source gives, and wording that could cost you.
+  figures?: { figure: string; sentence: string }[];
+  wording?: { why: string; words: string; sentence: string }[];
 }
 
 export interface PublishedFact {
@@ -665,6 +675,9 @@ export interface ContractDateClause {
   quote: string;
 }
 
+/** A clause to look at before accepting. days is null when it gives more than one number. */
+export interface ClauseToCheck extends ContractDateClause { days: number | null; basis: string }
+
 export interface ContractDateValues {
   state: ContractDateState | null;
   period_days: number | null;
@@ -686,8 +699,11 @@ export interface ContractDate extends ContractDateValues {
   can_target?: boolean;
   asked_by: string | null;
   asked_at: string | null;
-  suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null }) | null;
+  suggested: (ContractDateValues & { reason: string; clause: ContractDateClause | null; question: string | null; check?: { why: string; clauses: ClauseToCheck[] } | null }) | null;
 }
+
+/** How often the AI's answers failed a check, or it didn't answer. */
+export interface AiProblems { problems: { area: string; problem: string; count: number }[]; days: number }
 
 export interface ContractReading {
   // null: the contract hasn't been read. failed: the AI service didn't answer, or the reading was lost.
@@ -747,6 +763,8 @@ export interface SuggestionCard {
   changes: { field: string; label: string; current: string; proposed: string }[];
   edits: SuggestionEdit[];
   edited: boolean;
+  // What looks wrong about the email behind it, such as who it's from.
+  checks?: string[];
   due_date: string | null;
   can_remind: boolean;
   remind_at: string | null;

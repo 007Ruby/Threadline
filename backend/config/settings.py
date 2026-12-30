@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import dj_database_url
+from corsheaders.defaults import default_headers
 from dotenv import load_dotenv
 
 from config.env import required
@@ -33,7 +34,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-au"
-TIME_ZONE = "UTC"
+# Every date is a day in this time zone, so an email at 1am in Dubai counts as that day, not the day before.
+TIME_ZONE = os.environ.get("TIME_ZONE", "Asia/Dubai")
 USE_TZ = True
 
 REST_FRAMEWORK = {
@@ -74,6 +76,8 @@ MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
 CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 CORS_ALLOW_CREDENTIALS = True
 # Let the frontend read a download's file name, which the browser hides from other addresses by default.
+# The app sends these again with a request a person has said yes to (core/confirm.py).
+CORS_ALLOW_HEADERS = [*default_headers, "x-confirmed", "x-reason"]
 CORS_EXPOSE_HEADERS = ["Content-Disposition"]
 CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 SESSION_COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None

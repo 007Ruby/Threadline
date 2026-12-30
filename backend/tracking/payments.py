@@ -14,8 +14,9 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records import services as record_services
-from tracking import contract_dates
+from tracking import contract_dates, guards
 from records.models import ItemEventLink
 from records.visibility import link_shared
 from tracking.models import ContractDate, Milestone, Payment, PaymentLine, PaymentReceipt, SentRecord
@@ -340,7 +341,11 @@ def statement_received(actor, payment, received_on):
 @transaction.atomic
 def record_ipc(actor, payment, certified_on, certified_amount, lines=(), item=None):
     """The IPC: the amount certified for payment, normal deductions, and any work the Engineer refused."""
-    payment.certified_on, payment.certified_amount = certified_on, _amount(certified_amount, "certified_amount")
+    amount, sent = _amount(certified_amount, "certified_amount"), statement(payment)
+    confirm.ask(actor, payment, [
+        *guards.dates(payment.project, "it was certified", certified_on, sent.sent_on if sent else None, "your IPA went out"),
+        guards.more_than(payment.project, amount, payment.asked_amount, "you asked for"), guards.same_ipc(payment, certified_on, amount)])
+    payment.certified_on, payment.certified_amount = certified_on, amount
     payment.save(update_fields=["certified_on", "certified_amount", "updated_at"])
     keep(actor, payment, item)
     payment.sent_records.filter(kind=SentRecord.Kind.STATEMENT).update(chase_on=None)  # The reminder was for this IPC.
@@ -425,7 +430,12 @@ def start_month(actor, project, month):
 @transaction.atomic
 def record_receipt(actor, payment, received_on, amount, item=None):
     """Money in. A part payment keeps the payment open."""
-    receipt = PaymentReceipt.objects.create(payment=payment, amount=_amount(amount), received_on=received_on, added_by=actor)
+    amount = _amount(amount)
+    confirm.ask(actor, payment, [
+        *guards.dates(payment.project, "it was paid", received_on, payment.certified_on, "it was certified"),
+        guards.more_than(payment.project, amount, owed(payment) - received(payment) if payment.certified_amount is not None else None, "still owed"),
+        guards.same_receipt(payment, received_on, amount)])
+    receipt = PaymentReceipt.objects.create(payment=payment, amount=amount, received_on=received_on, added_by=actor)
     keep(actor, payment, item)
     record_audit(actor, "payment.received", payment, amount=str(receipt.amount), received_on=str(received_on))
     return receipt
@@ -572,8 +582,8 @@ def matching(item, create=False):
         return None
     if step == "statement":
         if create:
-            return for_month(item.project, item.occurred_at.date()), step
-        month = month_start(month_start(item.occurred_at.date()) - timedelta(days=1))
+            return for_month(item.project, item.day), step
+        month = month_start(month_start(item.day) - timedelta(days=1))
         payment = Payment.objects.filter(project=item.project, month=month).first()
         return (payment, step) if payment else None
     payment = _by_number(waiting_for(item.project, step), number_in(item.title))
@@ -585,7 +595,7 @@ def likeliest(item):
     email = getattr(item, "email", None)
     if email is None or _step(item, email.direction) is None:
         return None
-    return Payment.objects.filter(project=item.project, closed_on__isnull=True, month__lte=item.occurred_at.date()).order_by("-month").first()
+    return Payment.objects.filter(project=item.project, closed_on__isnull=True, month__lte=item.day).order_by("-month").first()
 
 
 def waiting_for(project, step):

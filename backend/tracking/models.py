@@ -118,6 +118,34 @@ class ContractReading(ProjectOwnedModel):
         constraints = [models.UniqueConstraint(fields=["project"], name="one_contract_reading_per_project")]
 
 
+class AIProblem(ProjectOwnedModel):
+    """An AI answer that failed a check and was thrown away, or a time the AI didn't answer. Counted in Settings."""
+
+    class Area(models.TextChoices):
+        SUGGESTION = "suggestion", "Suggestions on events"
+        EMAIL = "email", "Where an email belongs"
+        CONTRACT_DATE = "contract_date", "Contract dates"
+        DUE_DATE = "due_date", "Due dates"
+        DRAFT = "draft", "Drafts"
+
+    class Problem(models.TextChoices):
+        NO_ANSWER = "no_answer", "The AI didn't answer"
+        MISQUOTED = "misquoted", "The quote isn't in the source"
+        TOO_SHORT = "too_short", "The quote is too short to prove anything"
+        WRONG_NUMBER = "wrong_number", "The quote doesn't give that number of days"
+        WRONG_DAYS = "wrong_days", "The quote says a different kind of day"
+        NO_SOURCE = "no_source", "It named no record or clause"
+        DOESNT_FIT = "doesnt_fit", "It doesn't fit what's recorded"
+        MALFORMED = "malformed", "The answer was incomplete"
+
+    area = models.CharField(max_length=14, choices=Area.choices)
+    problem = models.CharField(max_length=14, choices=Problem.choices)
+    # Where to try again, when the AI didn't answer.
+    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    tries = models.PositiveSmallIntegerField(default=1)
+    solved_at = models.DateTimeField(null=True, blank=True)
+
+
 class Payment(ProjectOwnedModel):
     """One month's payment: what was asked, certified and paid. Made each month from the confirmed statement date.
 

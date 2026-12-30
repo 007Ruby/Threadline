@@ -78,6 +78,9 @@ function Message({ message }: { message: ChatMessage }) {
     <div className="msg msg-bot">
       <PrivateSources message={message} />
       <MessageText content={message.content} citations={message.citations} />
+      {(message.unsourced?.length ?? 0) > 0 && (
+        <p className="small check-note" role="note"><strong>Not written in your records:</strong> {message.unsourced!.join("; ")}. Check before you rely on {message.unsourced!.length === 1 ? "it" : "them"}.</p>
+      )}
       <AnswerFeedback message={message} />
     </div>
   );

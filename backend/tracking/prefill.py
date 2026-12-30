@@ -17,8 +17,9 @@ from contracts.search import contract_strategy, current_chunks
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from core.background import run_after_commit
 from projects.models import Project
-from records.quotes import quote_in, states_period
-from tracking import contract_dates
+from records.quotes import long_enough, normalise, periods, quote_in, states_basis, states_period
+from tracking import ai_problems, contract_dates
+from tracking.ai_problems import Problem, drop
 from tracking.models import ContractDate, ContractReading
 from tracking.rules import BY_KEY, RULES, STARTS
 
@@ -91,7 +92,7 @@ def validate(proposal, clause_keys):
     rule = BY_KEY.get(proposal.get("rule"))
     state = proposal.get("state")
     if rule is None or state not in ContractDate.State.values:
-        return None
+        return drop(Problem.MALFORMED)
     start = proposal.get("counted_from") if proposal.get("counted_from") in STARTS else rule.start
     basis = proposal.get("day_basis") if proposal.get("day_basis") in ContractDate.DayBasis.values else "calendar"
     values = {"rule": rule.key, "state": state, "period_days": None, "day_basis": basis, "counted_from": start,
@@ -100,15 +101,76 @@ def validate(proposal, clause_keys):
         return values
     passage = clause_keys.get(proposal.get("clause"))
     quote = str(proposal.get("quote") or "").strip()
-    if passage is None or not quote_in(passage.text, quote):
-        return None
+    if passage is None:
+        return drop(Problem.NO_SOURCE)
+    if not quote_in(passage.text, quote):
+        return drop(Problem.MISQUOTED)
     if state == ContractDate.State.PERIOD:
         days = proposal.get("period_days")
         if not isinstance(days, int) or isinstance(days, bool) or not 0 < days <= 3650 or not states_period(quote, days):
-            return None
+            return drop(Problem.WRONG_NUMBER)
+        if not states_basis(quote, days, basis):
+            return drop(Problem.WRONG_DAYS)
         values["period_days"] = days
+    elif not long_enough(quote):  # A period's own number is what's checked, so "within 28 days" is enough there.
+        return drop(Problem.TOO_SHORT)
     values.update(chunk_id=str(passage.chunk_id), label=f"{passage.part}, {passage.heading}"[:300], quote=quote)
     return values
+
+
+def _word(text):
+    """The start of each longer word, so "Contractor's claims" and "claim" match."""
+    return {word[:6] for word in re.findall(r"[a-z]{4,}", normalise(text))} - {"days", "contra", "engine", "after", "shall", "within"}
+
+
+def likely(project, rule):
+    """Up to two clauses that give a number of days and share this rule's words, best first. No AI."""
+    wanted, found = _word(rule.search), []
+    for chunk in current_chunks(project).order_by("part__precedence_rank", "part__position", "position"):
+        for sentence in re.split(r"(?<=[;.])\s+(?=[A-Z(])", " ".join(chunk.text.split())):
+            if rule.key in contract_dates.NO_TARGET and re.search(r"\bthe Employer (?:may|shall be entitled)\b", sentence, re.I):
+                continue  # The Employer's own right to end the Contract, not yours.
+            shared = len(wanted & _word(f"{chunk.heading} {sentence}"))
+            if periods(sentence) and shared >= min(3, len(wanted)):
+                found.append((shared, _clause(chunk, sentence)))
+                break
+    return [clause for _, clause in sorted(found, key=lambda pair: -pair[0])[:2]]
+
+
+def _clause(chunk, quote):
+    """A clause to look at, with its number of days when it gives only one, so it can be used in one press."""
+    said = set(periods(quote))
+    days, basis = said.pop() if len(said) == 1 else (None, "calendar")
+    return {"chunk_id": str(chunk.pk), "label": f"{chunk.part.name if chunk.part else 'Contract'}, {chunk.heading}"[:300], "quote": quote[:300], "days": days, "basis": basis}
+
+
+def overruled(project, values):
+    """A part that ranks higher and has the same clause with a different number of days. A person picks which applies."""
+    if values["state"] != ContractDate.State.PERIOD:
+        return []
+    chunks = current_chunks(project)
+    read = chunks.filter(pk=values["chunk_id"]).first()
+    if read is None or read.part is None or read.part.precedence_rank is None or not read.clause_refs:
+        return []
+    higher = chunks.filter(clause_refs__overlap=read.clause_refs, part__precedence_rank__lt=read.part.precedence_rank).order_by("part__precedence_rank", "position")
+    words = _word(BY_KEY[values["rule"]].search)
+    clauses = []
+    for chunk in higher:
+        for sentence in re.split(r"(?<=[;.])\s+(?=[A-Z(])", " ".join(chunk.text.split())):
+            said = periods(sentence)
+            if said and (values["period_days"], values["day_basis"]) not in said and words & _word(f"{chunk.heading} {sentence}"):
+                clauses.append(_clause(chunk, sentence))
+                break
+    return clauses[:2]
+
+
+def to_check(project, values):
+    """What a person should look at before accepting: {"why", "clauses"}, or None when the reading is clear."""
+    if values["state"] == ContractDate.State.NOT_FOUND:
+        clauses = likely(project, BY_KEY[values["rule"]])
+        return {"why": "The AI didn't find this, but these clauses look close.", "clauses": clauses} if clauses else None
+    clauses = overruled(project, values)
+    return {"why": "A part of your contract that ranks higher says something else. Pick the one that applies.", "clauses": clauses} if clauses else None
 
 
 def _save(project, values):
@@ -140,13 +202,27 @@ def suggest_contract_dates(project, provider):
         reply = provider.complete(INSTRUCTIONS, _prompt(project, clause_keys))
     except AIServiceError:
         return _failed(project)
-    seen, stored = set(), 0
+    seen, failed, stored = set(), set(), 0
     for proposal in _parse(reply):
+        ai_problems.start()
         values = validate(proposal, clause_keys)
-        if values is None or values["rule"] in seen:
+        if values is None:
+            ai_problems.dropped(project, ai_problems.Area.CONTRACT_DATE)
+            failed.add(proposal.get("rule") if proposal.get("rule") in BY_KEY else None)
+            continue
+        if values["rule"] in seen:
             continue
         seen.add(values["rule"])
+        values["check"] = to_check(project, values)
         _save(project, values)
+        stored += 1
+    for rule in failed - seen - {None}:
+        # Its answer failed a check. Say so, and point at the likeliest clauses, rather than showing nothing.
+        clauses = likely(project, BY_KEY[rule])
+        if not clauses or contract_dates.is_confirmed(project, rule):
+            continue
+        _save(project, {"rule": rule, "state": ContractDate.State.NOT_FOUND, "period_days": None, "day_basis": "calendar", "counted_from": BY_KEY[rule].start, "reason": "",
+                        "check": {"why": "The AI's answer didn't match the contract's words, so it was thrown away. These clauses look close.", "clauses": clauses}})
         stored += 1
     _finish(project, ContractReading.State.DONE, stored)
     return stored
@@ -154,6 +230,7 @@ def suggest_contract_dates(project, provider):
 
 def _failed(project):
     logger.warning("Contract date suggestions failed for project %s", project.pk)
+    ai_problems.no_answer(project, ai_problems.Area.CONTRACT_DATE)
     _finish(project, ContractReading.State.FAILED)
     return 0
 

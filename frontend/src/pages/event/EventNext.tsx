@@ -13,6 +13,7 @@ import { sendJson } from "../../lib/api";
 import { ContractDateCheck } from "../contractDates/ContractDateCheck";
 import { KIND_NOUN } from "../drafting/DraftPage";
 import { DisputeStep } from "../disputes/DisputeStep";
+import { LookedAt } from "../inbox/HeldEmail";
 import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
 import { ChangeDate, DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { sendReport } from "../reports/ReportForm";
@@ -38,6 +39,18 @@ export function useStartDraft(home: string) {
   const navigate = useNavigate();
   const start = useProjectMutation(project.id, (kind: string) => sendJson<Draft>(projectPath(project.id, `${home}/drafts/`), "POST", { kind }));
   return { start, write: (kind: string) => start.mutate(kind, { onSuccess: (draft) => navigate(`/drafts/${draft.id}`) }) };
+}
+
+/** The AI didn't answer when these emails came in. Threadline tries again by itself; this is for not waiting. */
+function ReadAgain({ step, home }: { step: NextStep; home: string }) {
+  const project = useProject();
+  const act = useProjectMutation(project.id, () => sendJson(projectPath(project.id, `${home}/read-again/`), "POST"));
+  return (
+    <NextItem title={step.title} text={step.text} actions={act.isSuccess ? <p role="status">Reading them again. Anything found appears here.</p>
+      : <button type="button" className="btn" disabled={act.isPending} onClick={() => act.mutate(undefined)}>Try again</button>}>
+      {act.isError && <Failed error={act.error} />}
+    </NextItem>
+  );
 }
 
 /** An event that reads like a monthly payment: move it to its month, or say it really is an event. */
@@ -116,6 +129,8 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   if (step.kind === "is_payment") return <IsPayment step={step} home={home} />;
   if (step.kind === "is_variation") return <IsVariation step={step} home={home} />;
   if (step.kind === "rejected" || step.kind === "in_dispute") return <DisputeStep step={step} />;
+  if (step.kind === "held") return <NextItem title={step.title} text={step.text} actions={<><Link className="btn btn-primary" to={step.link!}>Open it</Link><LookedAt itemId={step.item_id!} /></>} />;
+  if (step.kind === "ai_failed") return <ReadAgain step={step} home={home} />;
   if (step.kind === "contract_date") return <ContractDateCheck rule={step.rule!} />;
 
   const today = toIso(new Date());

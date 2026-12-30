@@ -4,6 +4,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.views import APIView
 
 from accounts.models import User
+from core import confirm
 from projects.models import Project, ProjectMembership
 
 
@@ -44,3 +45,11 @@ class ProjectAPIView(APIView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)  # Authenticates the user first.
         self.project = get_member_project(request.user, kwargs["project_id"])
+
+    def dispatch(self, request, *args, **kwargs):
+        # What the person has already said yes to, for anything in this request that asks (core/confirm.py).
+        token = confirm.begin(request)
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        finally:
+            confirm.end(token)

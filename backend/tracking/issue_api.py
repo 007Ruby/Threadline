@@ -7,7 +7,8 @@ from rest_framework.response import Response
 from projects.access import ProjectAPIView
 from records.models import Event
 from records.visibility import visible_items
-from tracking import disputes, issues
+from core import confirm
+from tracking import guards, disputes, issues
 from tracking.models import Issue
 
 
@@ -54,6 +55,8 @@ class IssueActionView(ProjectAPIView):
             issues.decide_claim(request.user, issue, wants)
         elif action == "settle":
             outcome = serializers.ChoiceField(choices=Issue.Outcome.choices).run_validation(request.data.get("outcome"))
+            if outcome in (Issue.Outcome.NO_CLAIM_NEEDED, Issue.Outcome.DROPPED):
+                confirm.ask(request.user, issue, [guards.left_running(issue.event, "settle")])
             issues.settle(request.user, issue, outcome, date.run_validation(request.data.get("on_date")))
         elif action == "reopen":
             issues.reopen(request.user, issue)

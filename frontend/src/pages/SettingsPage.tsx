@@ -5,6 +5,7 @@ import type { Note, Project } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
+import { AiChecks } from "./AiChecks";
 import { AiFeedback } from "./AiFeedback";
 import { CompanyDomains } from "./CompanyDomains";
 import { MicrosoftConnect } from "./MicrosoftConnect";
@@ -174,12 +175,7 @@ export function SettingsPage() {
             <p className="quiet small">The chatbot reads your preferences and everyone's contract statements with every question.</p>
           </section>
           <AiFeedback projectId={project.id} />
-          <section className="panel" aria-label="Not available yet">
-            <h2>Coming later</h2>
-            <div className="row">
-              <button type="button" className="btn" disabled>Upload contract (not available yet)</button>
-            </div>
-          </section>
+          <AiChecks projectId={project.id} />
         </>
       )}
     </div>

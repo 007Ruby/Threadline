@@ -4,7 +4,9 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records.models import Deadline
+from tracking import guards
 from tracking.models import DISPUTE_MILESTONES, EVENT_MILESTONES, PAYMENT_CHOICES, Milestone
 
 # A milestone that starts a period, and the starting point it sets (see tracking/rules.py STARTS).
@@ -35,6 +37,8 @@ def recalculate(actor, event, kind):
 def add(actor, event, kind, on_date):
     if kind not in EVENT_MILESTONES + DISPUTE_MILESTONES + (PAYMENT_CHOICES if event.is_payment else []):
         raise ValidationError({"kind": "Choose a milestone from the list."})
+    if kind == "effects_ended":
+        confirm.ask(actor, event, guards.dates(event.project, "the effects ended", on_date, event.aware_on, "you became aware"))
     milestone = Milestone.objects.create(project=event.project, event=event, kind=kind, on_date=on_date, added_by=actor)
     record_audit(actor, "milestone.added", milestone, company=event.project.company, kind=kind, on_date=str(on_date))
     recalculate(actor, event, kind)

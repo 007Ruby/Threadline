@@ -11,9 +11,10 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records.models import AISuggestion, Event, Item
 from records.visibility import shared_items
-from tracking import issues, milestones, sending
+from tracking import guards, issues, milestones, sending
 from tracking.homes import home_of, record_link, reference
 from tracking.models import Issue, SentRecord
 
@@ -102,7 +103,7 @@ def _change_form(suggestion, item):
     from records.references import find_references
 
     orders = [ref for ref in find_references(f"{item.title}\n{found['quote']}") if ref.startswith(("VO-", "VOR-"))]
-    return {"on": item.occurred_at.date().isoformat(), "lines": [], "number": orders[0] if len(orders) == 1 else "", "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if (sent := price_sent(variation)) else None}, **found}
+    return {"on": item.day.isoformat(), "lines": [], "number": orders[0] if len(orders) == 1 else "", "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if (sent := price_sent(variation)) else None}, **found}
 
 
 def values(suggestion):
@@ -158,7 +159,7 @@ def prefill(suggestion, item):
     step, date_key = PAYMENT_STEPS[suggestion.type]
     found = read(item, step)
     held = values(suggestion)
-    return {"on": held.get(date_key) or item.occurred_at.date().isoformat(), "amount": held.get("amount") or found["amount"],
+    return {"on": held.get(date_key) or item.day.isoformat(), "amount": held.get("amount") or found["amount"],
             "quote": found["quote"], "lines": found["lines"]}
 
 
@@ -192,12 +193,38 @@ def card(suggestion, user):
         "event": reference(suggestion.event) if suggestion.event_id else None,
         "issue_id": str(suggestion.issue_id) if suggestion.issue_id else None,
         "payment": {"id": str(suggestion.payment_id), "month": f"{suggestion.payment.month:%B %Y}", "asked": suggestion.payment.asked_amount} if suggestion.payment_id else None,
-        "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.occurred_at.date(), "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
+        "sources": [{"item_id": str(item.pk), "title": item.title, "date": item.day, "quote": s.get("quote", ""), "link": link_to(item, suggestion)}
                     for s, item in sources],
         "clause": suggestion.clause or None, "cause": _cause(suggestion), "entitlement": suggestion.payload.get("entitlement"), "changes": suggestion.changes, "edits": edits,
+        "checks": [q.text for q in questions(suggestion, sources[0][1] if sources else None)],
         "edited": bool(suggestion.chosen_values), "due_date": due, "can_remind": not kind.deadline,
         "remind_at": suggestion.remind_at, "dismiss_reasons": [{"id": k, "label": v} for k, v in DISMISS_REASONS.items()],
     }
+
+
+# Cards that say the other side answered, so who it's from matters.
+FROM_THEM = (T.VARIATION_ANSWERED, T.IN_WRITING, T.CLAIM_REJECTED, T.RFI_ANSWERED, T.IPC_RECEIVED, T.SETTLED_CHECK)
+ORDERS = (T.VARIATION_ANSWERED, T.IN_WRITING)
+LEAVES_IT = (Issue.Outcome.NO_CLAIM_NEEDED, Issue.Outcome.DROPPED)
+
+
+def questions(suggestion, item):
+    """What looks wrong about the email behind a card. Shown on it, and asked again when it's accepted."""
+    if item is None:
+        return []
+    found = [guards.sender(item)] if suggestion.type in FROM_THEM else []
+    return [q for q in found + ([guards.new_terms(item)] if suggestion.type in ORDERS else []) if q]
+
+
+def _figures(suggestion, item, given):
+    """The figures on a checked form that its email doesn't give."""
+    if suggestion.type not in FORM_ACTIONS or not isinstance(given, dict):
+        return None
+    from tracking.payments import _amount
+
+    lines = given.get("lines") if isinstance(given.get("lines"), list) else []
+    amounts = [_amount(value) for value in [given.get("amount"), *(line.get("amount") for line in lines if isinstance(line, dict))] if value not in (None, "")]
+    return guards.in_email(suggestion.project, item, amounts[0], amounts[1:]) if amounts else None
 
 
 def showable(suggestion, user):
@@ -320,22 +347,24 @@ def accept(actor, suggestion, ticked=None, given=None):
     chosen, event, issue = values(suggestion), suggestion.event, suggestion.issue
     first = _first_source(suggestion)
     today = timezone.localdate()
+    outcome = chosen.get("outcome") if suggestion.type == T.SETTLED_CHECK else None
+    confirm.ask(actor, suggestion, [*questions(suggestion, first), _figures(suggestion, first, given), guards.left_running(event, "settle") if outcome in LEAVES_IT else None])
     result = {"event_id": str(event.pk) if event else None}
     t = suggestion.type
     if t in (T.NOTICE_NEEDED, T.LATE_ANSWER_NOTICE):
         issue = issues.start(actor, event, Issue.Kind.NOTICE)
-        issues.confirm_aware(actor, issue, _day(chosen.get("aware_on"), first.occurred_at.date() if first else today))
+        issues.confirm_aware(actor, issue, _day(chosen.get("aware_on"), first.day if first else today))
     elif t == T.RFI_NEEDED:
         issue = issues.start(actor, event, Issue.Kind.QUESTION, new=True)
     elif t == T.RFI_ANSWERED:
-        issues.answer(actor, issue, _day(chosen.get("answered_on"), first.occurred_at.date() if first else today), first)
+        issues.answer(actor, issue, _day(chosen.get("answered_on"), first.day if first else today), first)
     elif t == T.MARK_SENT:
         kind = suggestion.payload.get("kind", SentRecord.Kind.NOTICE)
         from drafting.models import Publication
 
         publication = Publication.objects.filter(pk=suggestion.payload.get("publication_id"), project=suggestion.project).first()
         sending.mark_sent(actor, suggestion.project, kind=kind, title=publication.title if publication else first.title,
-                          sent_on=_day(chosen.get("sent_on"), first.occurred_at.date()), event=event, item=first,
+                          sent_on=_day(chosen.get("sent_on"), first.day), event=event, item=first,
                           publication=publication, recipient=", ".join((first.email.from_to_cc or {}).get("to") or []) if hasattr(first, "email") else "")
     elif t == T.OUT_OF_DATE:
         wanted = set(ticked if ticked is not None else [c["field"] for c in suggestion.changes])
@@ -345,7 +374,7 @@ def accept(actor, suggestion, ticked=None, given=None):
     elif t == T.SETTLED_CHECK:
         issues.settle(actor, issue, chosen.get("outcome") or Issue.Outcome.CLAIM_AGREED)
     elif t == T.EFFECTS_ENDED:
-        ended = _day(chosen.get("ended_on"), first.occurred_at.date() if first else today)
+        ended = _day(chosen.get("ended_on"), first.day if first else today)
         existing = milestones.current(event, "effects_ended")
         if existing:
             milestones.correct(actor, existing, ended)
@@ -354,7 +383,7 @@ def accept(actor, suggestion, ticked=None, given=None):
     elif t == T.CLAIM_REJECTED:
         from tracking import disputes
 
-        disputes.reject(actor, issue, _day(chosen.get("rejected_on"), first.occurred_at.date() if first else today))
+        disputes.reject(actor, issue, _day(chosen.get("rejected_on"), first.day if first else today))
     elif t == T.IN_WRITING:
         from tracking import variations
 
@@ -362,7 +391,7 @@ def accept(actor, suggestion, ticked=None, given=None):
     elif t == T.IN_DISPUTE:
         from tracking import disputes
 
-        disputes.start(actor, issue, _day(chosen.get("disputed_on"), first.occurred_at.date() if first else today))
+        disputes.start(actor, issue, _day(chosen.get("disputed_on"), first.day if first else today))
     elif t == T.AMENDMENT:
         result["link"] = _hold_amendment(actor, suggestion, first)
     elif t == T.DETAILS_ASKED and first is not None:
@@ -371,7 +400,7 @@ def accept(actor, suggestion, ticked=None, given=None):
         from records.services import update_event
 
         # A variation counts from the day of the instruction, not from when the event began.
-        update_event(actor, event, change={"instructed_on": first.occurred_at.date()} if first else None, type=suggestion.payload["to"])
+        update_event(actor, event, change={"instructed_on": first.day} if first else None, type=suggestion.payload["to"])
     elif t in FORM_ACTIONS:
         FORM_ACTIONS[t](actor, suggestion, first, given)
     elif t == T.REOPEN_EVENT:
@@ -491,6 +520,8 @@ def dismiss(actor, suggestion, reason, done_on=None):
     suggestion.dismiss_reason, suggestion.done_on = reason, done_on
     turned_down = {T.NOTICE_NEEDED: "notice_not_needed", T.RFI_NEEDED: "first_step_not_needed"}.get(suggestion.type)
     if turned_down and suggestion.event and reason != "already_done":
+        if turned_down == "notice_not_needed":
+            confirm.ask(actor, suggestion.event, [guards.left_running(suggestion.event, "no-notice")])
         # The plain step says the same thing, so it goes too. "Ask me again" on the event brings it back.
         setattr(suggestion.event, turned_down, True)
         suggestion.event.save(update_fields=[turned_down, "updated_at"])

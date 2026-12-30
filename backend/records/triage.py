@@ -133,15 +133,22 @@ def email_text(item, limit=MAX_EMAIL_CHARS):
     attachments = ", ".join(people.get("attachments", [])) or "none"
     # The letter is often the attachment, so its text is read too.
     return (
-        f"From: {people.get('from', '')}\nTo: {', '.join(people.get('to', []))}\nDate: {item.occurred_at.date()}\n"
+        f"From: {people.get('from', '')}\nTo: {', '.join(people.get('to', []))}\nDate: {item.day}\n"
         f"Subject: {item.title}\nAttachments: {attachments}\n\n{item_text(item, limit)}"
     )
 
 
 def _cause(data, item):
     """The type the AI gave, only when the email's own words show it. Otherwise nothing, and a person chooses."""
+    from tracking import ai_problems
+
     chosen, quote = data.get("type"), str(data.get("type_quote") or "").strip()
-    if chosen not in Event.Type.values or len(quote.split()) < 2 or not quote_in(f"{item.title}\n{item_text(item)}", quote):
+    if chosen not in Event.Type.values:
+        return {}
+    # A cause can be said in two words, such as "access blocked".
+    if len(quote.split()) < 2 or not quote_in(f"{item.title}\n{item_text(item)}", quote):
+        ai_problems.drop(ai_problems.Problem.TOO_SHORT if len(quote.split()) < 2 else ai_problems.Problem.MISQUOTED)
+        ai_problems.dropped(item.project, ai_problems.Area.EMAIL)
         return {}
     found = {"type": chosen, "type_quote": quote[:300]}
     if chosen == Event.Type.OTHER:
@@ -311,6 +318,9 @@ def _ask(item, provider, relevant_only):
     try:
         reply = provider.complete(INSTRUCTIONS + (RELEVANT_ONLY if relevant_only else ""), prompt)
     except AIServiceError:
+        from tracking import ai_problems
+
+        ai_problems.no_answer(item.project, ai_problems.Area.EMAIL)
         return None
     return _parse(reply, keyed, relevant_only, item)
 
@@ -320,7 +330,7 @@ def _save(item, fields):
     AISuggestion.objects.filter(item=item, type__in=PLACEMENT, status=AISuggestion.Status.PENDING).delete()
     payload = dict(fields.get("payload", {}))
     if fields["type"] == AISuggestion.Type.NEW_EVENT:
-        payload.setdefault("occurred_on", item.occurred_at.date().isoformat())
+        payload.setdefault("occurred_on", item.day.isoformat())
     suggestion = AISuggestion.objects.create(
         project=item.project, item=item, type=fields["type"], event=fields.get("event"), payload=payload,
         reason=fields.get("reason", ""), confidence=fields.get("confidence"),
@@ -354,6 +364,12 @@ def suggest_placement(item, provider=None, relevant_only=False):
     provider = provider or _available_provider()
     # Checked first: a phishing email can quote real project details to look like it belongs somewhere.
     flagged = phishing_check(item)
+    from records.held import held
+
+    if not flagged and held(item):
+        # The AI doesn't read it until a person has. An earlier guess about it goes too.
+        AISuggestion.objects.filter(item=item, type__in=PLACEMENT, status=AISuggestion.Status.PENDING).delete()
+        return None
     fields = (
         _from_thread(item) or (None if flagged else _from_references(item) or _from_variation(item) or _from_payment(item))
         or _ask(item, provider, relevant_only) or _fallback(item, provider)

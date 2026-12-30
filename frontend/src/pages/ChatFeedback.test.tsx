@@ -41,3 +41,9 @@ test("an answer already reported says so", async () => {
   expect(await screen.findByText("Reported as not helpful.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "👎 Not helpful" })).toBeNull();
 });
+
+test("figures that aren't in the records are named under the answer", async () => {
+  stubApi(routes({ ...ANSWER, unsourced: ["45 days", "AED 12,000"] }));
+  renderInProject(<ChatbotPage />, "/chatbot?thread=t1");
+  expect(await screen.findByText(/45 days; AED 12,000\. Check before you rely on them\./)).toHaveTextContent(/^Not written in your records/);
+});

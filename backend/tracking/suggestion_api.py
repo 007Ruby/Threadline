@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from projects.access import ProjectAPIView, can_manage
 from records.models import AISuggestion, Event
-from tracking import moving, suggestions, whats_next
+from tracking import ai_problems, moving, suggestions, whats_next
 from tracking.models import Payment
 from tracking.today import today_for
 
@@ -21,6 +21,21 @@ class EventNextView(ProjectAPIView):
 
     def get(self, request, project_id, event_id):
         return Response(whats_next.for_event(get_object_or_404(Event, pk=event_id, project=self.project), request.user))
+
+
+class EventReadAgainView(ProjectAPIView):
+    """POST asks the AI to read this event's emails again, after it didn't answer."""
+
+    def post(self, request, project_id, event_id):
+        ai_problems.try_again(get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=True))
+        return Response(status=202)
+
+
+class AIProblemsView(ProjectAPIView):
+    """How often the AI's answers failed a check in the last 30 days, or it didn't answer."""
+
+    def get(self, request, project_id):
+        return Response({"problems": ai_problems.counts(self.project), "days": ai_problems.SHOWN_FOR.days})
 
 
 class EventMoveView(ProjectAPIView):

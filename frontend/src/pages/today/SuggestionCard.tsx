@@ -175,6 +175,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
       {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
       <p>{card.reason}</p>
       {card.sources[0] && <CardSource source={card.form?.quote ? { ...card.sources[0], quote: card.form.quote } : card.sources[0]} />}
+      {card.checks?.map((check) => <p key={check} className="small check-note"><strong>Check first:</strong> {check}</p>)}
       {card.new_evidence && <p className="small tag-suggested">{card.new_evidence}</p>}
       {card.changes.length > 0 && (
         <ul className="changes">

@@ -25,7 +25,7 @@ class Command(BaseCommand):
             self.stdout.write(f"The demo account already exists. Sign in as {demo.USERNAME}.")
             return
         try:
-            self.seed(timezone.now().date())
+            self.seed(timezone.localdate())
         except ScenarioError as error:
             raise CommandError(str(error)) from error
         self.stdout.write(f"Created the demo project. Sign in as {demo.USERNAME} with password {demo.PASSWORD}.")

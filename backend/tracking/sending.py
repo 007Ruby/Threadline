@@ -3,7 +3,9 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records.models import Deadline
+from tracking import guards
 from tracking.models import SentRecord
 
 # The contract date rule whose due date sending this kind of document completes.
@@ -32,6 +34,7 @@ def mark_sent(actor, project, *, kind, title, sent_on, event=None, recipient="",
         raise ValidationError({"received_on": "It can't be received before it was sent."})
     if event is not None and event.is_payment:
         payment = event.payment
+    confirm.ask(actor, event or payment or project, guards.dates(project, "it was sent", sent_on))
     sent = SentRecord.objects.create(
         project=project, event=event, payment=payment, kind=kind, title=title[:300], sent_on=sent_on, recipient=recipient[:200],
         method=method, received_on=received_on, publication=publication, item=item, marked_by=actor,

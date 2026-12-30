@@ -137,7 +137,7 @@ def test_the_contract_is_cited_by_clause_number_and_never_attached(site, user, s
     })
     draft = Draft.objects.create(project=site.event.project, kind="claim", event=site.event, author=user)
     write_version(str(draft.pk))
-    reader = pdf(user, publish(user, draft))
+    reader = pdf(user, publish(user, draft, override=True))  # This passage isn't a real clause, so its number is asked about.
     assert len(reader.pages) == 1 and "Sub-Clause 20.1" in text_of(reader, 0) and "Appendix" not in text_of(reader, 0)
 
 

@@ -9,10 +9,11 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
+from core import confirm
 from records.models import Event
 from records.references import find_references
 from records.services import create_event, update_event
-from tracking import contract_dates, issues, payments
+from tracking import guards, contract_dates, issues, payments
 from tracking.models import Issue, Milestone, Payment, SentRecord, Variation
 
 Answer = Variation.Answer
@@ -281,7 +282,10 @@ def record_answer(actor, variation, answer, answered_on, amount=None, days=None,
         return _no_answer_yet(actor, variation, answer, answered_on, note, item)
     if answer not in Answer.values:
         raise ValidationError({"answer": "Say what they answered."})
-    amount, days = _amount(amount, "amount"), _days(days, "days")
+    amount, days, asked = _amount(amount, "amount"), _days(days, "days"), price(variation)
+    confirm.ask(actor, variation.event, [
+        *guards.dates(variation.project, "they answered", answered_on, asked.sent_on if asked else variation.instructed_on, "your price went out" if asked else "you were told to make the change"),
+        guards.more_than(variation.project, amount, variation.asked_amount, "you asked for"), guards.far_from(variation.project, amount, variation.asked_amount, "you asked for")])
     if answer == Answer.AGREED:
         amount = variation.asked_amount if amount is None else amount
         days = variation.asked_days if days is None else days

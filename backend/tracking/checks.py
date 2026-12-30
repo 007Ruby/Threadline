@@ -24,7 +24,7 @@ def check_unsent(event):
     for link in links.select_related("item").filter(item__occurred_at__gte=publication.created_at.replace(hour=0, minute=0)):
         if not SentRecord.objects.filter(item=link.item).exists():
             suggestions.propose(event, T.MARK_SENT, sources=[{"item_id": str(link.item_id), "quote": ""}],
-                                ai_values={"sent_on": link.item.occurred_at.date().isoformat()},
+                                ai_values={"sent_on": link.item.day.isoformat()},
                                 payload={"kind": publication.draft.kind, "publication_id": str(publication.pk)},
                                 reason=f"You sent this email after publishing “{publication.title}”.")
             return
@@ -40,7 +40,7 @@ def check_notice(event):
     ).filter(link_shared())
     link = links.select_related("item").order_by("item__occurred_at").first()
     if link is not None:
-        day = link.item.occurred_at.date()
+        day = link.item.day
         suggestions.propose(event, T.MARK_SENT, sources=[{"item_id": str(link.item_id), "quote": ""}], ai_values={"sent_on": day.isoformat()},
                             payload={"kind": "notice"}, reason=f"You sent “{link.item.title}” on {day.day} {day:%B}.")
 
@@ -59,7 +59,7 @@ def check_variation(variation):
     links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True, item__sent_record__isnull=True).filter(link_shared())
     emails = links.exclude(item__email=None).select_related("item", "item__email").order_by("item__occurred_at")
     for item in [link.item for link in emails]:
-        on, source = item.occurred_at.date(), [{"item_id": str(item.pk), "quote": ""}]
+        on, source = item.day, [{"item_id": str(item.pk), "quote": ""}]
         if item.email.direction == EmailDetail.Direction.SENT:
             if price_fits(event, item) and PRICED.search(item.title):
                 suggestions.propose(event, T.VARIATION_PRICED, sources=source, reason="You sent this, and its subject mentions a price or a proposal.")
@@ -86,7 +86,7 @@ def check_rejection(event):
             quote = next((s for s in _sentences(item_text(link.item)) if REJECTS.search(s) and ABOUT_CLAIM.search(s)), "")
             if quote:
                 suggestions.propose(event, T.CLAIM_REJECTED, issue=issue, sources=[{"item_id": str(link.item_id), "quote": quote[:300]}],
-                                    ai_values={"rejected_on": link.item.occurred_at.date().isoformat()}, reason="It arrived after your claim went out, and says it's turned down.")
+                                    ai_values={"rejected_on": link.item.day.isoformat()}, reason="It arrived after your claim went out, and says it's turned down.")
                 return
 
 
@@ -108,6 +108,9 @@ def run_checks(project):
     for event in Event.files.filter(project=project, binned_at__isnull=True, status=Event.Status.OPEN):
         check_event(event)
     check_payments(project, timezone.localdate())
+    from tracking import ai_problems
+
+    ai_problems.retry(project)
 
 
 def check_payments(project, today):
@@ -124,7 +127,7 @@ def check_payments(project, today):
         if found is None or found[1] is None:
             continue
         payment, step = found
-        source, day = [{"item_id": str(item.pk), "quote": ""}], item.occurred_at.date().isoformat()
+        source, day = [{"item_id": str(item.pk), "quote": ""}], item.day.isoformat()
         if step == "statement" and payments.statement(payment) is None:
             suggestions.propose(None, T.STATEMENT_SENT, sources=source, payment=payment, ai_values={"sent_on": day},
                                 reason=payments.why_matched(payment, item, step))

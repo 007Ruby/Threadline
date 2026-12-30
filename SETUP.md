@@ -59,6 +59,7 @@ Add these lines to `backend/.env`. The placeholders are enough for the tests.
 
 ```
 FRONTEND_URL=http://localhost:5173
+TIME_ZONE=Asia/Dubai
 MICROSOFT_CLIENT_ID=replace-me
 MICROSOFT_CLIENT_SECRET=replace-me
 ```
@@ -256,6 +257,12 @@ cd backend
 ```
 
 A **Review** link appears in the menu. It lists escalated reports from every company, with what the AI did, what it relied on and the person's comment. Set a status and a team note on each. Every report a staff member opens is recorded in that company's history. `make_staff <username> --remove` takes access away.
+
+## What's checked before anything is saved
+
+Threadline asks before saving something that looks wrong, such as a date in the future, more certified than you asked for, or closing an event with a contract date still running. Nothing is ever blocked. "Carry on" saves it, and the question and any reason stay in the history. The checks are in `backend/tracking/guards.py` and `backend/drafting/checks.py`.
+
+The AI's own answers are checked first, in `backend/records/quotes.py`: a quote has to be in the source word for word, and a number of days has to be the one the quote gives. Settings shows how many answers failed in the last 30 days, and why. An email that seems to be written to an AI is held until someone has read it.
 
 ## Sign in with Microsoft (optional)
 

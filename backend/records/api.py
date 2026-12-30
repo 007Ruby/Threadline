@@ -11,7 +11,7 @@ from core.ai import AINotConfigured, AIServiceError, get_provider
 from core.background import run_after_commit
 from projects.access import ProjectAPIView, can_manage
 from records.due_dates import suggest_due_dates
-from records import selectors, services
+from records import held, selectors, services
 from records.attachments import store_attachments
 from records.models import AISuggestion, Attachment, Deadline, Event, Item, ItemEventLink
 from records.triage import suggest_placement
@@ -287,6 +287,19 @@ class ItemRelevantView(ItemActionView):
         return self.respond(item)
 
 
+class ItemLookedAtView(ItemActionView):
+    """A person has read an email that seemed written to the AI. The AI can read it now."""
+
+    def post(self, request, project_id, item_id):
+        item = held.looked_at(request.user, self.get_item(item_id))
+        filed = [link.event for link in item.event_links.filter(unlinked_at__isnull=True).select_related("event")]
+        for event in filed:
+            run_after_commit(refresh_event_suggestions, event.pk)
+        if not filed and item.owner_id == request.user.pk:
+            suggest_placement(item)
+        return self.respond(item)
+
+
 class ItemLinkView(ItemActionView):
     def post(self, request, project_id, item_id):
         serializer = LinkSerializer(data=request.data, context={"project": self.project})
@@ -349,7 +362,7 @@ class ItemPrivacyView(ItemActionView):
 
 class BriefView(ProjectAPIView):
     def get(self, request, project_id):
-        return Response(selectors.morning_brief(self.project, timezone.now().date(), request.user))
+        return Response(selectors.morning_brief(self.project, timezone.localdate(), request.user))
 
 
 class CalendarView(ProjectAPIView):

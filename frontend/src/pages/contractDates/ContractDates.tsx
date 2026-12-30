@@ -64,6 +64,25 @@ function Reference({ clause, reason }: { clause: ContractDateClause | null; reas
   );
 }
 
+/** What to look at before this one is used: clauses that look close, or a part that outranks the one that was read. */
+function ToCheck({ date }: { date: ContractDate }) {
+  const project = useProject();
+  const pick = useProjectMutation(project.id, (chunkId: string) => sendJson(projectPath(project.id, `contract-dates/${date.rule}/agree/`), "POST", { chunk_id: chunkId }));
+  const check = date.suggested!.check!;
+  return (
+    <div className="stack" role="group" aria-label={`Check ${date.label}`}>
+      <p><strong>Check this.</strong> {check.why}</p>
+      {check.clauses.map((clause) => (
+        <div key={clause.chunk_id}>
+          <p className="small">“{clause.quote}” <ClauseLink clause={clause} /></p>
+          {clause.days && <button type="button" className="btn" disabled={pick.isPending} onClick={() => pick.mutate(clause.chunk_id!)}>Use {clause.days} {clause.basis === "working" ? "working days" : "days"}</button>}
+        </div>
+      ))}
+      {pick.isError && <Failed error={pick.error} />}
+    </div>
+  );
+}
+
 function Row({ date, canEdit }: { date: ContractDate; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
   const { suggested, status } = date;
@@ -82,6 +101,7 @@ function Row({ date, canEdit }: { date: ContractDate; canEdit: boolean }) {
           clause={status === "to_check" || status === "change_suggested" ? suggested?.clause ?? date.clause : date.clause}
           reason={status === "to_check" || status === "change_suggested" ? suggested?.reason : ""}
         />
+        {canAgree && suggested?.check && <ToCheck date={date} />}
         {status !== "to_check" && date.confirmed_by && (
           <p className="small quiet">{date.entered_by_hand ? "Entered" : "Accepted"} by {date.confirmed_by}</p>
         )}
@@ -131,7 +151,7 @@ export function ContractDates() {
   if (dates.isError) return <Failed error={dates.error} />;
   const { can_edit: canEdit, reading } = dates.data;
   const waiting = dates.data.dates.filter((date) => date.status === "to_check" || date.status === "change_suggested");
-  const suggested = waiting.filter((date) => date.status === "to_check").length;
+  const suggested = waiting.filter((date) => date.status === "to_check" && !date.suggested?.check).length;
   const rest = dates.data.dates.filter((date) => !waiting.includes(date));
   const list = (rows: ContractDate[]) => (
     <ul className="contract-dates">{rows.map((date) => <Row key={date.rule} date={date} canEdit={canEdit} />)}</ul>

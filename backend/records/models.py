@@ -87,6 +87,9 @@ class Item(ProjectOwnedModel):
     references = ArrayField(models.CharField(max_length=100), default=list, blank=True)
     # Why the email looks like phishing, when it does. Shown as a warning wherever the email appears.
     suspicious_reason = models.TextField(blank=True)
+    # Words that seem written to the AI. It waits until a person has looked (records/held.py).
+    held_for = models.CharField(max_length=200, blank=True)
+    looked_at = models.DateTimeField(null=True, blank=True)
     # Set when an unfiled item is moved to the Bin. Kept, so a synced email isn't imported again.
     binned_at = models.DateTimeField(null=True, blank=True)
     binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -100,6 +103,11 @@ class Item(ProjectOwnedModel):
     # True while Threadline can't tell which of the owner's projects an email belongs to. It waits in "Choose a
     # project", seen only by its owner, and is kept in their first mailbox's project until they choose.
     project_unsure = models.BooleanField(default=False)
+
+    @property
+    def day(self):
+        """The day it happened, where the project is. Midnight in Dubai is still the day before in UTC."""
+        return timezone.localtime(self.occurred_at).date()
 
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]

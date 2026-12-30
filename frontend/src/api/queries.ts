@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type {
+import type { AiProblems,
   ContractChanges,
   BinContents,
   Brief,
@@ -85,6 +85,7 @@ export function useStaffReport(reportId: string | null) {
   });
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
+export const useAiProblems = (projectId: string) => useProjectQuery<AiProblems>(projectId, "ai-problems/");
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
 const READING_POLL_MS = 2000;
 /** The contract's dates. Checks back while Threadline is still reading the contract. */

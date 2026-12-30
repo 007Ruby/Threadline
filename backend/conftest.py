@@ -32,10 +32,22 @@ def colleague(company):
     return User.objects.create_user("oid-colleague", company, "colleague@gulf.test")
 
 
-def api_client(user):
+def api_client(user, sure=True):
+    """A signed-in client. sure says yes to anything the app asks about, as most tests use dates well away from today."""
     from rest_framework.test import APIClient
 
-    client = APIClient()
+    class Sure(APIClient):
+        def generic(self, method, path, data="", content_type="application/octet-stream", secure=False, **extra):
+            for _ in range(5):
+                response = super().generic(method, path, data, content_type, secure, **extra)
+                asked = getattr(response, "data", None)
+                if response.status_code != 409 or not isinstance(asked, dict) or "confirm" not in asked:
+                    return response
+                keys = extra.get("HTTP_X_CONFIRMED", "").split(",") + [question["key"] for question in asked["confirm"]]
+                extra = {**extra, "HTTP_X_CONFIRMED": ",".join(keys), "HTTP_X_REASON": "Testing"}
+            return response
+
+    client = Sure() if sure else APIClient()
     client.force_login(user)
     return client
 

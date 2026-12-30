@@ -8,6 +8,8 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from audit.services import record_audit
+from core import confirm
+from core.confirm import Question
 from contracts.models import ContractChunk
 from projects.access import can_manage
 from records.models import Deadline
@@ -151,9 +153,15 @@ def _source(date):
 
 
 @transaction.atomic
-def agree(actor, project, rule, preview=False):
-    """Accept the AI's reading. The first time, anyone may; a change to a confirmed rule needs a manager."""
+def agree(actor, project, rule, preview=False, pick=None):
+    """Accept the AI's reading, or pick one of the clauses it said to check. A change to a confirmed rule needs a manager."""
     date = row(project, rule)
+    if pick:
+        chosen = next((c for c in (date.suggested.get("check") or {}).get("clauses", []) if c["chunk_id"] == str(pick)), None)
+        if chosen is None or not chosen["days"]:
+            raise ValidationError({"detail": "Enter this one by hand, as the clause gives more than one number of days."})
+        date.suggested = {**date.suggested, "state": "period", "period_days": chosen["days"], "day_basis": chosen["basis"], "chunk_id": chosen["chunk_id"],
+                          "label": chosen["label"], "quote": chosen["quote"], "check": None}
     if not date.suggested:
         raise ValidationError({"detail": "There's nothing to agree to yet. Enter the period by hand."})
     _check_change_allowed(actor, date)
@@ -167,8 +175,8 @@ def agree(actor, project, rule, preview=False):
 
 @transaction.atomic
 def agree_all(actor, project):
-    """Accept each suggested date that isn't confirmed yet. Returns the rules accepted."""
-    waiting = [date.rule for date in all_rows(project) if status(date) == "to_check"]
+    """Accept each clear reading that isn't confirmed yet. One a person should check is left. Returns the rules accepted."""
+    waiting = [date.rule for date in all_rows(project) if status(date) == "to_check" and not date.suggested.get("check")]
     for rule in waiting:
         agree(actor, project, rule)
     return waiting
@@ -190,6 +198,8 @@ def edit(actor, project, rule, values, preview=False):
         return _confirm(actor, date, values, by_hand=False, source=_source(date))
     # Setting a target leaves what the contract says, and where it says it, as they were.
     same = date.confirmed and not _differs(date, values)
+    if date.confirmed and date.source_quote and not same:
+        confirm.ask(actor, date, [Question(f"terms-{rule}-{values['period_days']}", f"Your contract's words give this one: “{date.source_quote[:200]}”. They only change with a signed amendment, which you can add on the Contract page. Carry on if you're fixing a mistake.")])
     return _confirm(actor, date, values, by_hand=date.entered_by_hand if same else True)
 
 

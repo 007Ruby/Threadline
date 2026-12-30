@@ -189,7 +189,7 @@ def _file(user, project, item, expect, events):
         services.mark_duplicate(user, item, received[expect["of"]])
         return []
     if expect["type"] == "new":
-        events[expect["as"]] = services.create_event(user, project, title=expect["title"], type=expect["cause"], type_name=expect.get("cause_name", ""), occurred_on=item.occurred_at.date())
+        events[expect["as"]] = services.create_event(user, project, title=expect["title"], type=expect["cause"], type_name=expect.get("cause_name", ""), occurred_on=item.day)
         services.link_item(user, item, events[expect["as"]])
         return [events[expect["as"]]]
     chosen = [events[key] for key in expect["events"]] if expect.get("need") == "all" else [events[expect["events"][0]]]
