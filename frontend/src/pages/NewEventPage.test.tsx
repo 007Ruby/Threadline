@@ -103,3 +103,18 @@ test("the day you became aware starts from the earlier of the two dates, and can
   await userEvent.click(screen.getByRole("button", { name: "Save event" }));
   expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ aware_on: "2026-11-25", occurred_on: "2026-11-24" });
 });
+
+test("a variation says how it began, and one you noticed isn't asked how you were told", async () => {
+  const api = stubApi({ [`POST ${P}/events/`]: { id: "e9" } });
+  renderAt("/events/new");
+  await userEvent.type(screen.getByLabelText("Title"), "Lobby stone");
+  await userEvent.click(screen.getByRole("radio", { name: /^Variation/ }));
+  expect(screen.getByRole("radio", { name: "Verbally" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: "You think it's a change, and nobody has said so" }));
+  expect(screen.queryByRole("radio", { name: "Verbally" })).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("tell the Engineer you think it's a change, with a notice.");
+  await userEvent.click(screen.getByRole("radio", { name: "They asked you for a proposal" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Don't start the work until it's ordered.");
+  await userEvent.click(screen.getByRole("button", { name: "Save event" }));
+  expect(api.sent(`POST ${P}/events/`)[0]).toMatchObject({ began: "requested", in_writing: true });
+});

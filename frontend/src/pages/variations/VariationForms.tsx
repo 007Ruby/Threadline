@@ -8,8 +8,8 @@ interface FormProps<T> { pending?: boolean; error?: unknown; save?: string; onSa
 type Start = Partial<Record<keyof ChangeFigures, string | number | null>> & { unclear?: boolean };
 
 export interface PriceSent { on: string; amount: string; days: string }
-export type Answer = "agreed" | "less" | "not_variation" | "cancelled" | "discussing" | "other";
-export interface AnswerGiven extends PriceSent { answer: Answer; note?: string }
+export type Answer = "proposal" | "revise" | "order" | "agreed" | "less" | "not_variation" | "cancelled" | "discussing" | "other";
+export interface AnswerGiven extends PriceSent { answer: Answer; note?: string; number?: string }
 export interface VariationWords { title: string; reference: string; description: string; instructed_on: string | null; in_writing: boolean }
 
 const today = () => toIso(new Date());
@@ -45,39 +45,51 @@ export function PriceForm({ start, pending, error, save = "Save", onSave }: Form
   );
 }
 
-/** Everything the Engineer can say about a change, and what follows from it. */
+/** Everything they can say about a change, and what follows from it. */
 export const ANSWERS: { id: Answer; label: string; next: string }[] = [
+  { id: "order", label: "They sent a variation order", next: "You can start the work, and what it gives goes into Changes to the contract." },
+  { id: "proposal", label: "Yes, send a proposal", next: "You send the work, price and time. Don't start until it's ordered." },
   { id: "agreed", label: "Agreed, with price and time", next: "The money goes into your next payment, and any notice is settled." },
   { id: "less", label: "Agreed for less, or none of it", next: "You choose: claim the rest, send a new price, or accept." },
-  { id: "not_variation", label: "Not a variation, but do it anyway", next: "You choose: claim it, keep talking, or accept." },
-  { id: "cancelled", label: "Not going ahead", next: "You're asked if it already cost you time or money." },
+  { id: "revise", label: "They want changes to it", next: "You send a changed proposal. The first one stays on the record." },
+  { id: "not_variation", label: "Not a variation", next: "You choose: claim it, keep talking, or accept." },
+  { id: "cancelled", label: "It's a variation, but don't do it", next: "You're asked if it already cost you time or money." },
   { id: "discussing", label: "Still discussing price or time", next: "It stays open, and your notice and claim dates keep running." },
   { id: "other", label: "Something else", next: "It's kept as a note. The event stays open and no dates change." },
 ];
 
+/** What they can say before a price has gone out, and after. */
+const BEFORE: Answer[] = ["not_variation", "cancelled", "proposal", "order", "discussing", "other"];
+const AFTER: Answer[] = ["order", "agreed", "less", "revise", "not_variation", "cancelled", "discussing", "other"];
+
 /** What the Engineer said. Agreeing starts from what you asked for; anything less is typed in. Nothing is chosen for you unless an email says it. */
-export function AnswerForm({ start, asked, only, pending, error, save = "Save", onSave }: FormProps<AnswerGiven> & {
-  start?: (Start & { answer?: string | undefined }) | undefined; asked: Start;
+export function AnswerForm({ start, asked, only, priced = true, pending, error, save = "Save", onSave }: FormProps<AnswerGiven> & {
+  start?: (Start & { answer?: string | undefined; number?: string | undefined }) | undefined; asked: Start;
+  // Whether your price has gone out, which decides what they can be answering.
+  priced?: boolean;
   // Correcting an answer offers only the ones that settle something.
   only?: Answer[];
 }) {
-  const offered = ANSWERS.filter((option) => !only || only.includes(option.id));
+  const allowed = only ?? (priced ? AFTER : BEFORE);
+  // An answer an email gives is always offered, even one that doesn't usually come at this point.
+  const offered = [...allowed, ...(!only && start?.answer && !allowed.includes(start.answer as Answer) ? [start.answer as Answer] : [])].flatMap((id) => ANSWERS.filter((option) => option.id === id));
   const [answer, setAnswer] = useState<Answer | "">(offered.find((option) => option.id === start?.answer)?.id ?? "");
   const [on, setOn] = useState(String(start?.on ?? today()));
   const [note, setNote] = useState("");
-  const [amount, setAmount] = useState(tidy(start?.amount ?? (answer === "agreed" ? asked.amount : null)));
-  const [days, setDays] = useState(tidy(start?.days ?? (answer === "agreed" ? asked.days : null)));
+  const [number, setNumber] = useState(start?.number ?? "");
+  const [amount, setAmount] = useState(tidy(start?.amount ?? (answer === "agreed" || (answer === "order" && !start?.unclear) ? asked.amount : null)));
+  const [days, setDays] = useState(tidy(start?.days ?? (answer === "agreed" || (answer === "order" && !start?.unclear) ? asked.days : null)));
   const change = (next: Answer) => {
     setAnswer(next);
     // Only figures nobody typed or read are swapped.
-    if (next === "agreed" && !amount && !days) { setAmount(tidy(asked.amount)); setDays(tidy(asked.days)); }
+    if ((next === "agreed" || next === "order") && !amount && !days) { setAmount(tidy(asked.amount)); setDays(tidy(asked.days)); }
     if (next === "less" && amount === tidy(asked.amount) && days === tidy(asked.days)) { setAmount(""); setDays(""); }
   };
-  const figures = answer === "agreed" || answer === "less";
+  const figures = answer === "agreed" || answer === "less" || answer === "order";
   const ready = answer && on && (answer !== "other" || note.trim());
   return (
     <form className="stack" aria-label="Record the Engineer's answer"
-      onSubmit={(event) => { event.preventDefault(); if (answer) onSave({ answer, on, amount: figures ? amount : "", days: figures ? days : "", ...(answer === "other" ? { note: note.trim() } : {}) }); }}>
+      onSubmit={(event) => { event.preventDefault(); if (answer) onSave({ answer, on, amount: figures ? amount : "", days: figures ? days : "", ...(answer === "other" ? { note: note.trim() } : {}), ...(answer === "order" ? { number: number.trim() } : {}) }); }}>
       {start && start.answer === "" && <p className="small">The email doesn't clearly match one of these, so pick the closest or write it down.</p>}
       <fieldset className="event-picker">
         <legend>What did they say?</legend>
@@ -87,10 +99,12 @@ export function AnswerForm({ start, asked, only, pending, error, save = "Save", 
           ))}
         </div>
       </fieldset>
-      {start?.unclear && answer === "less" && <Unclear />}
+      {start?.unclear && (answer === "less" || (answer === "order" && priced)) && <Unclear />}
       {answer === "other" && <label className="field">What did they say?<textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} /></label>}
-      {figures && <p>{answer === "agreed" ? "What they agreed:" : "What they agreed, if anything:"}</p>}
+      {answer === "order" && !priced && <p className="small quiet">If its price isn't agreed yet, leave the amount and days empty. You can start, and send your price after.</p>}
+      {figures && <p>{answer === "order" ? "What the order gives:" : answer === "agreed" ? "What they agreed:" : "What they agreed, if anything:"}</p>}
       <div className="next-form">
+        {answer === "order" && <label className="field">Order number<input value={number} maxLength={50} placeholder="Such as VO-07" onChange={(event) => setNumber(event.target.value)} /></label>}
         <label className="field">Date they answered<input type="date" value={on} onChange={(event) => setOn(event.target.value)} /></label>
         {figures && <Figures amount={amount} days={days} onAmount={setAmount} onDays={setDays} />}
         <button type="submit" className="btn btn-primary" disabled={!ready || pending}>{save}</button>

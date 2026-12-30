@@ -88,7 +88,7 @@ export function EventDetailPage() {
       <header className="record-header">
         {binned ? event.type && <p className="quiet">{typeLabel(event.type, event.type_name)}</p> : <TypePicker event={event} />}
         <h1>{event.title}</h1>
-        {variation?.reference && <p className="quiet">{variation.reference}</p>}
+        {variation && (variation.reference || variation.order?.number) && <p className="quiet">{[variation.reference, variation.order?.number && variation.order.number !== variation.reference && `Order ${variation.order.number}`].filter(Boolean).join(" · ")}</p>}
         {event.came_from && <p>Came from the <Link to={event.came_from.link}>{event.came_from.title}</Link></p>}
         {event.description && <p className="lede">{event.description}</p>}
         {said && <p className="lede">{said}</p>}

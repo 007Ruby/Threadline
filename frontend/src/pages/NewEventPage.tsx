@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { projectPath, useItem, useProjectMutation } from "../api/queries";
-import type { EventType, Item } from "../api/types";
+import type { Began, EventType, Item } from "../api/types";
 import { LoadingButton } from "../app/LoadingButton";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
@@ -17,13 +17,19 @@ function prefill(item: Item | null) {
   const suggestion = item?.suggestion?.type === "new_event" ? item.suggestion : null;
   return {
     title: suggestion?.title || (item?.title ?? ""), description: suggestion?.description ?? "", type: suggestion?.cause ?? ("" as const), name: suggestion?.cause_name ?? "",
-    quote: suggestion?.cause_quote ?? "", inWriting: suggestion?.in_writing ?? true, reference: item?.title.match(NUMBERED)?.[0] ?? "",
+    quote: suggestion?.cause_quote ?? "", inWriting: suggestion?.in_writing ?? true, began: suggestion?.began ?? ("instructed" as const), reference: item?.title.match(NUMBERED)?.[0] ?? "",
     occurredOn: suggestion?.occurred_on ?? item?.occurred_on ?? "", awareOn: [suggestion?.occurred_on, item?.occurred_on].filter(Boolean).sort()[0] ?? toIso(new Date()), suggestionId: suggestion?.id ?? null,
   };
 }
 
+const BEGAN: { id: Began; label: string }[] = [
+  { id: "instructed", label: "They told you to make a change" }, { id: "noticed", label: "You think it's a change, and nobody has said so" }, { id: "requested", label: "They asked you for a proposal" },
+];
+
 /** What the first step will be, so choosing a type never feels like a leap. */
-function firstStep(type: EventType, inWriting: boolean) {
+function firstStep(type: EventType, inWriting: boolean, began: Began) {
+  if (type === "variation" && began === "noticed") return "tell the Engineer you think it's a change, with a notice.";
+  if (type === "variation" && began === "requested") return "send your proposal. Don't start the work until it's ordered.";
   if (type === "variation") return inWriting ? "send your price and time." : "confirm the instruction in writing.";
   return {
     access_delay: "ask the Engineer when you'll get in, saying what's blocked and since when.", information_delay: "ask for it with an RFI.",
@@ -40,6 +46,7 @@ function NewForm({ item }: { item: Item | null }) {
   const [type, setType] = useState<EventType | "">(start.type);
   const [name, setName] = useState(start.name);
   const [inWriting, setInWriting] = useState(start.inWriting);
+  const [began, setBegan] = useState<Began>(start.began);
   const [reference, setReference] = useState(start.reference);
   const [description, setDescription] = useState(start.description);
   const [awareOn, setAwareOn] = useState(start.awareOn);
@@ -49,7 +56,7 @@ function NewForm({ item }: { item: Item | null }) {
     sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", {
       title: title.trim(), description, type, occurred_on: start.occurredOn || awareOn,
       ...(type === "other" ? { type_name: name.trim() } : {}),
-      ...(told ? { reference: reference.trim(), in_writing: inWriting, instructed_on: awareOn } : { aware_on: awareOn }),
+      ...(told ? { reference: reference.trim(), in_writing: began !== "instructed" || inWriting, began, instructed_on: awareOn } : { aware_on: awareOn }),
       ...(start.suggestionId ? { suggestion_id: start.suggestionId } : {}),
     }),
   );
@@ -80,7 +87,7 @@ function NewForm({ item }: { item: Item | null }) {
         </div>
       </fieldset>
       <label className="field">
-        {told ? "When were you told?" : "When did you become aware of it?"}
+        {!told || began === "noticed" ? "When did you become aware of it?" : began === "requested" ? "When did they ask?" : "When were you told?"}
         <input type="date" value={awareOn} onChange={(event) => setAwareOn(event.target.value)} />
         <span className="quiet small">A notice counts from this day.</span>
       </label>
@@ -88,17 +95,23 @@ function NewForm({ item }: { item: Item | null }) {
       {told && (
         <>
           <fieldset className="event-picker">
+            <legend>How did it begin?</legend>
+            <div className="cause-options">
+              {BEGAN.map(({ id, label }) => <label key={id}><input type="radio" name="began" checked={began === id} onChange={() => setBegan(id)} /><strong>{label}</strong></label>)}
+            </div>
+          </fieldset>
+          {began === "instructed" && <fieldset className="event-picker">
             <legend>How were you told?</legend>
             <div className="cause-options">
               <label><input type="radio" name="told" checked={inWriting} onChange={() => setInWriting(true)} /><strong>In writing</strong></label>
               <label><input type="radio" name="told" checked={!inWriting} onChange={() => setInWriting(false)} /><strong>Verbally</strong></label>
             </div>
-          </fieldset>
+          </fieldset>}
           <label className="field">Its number (optional)<input value={reference} placeholder="Such as EI-044" onChange={(event) => setReference(event.target.value)} /></label>
         </>
       )}
       <label className="field">Description<textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-      {type && <p role="status"><strong>First step:</strong> {firstStep(type, inWriting)}{type !== "other" && " A notice comes up too, so you don't lose the right to claim."}</p>}
+      {type && <p role="status"><strong>First step:</strong> {firstStep(type, inWriting, began)}{type !== "other" && !(told && began !== "instructed") && " A notice comes up too, so you don't lose the right to claim."}</p>}
       {create.isError && <Failed error={create.error} />}
       <div className="row">
         <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!ready}>Save event</LoadingButton>

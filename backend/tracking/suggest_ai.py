@@ -41,7 +41,8 @@ From the event's records and the contract passages, list what the contractor may
 - "variation_answered": the Engineer says something about the change in <variation>: the price, the time, or whether it's a
   variation at all. Give "answer" as "agreed" (price and time agreed as asked), "less" (some or none of it agreed),
   "not_variation" (they say it isn't a variation or is already in the contract, often "proceed anyway"), "cancelled" (the
-  change isn't going ahead), "discussing" (they're still reviewing it, want to negotiate, or ask for a breakdown) or
+  change isn't going ahead), "proposal" (they accept it's a change and ask for a proposal before ordering it), "revise"
+  (they want changes to the proposal already sent), "order" (a variation order arrives, whether or not it gives a price), "discussing" (they're still reviewing it, want to negotiate, or ask for a breakdown) or
   "other" (a real answer that is none of these). When you can't tell which one it is, give "unclear".
   If <variation> already has an answer, suggest this only when a later email changes it.
 - "claim_rejected": the Engineer turned down a claim in <issues>, all of it or part of it.
@@ -107,7 +108,7 @@ def _quoted_clause(clause_keys, key, quote):
 
 def _records(event):
     links = ItemEventLink.objects.filter(event=event, unlinked_at__isnull=True).filter(link_shared()).select_related("item")
-    return [link.item for link in links.order_by("item__occurred_at")][-MAX_RECORDS:]
+    return [link.item for link in links.order_by("item__occurred_at", "linked_at")][-MAX_RECORDS:]
 
 
 def _issues(event):

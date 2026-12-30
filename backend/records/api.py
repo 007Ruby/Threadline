@@ -55,7 +55,7 @@ class EventListView(ProjectAPIView):
             ).first()
             if suggestion is None:
                 raise ValidationError({"suggestion_id": "This suggestion doesn't exist or was already decided."})
-        change = {key: data.pop(key) for key in ("reference", "in_writing", "instructed_on") if key in data}
+        change = {key: data.pop(key) for key in ("reference", "in_writing", "instructed_on", "began") if key in data}
         event = services.create_event(request.user, self.project, from_suggestion=suggestion, change=change, **data)
         return Response(EventSerializer(event).data, status=201)
 

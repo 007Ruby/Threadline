@@ -65,7 +65,7 @@ def test_your_price_then_the_answer_are_each_checked_and_recorded(thread):
     assert accept(thread, card, {"on": "2026-11-12", "amount": "310000", "days": 9}).status_code == 200
     thread.email("RE: Proposal", "We assess the change at AED 205,000. No extra time is agreed.", "24 Dec")
     card = next(s for s in top(thread) if s["kind"] == "card")["card"]
-    assert card["type"] == "variation_answered" and card["form"]["answer"] == "less" and card["form"]["asked"] == {"amount": 310000.0, "days": 9}
+    assert card["type"] == "variation_answered" and card["form"]["answer"] == "less" and card["form"]["asked"] == {"amount": 310000.0, "days": 9, "on": "2026-11-12"}
     accept(thread, card, {"on": "2026-12-24", "amount": "205000", "days": 0, "answer": "less"})
     thread.variation.refresh_from_db()
     assert variations.stage(thread.variation) == "decide" and thread.variation.agreed_days == 0

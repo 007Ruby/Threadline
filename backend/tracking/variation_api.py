@@ -34,7 +34,7 @@ class VariationView(ProjectAPIView):
 
 
 class VariationActionView(VariationView):
-    """POST events/<id>/variation/<action>/: in-writing, price, price-change, answer, answer-clear, accept-rest, claim, payment."""
+    """POST events/<id>/variation/<action>/: in-writing, price, price-change, answer, order-clear, answer-clear, accept-rest, claim, payment."""
 
     http_method_names = ["post", "options"]
 
@@ -52,7 +52,9 @@ class VariationActionView(VariationView):
         elif action == "price-change":
             variations.change_price(user, variation, day("sent_on"), given.get("amount"), given.get("days"))
         elif action == "answer":
-            variations.record_answer(user, variation, given.get("answer"), day("answered_on"), given.get("amount"), given.get("days"), note=given.get("note"))
+            variations.record_answer(user, variation, given.get("answer"), day("answered_on"), given.get("amount"), given.get("days"), note=given.get("note"), number=given.get("number"))
+        elif action == "order-clear":
+            variations.clear_order(user, variation)
         elif action == "answer-clear":
             variations.clear_answer(user, variation)
         elif action == "accept-rest":

@@ -18,6 +18,8 @@ class Path:
 GROUPS = {
     "An email arrives": [
         Path("It tells you to change the work, in writing", "A new variation, with its name, number and date", "ai", "inbox:new_event:variation:written"),
+        Path("They ask you for a proposal before deciding on a change", "A new variation, with the proposal to send", "ai", "inbox:new_event:variation:asked"),
+        Path("You tell them something is a change, and nobody has said so", "A new variation, waiting for whether they accept it", "ai", "inbox:new_event:variation:noticed"),
         Path("It says you were told to change something verbally", "A new variation marked as told verbally", "ai", "inbox:new_event:variation:verbal"),
         Path("You can't get in", "A new access delay", "ai", "inbox:new_event:access_delay"),
         Path("A drawing is missing, or doesn't match the specification", "A new information delay", "ai", "inbox:new_event:information_delay"),
@@ -59,7 +61,12 @@ GROUPS = {
         Path("They're still discussing price or time", "Record it. Your notice and claim dates keep running", "ai", "card:variation_answered:discussing"),
         Path("They say something none of those cover", "Keep it as a note", "ai", "card:variation_answered:other"),
         Path("They answered, but it isn't clear which way", "You pick the answer, and it says why it's asking", "ai", "card:variation_answered:unclear"),
+        Path("They accept it's a change and ask for a proposal", "Record it, then send the proposal", "ai", "card:variation_answered:proposal"),
+        Path("They want changes to your proposal", "Record it, then send a changed one", "ai", "card:variation_answered:revise"),
+        Path("A variation order arrives", "Record its number, price and days", "ai", "card:variation_answered:order"),
         Path("They change an answer they gave before", "Record the new answer", "ai", "card:variation_answered:changed"),
+        Path("You think it's a change, and they haven't said", "Record what they say, or write a follow-up", "code", "step:accepted"),
+        Path("They agreed, but sent no variation order", "Ask for the order, as the contract doesn't change without one", "code", "step:order"),
         Path("They haven't answered yet", "Write a follow-up, or be reminded", "code", "step:reply"),
         Path("They agreed less", "Claim the rest, send a new price or accept", "code", "step:difference"),
         Path("They said it isn't a variation", "Claim it, keep talking or accept", "code", "step:not_variation"),

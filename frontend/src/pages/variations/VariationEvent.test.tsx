@@ -163,7 +163,24 @@ test("an answer can come before you've sent a price", async () => {
   const api = await show({ answer: null, stage: "price" }, [variationStep("price", { document: "price" }), variationStep("instruction", { document: "confirmation" })]);
   expect(screen.getAllByRole("button", { name: "They've already answered" })).toHaveLength(1);
   await press("They've already answered");
-  await userEvent.click(screen.getByRole("radio", { name: /^Not going ahead/ }));
+  await userEvent.click(screen.getByRole("radio", { name: /^It's a variation, but don't do it/ }));
   await press("Save");
   expect(api.sent(`POST ${V}/answer/`)).toEqual([{ answer: "cancelled", answered_on: "2026-12-26", amount: "", days: "" }]);
+});
+
+test("they accept it's a change and ask for a proposal", async () => {
+  const api = await show({ stage: "accepted", answer: null, asked: { amount: null, days: null, on: null } }, [variationStep("accepted")]);
+  await press("They've replied");
+  await userEvent.click(screen.getByRole("radio", { name: /^Yes, send a proposal/ }));
+  await press("Save");
+  expect(api.sent(`POST ${V}/answer/`)[0]).toMatchObject({ answer: "proposal" });
+});
+
+test("an agreed change with no order asks only for the order", async () => {
+  const api = await show({ stage: "statement", answer: "agreed" }, [variationStep("order")]);
+  await press("They've sent it");
+  await userEvent.type(screen.getByLabelText("Order number"), "VO-07");
+  await press("Save");
+  expect(screen.queryByRole("radio", { name: /^Not a variation/ })).not.toBeInTheDocument();
+  expect(api.sent(`POST ${V}/answer/`)[0]).toMatchObject({ answer: "order", number: "VO-07", amount: "205000" });
 });

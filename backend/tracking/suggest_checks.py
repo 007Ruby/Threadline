@@ -11,7 +11,7 @@ T = AISuggestion.Type
 Doc = SentRecord.Kind
 # What the AI may say an email you sent is. Never a notice of suspension or termination.
 SENT_AS = (Doc.NOTICE, Doc.CLAIM, Doc.INTERIM_CLAIM, Doc.FINAL_CLAIM, Doc.RFI, Doc.PRICE, Doc.CONFIRMATION)
-ANSWERS = (*variations.Answer.values, variations.DISCUSSING, variations.SOMETHING_ELSE)
+ANSWERS = (*variations.Answer.values, variations.DISCUSSING, variations.SOMETHING_ELSE, variations.PROPOSAL, variations.REVISE, variations.ORDER)
 OUTCOMES = (Issue.Outcome.CLAIM_AGREED, Issue.Outcome.NO_CLAIM_NEEDED, Issue.Outcome.DROPPED, *DISPUTE_OUTCOMES)
 
 
@@ -65,6 +65,8 @@ def price_fits(event, item):
         return False
     if variations.price(variation) is None:
         return not variation.answer
+    if variation.changes_asked_on:
+        return item.occurred_at.date() >= variation.changes_asked_on
     since = variation.answered_on or variations.discussed(variation)
     return since is not None and item.occurred_at.date() > since
 
@@ -74,6 +76,12 @@ def answer_fits(event, item, answer=""):
     variation = variations.of(event)
     if variation is None or not _to_you(item):
         return False
+    if answer == variations.ORDER:
+        return variation.ordered_on is None
+    if answer == variations.PROPOSAL and (variation.proposal_asked_on or variation.ordered_on):
+        return False  # Already recorded, or already ordered.
+    if answer == variations.REVISE and (variations.price(variation) is None or variation.changes_asked_on or variation.ordered_on):
+        return False  # There's no proposal to change, or they've already asked.
     if not variation.answer:
         return True
     return variation.answered_on is not None and item.occurred_at.date() > variation.answered_on and answer != variation.answer
@@ -149,4 +157,4 @@ def still_fits(suggestion):
     if type == T.IN_DISPUTE:
         return disputes.stage(suggestion.issue) != "in_dispute" and not suggestion.issue.settled
     latest = suggestion.item
-    return variation is not None and (not variation.answer or latest is None or answer_fits(event, latest, suggestion.ai_values.get("answer", "")))
+    return variation is not None and (latest is None or answer_fits(event, latest, suggestion.ai_values.get("answer", "")))

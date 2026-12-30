@@ -49,7 +49,7 @@ def _apply(entity, fields):
 
 @transaction.atomic
 def create_event(actor, project, from_suggestion=None, change=None, **fields):
-    """change is what's known about a variation: its reference, instructed_on and in_writing."""
+    """change is what's known about a variation: its reference, instructed_on, in_writing and how it began."""
     if fields.get("type") != Event.Type.OTHER:
         fields["type_name"] = ""  # Only Other has a name of its own.
     event = Event.objects.create(project=project, **fields)

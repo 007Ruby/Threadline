@@ -20,6 +20,8 @@ NOT_AGREED = (Answer.LESS, Answer.NOT_VARIATION, Answer.CANCELLED)  # Each may l
 MILESTONE = {Answer.AGREED: "variation_agreed", Answer.LESS: "variation_less", Answer.NOT_VARIATION: "variation_refused", Answer.CANCELLED: "variation_cancelled"}
 # Two answers that settle nothing: they're kept on the trail, and the wait goes on.
 DISCUSSING, SOMETHING_ELSE = "discussing", "other"
+# They want a proposal, want one changed, or have ordered the work. Each has its own date, and an order can carry the price too.
+PROPOSAL, REVISE, ORDER = "proposal", "revise", "order"
 CHANGEABLE = ("title", "reference", "description", "instructed_on")
 ON_THE_EVENT = ("title", "description")
 # What each rule usually counts from, for a contract date saved without saying.
@@ -61,6 +63,21 @@ def starts(variation):
     return {"instructed": variation.instructed_on, "aware": issues.first_aware(variation.event), "price_sent": sent.sent_on if sent else None}
 
 
+def ordered(variation):
+    """Whether something in writing makes it part of the work: a variation order, or the written instruction it began with."""
+    return variation.ordered_on is not None or (variation.began == Variation.Began.INSTRUCTED and variation.in_writing)
+
+
+def on_hold(variation):
+    """Whether the work waits for an order. They asked for a proposal, so starting before it's ordered risks not being paid."""
+    return bool(variation.proposal_asked_on) and variation.ordered_on is None and variation.answer not in (Answer.CANCELLED, Answer.NOT_VARIATION)
+
+
+def order_awaited(variation):
+    """They agreed something, but nothing orders it yet, so the contract hasn't changed."""
+    return variation.answer in (Answer.AGREED, Answer.LESS) and bool(variation.agreed_amount or variation.agreed_days) and not ordered(variation)
+
+
 def explain(variation, rule):
     """How a due date on it is worked out, or None while it has none."""
     return contract_dates.count(variation.project, rule, starts(variation), USUAL_START[rule])
@@ -74,9 +91,11 @@ def stage(variation):
         return "decide"
     if variation.answer:
         return "statement" if owed(variation) and variation.asked_for_in_id is None else "finish"
-    if price(variation) is not None:
+    if price(variation) is not None and variation.changes_asked_on is None:
         return "answer"
-    return "price" if variation.in_writing else "verbal"
+    if variation.began == Variation.Began.NOTICED and not (variation.proposal_asked_on or variation.ordered_on):
+        return "accepted"  # Whether they accept that it's a change at all.
+    return "price" if variation.in_writing or variation.proposal_asked_on else "verbal"
 
 
 def discussed(variation):
@@ -100,16 +119,28 @@ def status(variation):
         return variation.get_answer_display() + (", and claimed" if claimed(variation) else "")
     if variation.answer in (Answer.NOT_VARIATION, Answer.CANCELLED):
         return f"{variation.get_answer_display()}, nothing to claim"
-    if current == "answer" and discussed(variation):
+    if current in ("answer", "accepted") and discussed(variation):
         return "Still being discussed"
+    if current == "price" and variation.ordered_on:
+        return "Ordered, price not agreed yet"
+    if current == "price" and variation.changes_asked_on:
+        return "They want changes to your proposal"
+    if current == "price" and variation.proposal_asked_on:
+        return "Proposal not sent"
+    if current == "answer" and variation.proposal_asked_on and not variation.ordered_on:
+        return "Proposal sent, waiting for an order"
+    if order_awaited(variation):
+        return "Agreed, no variation order yet"
     return {
-        "verbal": "Not in writing yet", "price": "Price not sent", "answer": "With the Engineer, to agree the price and time",
+        "accepted": "Waiting to hear if they accept it", "verbal": "Not in writing yet", "price": "Price not sent", "answer": "With the Engineer, to agree the price and time",
         "statement": "Agreed, to be paid with a month's work", "finish": "Agreed",
     }[current]
 
 
 def unanswered_notice(variation):
     """Whether a notice may still be needed: nothing's agreed, and nobody said it costs no time."""
+    if variation.began == Variation.Began.REQUESTED and not (variation.ordered_on or variation.answer):
+        return False  # They asked first, and nothing has been ordered, so there's nothing to protect yet.
     return not (variation.answer == Answer.AGREED or variation.rest_accepted or variation.event.status == Event.Status.CLOSED
                 or variation.asked_days == 0 or notice(variation))
 
@@ -151,16 +182,23 @@ def add(actor, project, title, description="", **change):
 
 
 @transaction.atomic
-def attach(actor, event, reference="", instructed_on=None, in_writing=True):
+def attach(actor, event, reference="", instructed_on=None, in_writing=True, began=Variation.Began.INSTRUCTED):
     """Start following an event as a variation, or pick up where it was left. One only said out loud is dated on the trail."""
     existing = Variation.objects.filter(event=event).first()
     if existing is not None:
         return existing
     named = [ref for ref in find_references(event.title) if ref.startswith(NUMBERED)]
+    if began not in Variation.Began.values:
+        raise ValidationError({"began": "Say how it began."})
+    in_writing = in_writing or began != Variation.Began.INSTRUCTED  # Only something you were told can be missing in writing.
+    day = instructed_on or event.occurred_on or issues.earliest_record_date(event)
     variation = Variation.objects.create(
+        began=began, proposal_asked_on=(day or timezone.localdate()) if began == Variation.Began.REQUESTED else None,
         project=event.project, event=event, reference=(str(reference or "").strip() or (named[0] if named else ""))[:50],
-        instructed_on=instructed_on or event.occurred_on or issues.earliest_record_date(event), in_writing=in_writing,
+        instructed_on=day, in_writing=in_writing,
     )
+    if began == Variation.Began.REQUESTED:
+        _milestone(actor, variation, ["proposal_asked"], "proposal_asked", variation.proposal_asked_on)
     if not in_writing:
         _milestone(actor, variation, ["instructed"], "instructed", variation.instructed_on)
     record_audit(actor, "variation.created", variation, company=event.project.company, in_writing=in_writing)
@@ -233,8 +271,12 @@ def change_price(actor, variation, sent_on, amount=None, days=None):
 
 
 @transaction.atomic
-def record_answer(actor, variation, answer, answered_on, amount=None, days=None, item=None, note=""):
+def record_answer(actor, variation, answer, answered_on, amount=None, days=None, item=None, note="", number=""):
     """What the Engineer said. "Agreed" without figures means everything you asked for. Called again, it corrects it."""
+    if answer in (PROPOSAL, REVISE):
+        return _wants_a_proposal(actor, variation, answer, answered_on, item)
+    if answer == ORDER:
+        return record_order(actor, variation, answered_on, number, amount, days, item)
     if answer in (DISCUSSING, SOMETHING_ELSE):
         return _no_answer_yet(actor, variation, answer, answered_on, note, item)
     if answer not in Answer.values:
@@ -260,6 +302,63 @@ def record_answer(actor, variation, answer, answered_on, amount=None, days=None,
         sent.save(update_fields=["chase_on", "updated_at"])
     _save(actor, variation, "answered", answer=answer, on=answered_on, amount=amount, days=days)
     return follow_notice(actor, variation)
+
+
+def _wants_a_proposal(actor, variation, answer, on, item):
+    """They accept it's a change and want a proposal, or want the one you sent changed. Nothing is ordered yet."""
+    if variation.ordered_on:
+        raise ValidationError({"answer": "The work is already ordered. Take the order off first."})
+    if answer == REVISE and price(variation) is None:
+        raise ValidationError({"answer": "Record the proposal you sent first."})
+    if variation.answer:
+        clear_answer(actor, variation)
+    keep(actor, variation, item)
+    if answer == PROPOSAL:
+        variation.proposal_asked_on = on
+        _milestone(actor, variation, ["proposal_asked"], "proposal_asked", on)
+    else:
+        variation.changes_asked_on = on
+        # Each round stays on the trail.
+        Milestone.objects.create(project=variation.project, event=variation.event, kind="proposal_changes", on_date=on, added_by=actor)
+    return _save(actor, variation, "proposal_wanted", answer=answer, on=on)
+
+
+def same_order(project, number, but=None):
+    """Another variation that already has this order number, however it's written."""
+    wanted = (find_references(number) or [str(number).strip().upper()])[0]
+    others = Variation.objects.filter(project=project, event__binned_at__isnull=True).exclude(order_number="").exclude(pk=but.pk if but else None).select_related("event")
+    return next((other for other in others if (find_references(other.order_number) or [other.order_number.upper()])[0] == wanted), None)
+
+
+@transaction.atomic
+def record_order(actor, variation, on, number="", amount=None, days=None, item=None):
+    """The variation order. With a price it's also the answer: agreed, or agreed for less than you asked.
+
+    Without one, the work is ordered and its price is still to be agreed. The same order can't be recorded on two changes.
+    """
+    number = str(number or "").strip()[:50]
+    other = same_order(variation.project, number, variation) if number else None
+    if other is not None:
+        raise ValidationError({"number": f"{number} is already recorded on “{other.title}”."})
+    amount, days = _amount(amount, "amount"), _days(days, "days")
+    if amount is None and days is None and price(variation) is not None and not variation.answer:
+        raise ValidationError({"amount": "Enter the price or the days the order gives. Enter 0 if it gives none."})
+    keep(actor, variation, item)
+    variation.ordered_on, variation.order_number, variation.in_writing, variation.changes_asked_on = on, number, True, None
+    _milestone(actor, variation, ["variation_ordered"], "variation_ordered", on)
+    _save(actor, variation, "ordered", number=number, on=on, amount=amount, days=days)
+    if amount is None and days is None:
+        return variation
+    short = (variation.asked_amount is not None and (amount or 0) < variation.asked_amount) or (variation.asked_days is not None and (days or 0) < variation.asked_days)
+    return record_answer(actor, variation, Answer.LESS if short else Answer.AGREED, on, amount if amount is not None else 0, days if days is not None else 0)
+
+
+@transaction.atomic
+def clear_order(actor, variation):
+    """An order recorded by mistake. What was agreed stays, and the order is awaited again."""
+    variation.ordered_on, variation.order_number = None, ""
+    _milestone(actor, variation, ["variation_ordered"])
+    return _save(actor, variation, "order_cleared")
 
 
 def _no_answer_yet(actor, variation, answer, on, note, item):
@@ -343,6 +442,9 @@ def to_ask_for(payment):
 def on_sent(actor, sent):
     """A price sent after an answer you didn't accept starts the wait again."""
     variation = of(sent.event)
+    if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.changes_asked_on:
+        variation.changes_asked_on = None  # This is the changed proposal.
+        variation.save(update_fields=["changes_asked_on", "updated_at"])
     if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.answer in NOT_AGREED and variation.asked_for_in_id is None:
         clear_answer(actor, variation)
 
@@ -366,9 +468,19 @@ def words(variation):
     """Everything recorded, in one plain paragraph, for the chatbot and the drafts."""
     sent = price(variation)
     said = [f"{variation.reference + ': ' if variation.reference else ''}{variation.title}: {status(variation)}.",
-            f"Instructed on {variation.instructed_on or 'a day not recorded'}, {'in writing' if variation.in_writing else 'verbally only'}."]
+            {"noticed": f"The contractor thinks it's a change, and became aware of it on {variation.instructed_on or 'a day not recorded'}. Nobody instructed it.",
+             "requested": f"They asked for a proposal on {variation.proposal_asked_on or 'a day not recorded'}."}.get(
+                variation.began, f"Instructed on {variation.instructed_on or 'a day not recorded'}, {'in writing' if variation.in_writing else 'verbally only'}.")]
+    if variation.proposal_asked_on and variation.began != Variation.Began.REQUESTED:
+        said.append(f"They asked for a proposal on {variation.proposal_asked_on}.")
+    if on_hold(variation):
+        said.append("No variation order yet, so the work shouldn't start.")
     if sent:
-        said.append(f"Price sent on {sent.sent_on}, asking for {figures(variation, variation.asked_amount, variation.asked_days) or 'an amount not recorded'}.")
+        said.append(f"{'Proposal' if variation.proposal_asked_on else 'Price'} sent on {sent.sent_on}, asking for {figures(variation, variation.asked_amount, variation.asked_days) or 'an amount not recorded'}.")
+    if variation.changes_asked_on:
+        said.append(f"They asked for changes to it on {variation.changes_asked_on}.")
+    if variation.ordered_on:
+        said.append(f"Variation order {variation.order_number or '(no number recorded)'} arrived on {variation.ordered_on}.")
     if variation.answer:
         said.append(f"The Engineer answered on {variation.answered_on}, " + {
             Answer.NOT_VARIATION: "saying it isn't a variation and is part of the contract.", Answer.CANCELLED: "saying the change isn't going ahead.",
@@ -386,7 +498,8 @@ def data(variation):
     """What the event's page shows beside the event itself."""
     sent = price(variation)
     return {
-        "id": str(variation.pk), "reference": variation.reference, "instructed_on": variation.instructed_on, "in_writing": variation.in_writing,
+        "id": str(variation.pk), "reference": variation.reference, "instructed_on": variation.instructed_on, "in_writing": variation.in_writing, "began": variation.began,
+        "proposal_asked_on": variation.proposal_asked_on, "order": {"number": variation.order_number, "on": variation.ordered_on} if variation.ordered_on else None,
         "stage": stage(variation), "status": status(variation),
         "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if sent else None},
         "answer": variation.answer or None, "agreed": {"amount": variation.agreed_amount, "days": variation.agreed_days, "on": variation.answered_on},

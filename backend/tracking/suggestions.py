@@ -49,7 +49,7 @@ KINDS = {
     T.PAYMENT_RECEIVED: Kind("Is this money for %s?", "Check and record it", ai=False),
     # The same for a variation: the price you sent, and the Engineer's answer to it.
     T.VARIATION_PRICED: Kind("Is this your price for this change?", "Check and record it"),
-    T.VARIATION_ANSWERED: Kind("Is this the Engineer's answer on this change?", "Check and record it"),
+    T.VARIATION_ANSWERED: Kind("Is this their answer on this change?", "Check and record it"),
     T.IN_WRITING: Kind("Is this instruction in writing now?", "Yes, it is"),
     # The Engineer's reply to a claim. Saying yes only records it: what to do about it is asked next.
     T.CLAIM_REJECTED: Kind("Did the Engineer reject this claim?", "Yes, record it", edits=("rejected_on",)),
@@ -92,11 +92,16 @@ def _change_form(suggestion, item):
     """A variation card's form, filled in from the email: its date, the figures it gives and what it seems to say."""
     from tracking.reading import read_change
 
+    from tracking.variations import price as price_sent
+
     found = read_change(item, answering=suggestion.type == T.VARIATION_ANSWERED)
     variation = suggestion.event.variation  # Agreeing starts from what was asked for.
     if "answer" in suggestion.ai_values:
         found["answer"] = suggestion.ai_values["answer"]  # The AI read the whole email. Empty when none clearly fits.
-    return {"on": item.occurred_at.date().isoformat(), "lines": [], "asked": {"amount": variation.asked_amount, "days": variation.asked_days}, **found}
+    from records.references import find_references
+
+    orders = [ref for ref in find_references(f"{item.title}\n{found['quote']}") if ref.startswith(("VO-", "VOR-"))]
+    return {"on": item.occurred_at.date().isoformat(), "lines": [], "number": orders[0] if len(orders) == 1 else "", "asked": {"amount": variation.asked_amount, "days": variation.asked_days, "on": sent.sent_on if (sent := price_sent(variation)) else None}, **found}
 
 
 def values(suggestion):
@@ -429,7 +434,7 @@ def _variation_answered(actor, suggestion, first, given):
     from tracking import variations
 
     on, amount = _checked(given)
-    variations.record_answer(actor, suggestion.event.variation, given.get("answer"), on, amount, given.get("days"), item=first, note=given.get("note"))
+    variations.record_answer(actor, suggestion.event.variation, given.get("answer"), on, amount, given.get("days"), item=first, note=given.get("note"), number=given.get("number"))
 
 
 VARIATION_ACTIONS = {T.VARIATION_PRICED: _variation_priced, T.VARIATION_ANSWERED: _variation_answered}
