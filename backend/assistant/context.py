@@ -10,8 +10,7 @@ from dataclasses import dataclass, field
 from django.utils import timezone
 
 from assistant.models import Note
-from contracts.models import ContractPart
-from contracts.search import contract_strategy
+from contracts.search import contract_strategy, current_parts
 from records.attachments import item_text
 from records.event_search import similar_events
 from records.models import AISuggestion, Event, Item, ItemEventLink
@@ -61,6 +60,7 @@ class ContextBuilder:
             self._project(),
             self._priority(),
             self._contract(question),
+            self._changes(),
             self._events_overview(),
             self._payments(),
             self._event_records(question, attached_event_ids),
@@ -85,7 +85,7 @@ class ContextBuilder:
         )
 
     def _priority(self):
-        parts = list(ContractPart.objects.filter(project=self.project).order_by("precedence_rank", "position"))
+        parts = list(current_parts(self.project).order_by("precedence_rank", "position"))
         if not parts:
             return "<contract_priority>\nNo contract has been added.\n</contract_priority>"
         if any(part.precedence_rank is None for part in parts):
@@ -104,6 +104,13 @@ class ContextBuilder:
             key = self._add("C", kind="clause", label=label, excerpt=passage.text, chunk_id=passage.chunk_id)
             blocks.append(f"[{key}] {label}\n{passage.text}")
         return "<contract_passages>\n" + "\n\n".join(blocks) + "\n</contract_passages>"
+
+    def _changes(self):
+        """What has changed since the contract was signed, worked out by code."""
+        from tracking import contract_changes
+
+        said = contract_changes.words(self.project)
+        return f"<contract_changes>\n{said}\n</contract_changes>" if said else ""
 
     def _events_overview(self):
         from tracking import disputes

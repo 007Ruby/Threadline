@@ -1,14 +1,27 @@
 """Contract dates: one row per rule, which anyone on the project can see and agree to."""
+from rest_framework import serializers
 from rest_framework.response import Response
 
 from projects.access import ProjectAPIView, can_manage
-from tracking import contract_dates
+from tracking import contract_changes, contract_dates
 from tracking.prefill import read_once, reading_data, start_reading
 from tracking.serializers import contract_date_data
 
 
 def _preview(request):
     return request.query_params.get("preview") in {"1", "true"}
+
+
+class ContractChangesView(ProjectAPIView):
+    """What has changed since the contract was signed. A manager can accept or correct the signed price and completion date."""
+
+    def get(self, request, project_id):
+        return Response(contract_changes.data(self.project, request.user))
+
+    def post(self, request, project_id):
+        ends = serializers.DateField(allow_null=True).run_validation(request.data.get("completion_on") or None)
+        contract_changes.set_basics(request.user, self.project, request.data.get("price"), ends)
+        return Response(contract_changes.data(self.project, request.user))
 
 
 class ContractDatesView(ProjectAPIView):

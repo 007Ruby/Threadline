@@ -55,6 +55,7 @@ KINDS = {
     T.CLAIM_REJECTED: Kind("Did the Engineer reject this claim?", "Yes, record it", edits=("rejected_on",)),
     T.DETAILS_ASKED: Kind("They asked for more on your claim", "Write a reply"),
     T.IN_DISPUTE: Kind("Is this claim now in dispute?", "Yes, mark it in dispute", edits=("disputed_on",)),
+    T.AMENDMENT: Kind("Is this a signed amendment to your contract?", "Add it to the contract"),
 }
 CARD_TYPES = list(KINDS)
 # The payment step each card is about, as tracking/reading.py names it, and the date its form asks for.
@@ -362,6 +363,8 @@ def accept(actor, suggestion, ticked=None, given=None):
         from tracking import disputes
 
         disputes.start(actor, issue, _day(chosen.get("disputed_on"), first.occurred_at.date() if first else today))
+    elif t == T.AMENDMENT:
+        result["link"] = _hold_amendment(actor, suggestion, first)
     elif t == T.DETAILS_ASKED and first is not None:
         result["link"] = f"/?item={first.pk}" if first.owner_id == actor.pk else link_to(first, suggestion)  # Your own email has "Draft response".
     elif t == T.TYPE_CHANGE:
@@ -379,6 +382,20 @@ def accept(actor, suggestion, ticked=None, given=None):
     suggestion.save(update_fields=["status", "decided_by", "decided_at", "issue"])
     record_audit(actor, "suggestion.accepted", suggestion, type=t, values=given if t in FORM_ACTIONS else chosen)
     return result
+
+
+def _hold_amendment(actor, suggestion, first):
+    """Read the attached amendment and hold it on the Contract page, where a manager checks it's signed. Nothing changes yet."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from contracts.services import upload
+
+    files = [a for a in first.attachments.all() if a.filename.lower().endswith((".pdf", ".docx"))] if first else []
+    if len(files) != 1:
+        return f"/contract?amendment={suggestion.event_id}"  # Nothing to read, or several to choose from: they pick the file.
+    with files[0].file.open("rb") as held:
+        upload(actor, suggestion.project, SimpleUploadedFile(files[0].filename, held.read()), amendment=True, event_id=suggestion.event_id)
+    return "/contract"
 
 
 def _checked(given, need=""):

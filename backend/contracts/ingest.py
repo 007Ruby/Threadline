@@ -156,7 +156,7 @@ def _loose_ref(line, last):
     if not rest and (len(line) > 90 or line.rstrip().endswith((",", ";"))):
         return None  # "5 Payment" is a heading. A long line that starts with a number is a sentence.
     number = (major, *rest)
-    if number <= last or major > (last[0] if last else 0) + 5:
+    if number <= last or (last and major > last[0] + 5):
         return None
     return number
 

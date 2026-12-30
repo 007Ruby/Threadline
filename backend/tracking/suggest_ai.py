@@ -53,6 +53,8 @@ From the event's records and the contract passages, list what the contractor may
 - "settled_check": an email suggests an open issue in <issues> was agreed, resolved or dropped. Give "outcome" as
   "claim_agreed", "no_claim_needed", "dropped", or for one in dispute "dispute_settled", "dispute_won", "dispute_lost" or
   "dispute_dropped".
+- "amendment": an amendment, addendum or supplemental agreement to the contract itself, signed by both sides, has arrived. A
+  variation order isn't one, and neither is a draft or an email agreeing something.
 - "reopen_event": the event is closed, and a new record shows it isn't over.
 - "effects_ended": a record says the event's effects have ended, for example access was given, the missing drawing arrived,
   or the crane is working again, and <event> shows them as ongoing.

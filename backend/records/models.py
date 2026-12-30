@@ -297,6 +297,7 @@ class AISuggestion(ProjectOwnedModel):
         IN_WRITING = "in_writing", "Instruction now in writing"
         DETAILS_ASKED = "details_asked", "More asked for on a claim"
         IN_DISPUTE = "in_dispute", "A claim is in dispute"
+        AMENDMENT = "amendment", "Contract amendment received"
         CLAIM_REJECTED = "claim_rejected", "Claim rejected"
         # What caused the event turned out to be something else.
         TYPE_CHANGE = "type_change", "Change the event's type"

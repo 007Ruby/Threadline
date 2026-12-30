@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from contracts.search import current_chunks
-from core import practice_disputes, practice_paths, practice_variations
+from core import practice_contract, practice_disputes, practice_paths, practice_variations
 from core.demo_data import DETAILED_42, NOTICE_28, PAYMENT_56
 from records import services
 from records.quotes import quote_in
@@ -32,6 +32,7 @@ EXTRA_EVENTS = [
     "Road closed for utility works, claim rejected (practice)",
     *practice_variations.TITLES,
     *practice_paths.FIRST_EVENTS,
+    practice_contract.EVENT,
 ]
 
 # The practice contract's own words, for the periods it sets.
@@ -232,6 +233,7 @@ def seed(user, project, events, noor):
                                             chase_on=today, marked_by=user)
     waiting.save()
     practice_variations.seed(user, project, events)
+    practice_contract.seed(user, project)
     practice_disputes.seed(user, project)
     # Payments. IPC 7: certified short, with refused work and no tax invoice yet.
     statement7, ipc7_cert = _item(project, "Interim Statement No. 7"), _item(project, "Interim Payment Certificate No. 7")

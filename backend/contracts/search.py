@@ -12,7 +12,7 @@ from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db.models import Q
 from pgvector.django import CosineDistance
 
-from contracts.models import ContractChunk, ContractDocumentVersion
+from contracts.models import ContractChunk, ContractDocumentVersion, ContractPart
 
 REF = re.compile(r"\b\d{1,2}\.\d{1,2}[A-Z]?\b")
 STOP_WORDS = {"the", "and", "for", "what", "does", "this", "that", "with", "under", "our", "are", "can", "how", "when", "which"}
@@ -35,6 +35,13 @@ def current_chunks(project):
         version__document__project=project,
         version__processing_status=ContractDocumentVersion.ProcessingStatus.READY,
     ).select_related("part")
+
+
+def current_parts(project):
+    """The parts of the contract in use, and of any amendments. One that only an older version had isn't here."""
+    return ContractPart.objects.filter(
+        project=project, chunks__version__processing_status=ContractDocumentVersion.ProcessingStatus.READY,
+    ).select_related("document").distinct()
 
 
 def ensure_embeddings(project, provider):

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import type {
+  ContractChanges,
   BinContents,
   Brief,
   CalendarMonth,
@@ -56,6 +57,7 @@ export function useItem(projectId: string, itemId: string | null) {
 export const useBrief = (projectId: string, enabled = true) => useProjectQuery<Brief>(projectId, "brief/", enabled);
 export const useCalendar = (projectId: string, month: string) => useProjectQuery<CalendarMonth>(projectId, `calendar/?month=${month}`);
 export const useContract = (projectId: string) => useProjectQuery<ContractSummary>(projectId, "contract/");
+export const useContractChanges = (projectId: string) => useProjectQuery<ContractChanges>(projectId, "contract/changes/");
 export const useContractText = (projectId: string) => useProjectQuery<{ parts: ContractPartText[] }>(projectId, "contract/text/");
 export const useChatThreads = (projectId: string) => useProjectQuery<ChatThreadSummary[]>(projectId, "chats/");
 export function useChatThread(projectId: string, threadId: string | null) {

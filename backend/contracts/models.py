@@ -17,6 +17,9 @@ class ContractDocument(ProjectOwnedModel):
 
     doc_type = models.CharField(max_length=30, choices=DocType.choices, default=DocType.OTHER)
     title = models.CharField(max_length=300)
+    # An amendment only: the day both sides signed it, and the event it came from, if there is one.
+    signed_on = models.DateField(null=True, blank=True)
+    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="amendments")
 
 
 class ContractPart(ProjectOwnedModel):

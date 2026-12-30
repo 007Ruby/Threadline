@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from audit.services import record_audit
 from contracts import services
 from contracts.models import ContractDocumentVersion, ContractPart
-from contracts.search import current_chunks
+from contracts.search import current_chunks, current_parts
 from projects.access import ProjectAPIView, can_manage
 
 
@@ -22,7 +22,7 @@ class PartSerializer(serializers.ModelSerializer):
 
 class ContractView(ProjectAPIView):
     def get(self, request, project_id):
-        parts = ContractPart.objects.filter(project=self.project).select_related("document")
+        parts = current_parts(self.project)
         versions = ContractDocumentVersion.objects.filter(document__project=self.project).exclude(
             processing_status__in=[ContractDocumentVersion.ProcessingStatus.SUPERSEDED, ContractDocumentVersion.ProcessingStatus.CHECKING]
         )
@@ -86,7 +86,7 @@ class ContractUploadView(ProjectAPIView):
     parser_classes = [MultiPartParser]
 
     def post(self, request, project_id):
-        version = services.upload(request.user, self.project, request.FILES.get("file"))
+        version = services.upload(request.user, self.project, request.FILES.get("file"), amendment=request.data.get("kind") == "amendment", event_id=request.data.get("event_id") or None)
         return Response(services.check_data(version), status=201)
 
 
@@ -97,5 +97,8 @@ class ContractCheckView(ProjectAPIView):
         version = get_object_or_404(ContractDocumentVersion, pk=version_id, document__project=self.project)
         if action not in ("use", "discard"):
             return Response({"detail": "Unknown action."}, status=404)
-        getattr(services, action)(request.user, self.project, version)
+        if action == "use":
+            services.use(request.user, self.project, version, signed_on=request.data.get("signed_on"), signed=request.data.get("signed") is True)
+        else:
+            services.discard(request.user, self.project, version)
         return Response(status=204)

@@ -31,10 +31,12 @@ CONDITIONS FOR PRACTICE
 1.9 Questions. The Engineer shall answer questions as soon as practicable.
 3.3 Instructions. An instruction given verbally shall be confirmed by the Contractor
 in writing within 3 days of being given.
+8.2 Time for Completion. The Contractor shall reach the Completion Date of 30 June 2028.
 13.3 Price for a Variation. The Contractor shall send its price and time for a Variation
 within 14 days of the instruction.
 13.4 Answer on a Variation. The Engineer shall answer the price for a Variation
 within 21 days of receiving it.
+14.1 Price. The Contract Price is AED 42,000,000, excluding VAT.
 14.3 Monthly Statement. The Contractor shall send a Statement within 7 days of the end of each month.
 14.6 Payment Certificate. The Engineer shall certify within 28 days of receiving a Statement.
 14.7 Payment. The Employer shall pay within 56 days of the Engineer receiving the Statement.
