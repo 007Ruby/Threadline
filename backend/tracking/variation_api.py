@@ -63,7 +63,7 @@ class VariationActionView(VariationView):
             variations.claim(user, variation)
         elif action == "payment":
             payment = get_object_or_404(Payment, pk=given.get("payment_id"), project=self.project)
-            variations.ask_for(user, payment, variation, yes("included"))
+            variations.ask_for(user, payment, variation, yes("included"), part=given.get("part") is True)
         else:
             return Response({"detail": "Unknown action."}, status=404)
         return Response(variations.data(self.get_variation(event_id)))

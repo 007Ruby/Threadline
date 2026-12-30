@@ -291,7 +291,7 @@ def record_answer(actor, variation, answer, answered_on, amount=None, days=None,
         days = variation.asked_days if days is None else days
     elif answer != Answer.LESS:
         amount = days = None  # Nothing was agreed, so there are no figures.
-    if variation.asked_for_in_id and not amount:
+    if not amount and in_an_ipa(variation):
         raise ValidationError({"amount": "Its money is already in an IPA. Take it out of that IPA first."})
     keep(actor, variation, item)
     before = variation.answer
@@ -401,7 +401,7 @@ def follow_notice(actor, variation):
 @transaction.atomic
 def clear_answer(actor, variation):
     """An answer recorded by mistake, or replaced by a new price. It goes back to waiting."""
-    if variation.asked_for_in_id:
+    if in_an_ipa(variation):
         raise ValidationError({"detail": "Its money is already in an IPA. Take it out of that IPA first."})
     variation.answer, variation.answered_on, variation.agreed_amount, variation.agreed_days, variation.rest_accepted = "", None, None, None, False
     _milestone(actor, variation, list(MILESTONE.values()))
@@ -428,10 +428,27 @@ def claim(actor, variation):
 
 
 @transaction.atomic
-def ask_for(actor, payment, variation, included):
-    """Say the agreed money is in this month's IPA, or take that back."""
-    variation.asked_for_in = payment if included else None
-    return _save(actor, variation, "asked_for", payment=payment.pk, included=included)
+def ask_for(actor, payment, variation, included, part=False):
+    """Say the agreed money is in this month's IPA, or take that back. Only part of it leaves the rest for the next one."""
+    if included and part:
+        variation.part_asked_in.add(payment)
+    else:
+        variation.part_asked_in.remove(payment)
+    if included and not part:
+        variation.asked_for_in = payment
+    elif variation.asked_for_in_id == payment.pk:
+        variation.asked_for_in = None
+    return _save(actor, variation, "asked_for", payment=payment.pk, included=included, part=part)
+
+
+def in_an_ipa(variation):
+    """Whether any of its money has been asked for, so its figures can't be cleared."""
+    return variation.asked_for_in_id is not None or variation.part_asked_in.exists()
+
+
+def parts(variation):
+    """The IPAs that asked for only part of it, oldest first."""
+    return sorted(variation.part_asked_in.all(), key=lambda payment: payment.month)
 
 
 def to_ask_for(payment):
@@ -440,7 +457,8 @@ def to_ask_for(payment):
     if waiting.order_by("month").first() != payment:
         return []
     return list(Variation.objects.filter(project=payment.project, asked_for_in__isnull=True, agreed_amount__gt=0, event__status=Event.Status.OPEN,
-                                         event__type=Event.Type.VARIATION, event__binned_at__isnull=True).exclude(answer="").order_by("answered_on"))
+                                         event__type=Event.Type.VARIATION, event__binned_at__isnull=True)
+                .exclude(answer="").exclude(part_asked_in=payment).prefetch_related("part_asked_in").order_by("answered_on"))
 
 
 def on_sent(actor, sent):
@@ -449,7 +467,7 @@ def on_sent(actor, sent):
     if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.changes_asked_on:
         variation.changes_asked_on = None  # This is the changed proposal.
         variation.save(update_fields=["changes_asked_on", "updated_at"])
-    if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.answer in NOT_AGREED and variation.asked_for_in_id is None:
+    if variation is not None and sent.kind == SentRecord.Kind.PRICE and variation.answer in NOT_AGREED and not in_an_ipa(variation):
         clear_answer(actor, variation)
 
 
@@ -493,8 +511,11 @@ def words(variation):
         said.append(f"On {discussed(variation)} the Engineer said the price or time was still being discussed.")
     if claimed(variation):
         said.append("What isn't agreed is being claimed.")
+    some = [f"{payment.month:%B %Y}" for payment in parts(variation)]
+    if some:
+        said.append(f"Part of its money was asked for in the {' and '.join(some)} IPA{'s' if len(some) > 1 else ''}.")
     if variation.asked_for_in_id:
-        said.append(f"Its money is in the {variation.asked_for_in.title}.")
+        said.append(f"{'The rest of its' if some else 'Its'} money is in the {variation.asked_for_in.title}.")
     return " ".join(said)
 
 
@@ -509,4 +530,5 @@ def data(variation):
         "answer": variation.answer or None, "agreed": {"amount": variation.agreed_amount, "days": variation.agreed_days, "on": variation.answered_on},
         "discussed_on": discussed(variation), "rest_accepted": variation.rest_accepted, "claimed": claimed(variation),
         "payment": {"id": str(variation.asked_for_in_id), "month": f"{variation.asked_for_in.month:%B %Y}"} if variation.asked_for_in_id else None,
+        "part_payments": [{"id": str(payment.pk), "month": f"{payment.month:%B %Y}"} for payment in parts(variation)],
     }

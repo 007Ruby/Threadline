@@ -146,11 +146,17 @@ def steps(variation, user):
     if current == "decide":
         yield from _decide(variation, base)
     if current == "statement":
-        yield item(f"{variation.pk}-money", "in_payments", f"{variations.figures(variation, variation.agreed_amount, None)} to be paid with a month's work",
-                   "Once the work is done, include it in that month's IPA. Payments reminds you when the next one is due.", waiting=True, **base)
+        before, money = _part_asked(variation), variations.figures(variation, variation.agreed_amount, None)
+        yield item(f"{variation.pk}-money", "in_payments", f"The rest of the {money} is still to ask for" if before else f"{money} to be paid with a month's work",
+                   f"{before}{'As more of the work is done' if before else 'Once the work is done'}, include it in that month's IPA. Payments reminds you when the next one is due.", waiting=True, **base)
     rule = _rule_to_check(variation, current)
     if rule:
         yield item(f"rule-{rule}", "contract_date", "", rule=rule, **base)
+
+
+def _part_asked(variation):
+    months = [f"{payment.month:%B %Y}" for payment in variations.parts(variation)]
+    return f"Part of it was in the {' and '.join(months)} IPA{'s' if len(months) > 1 else ''}. " if months else ""
 
 
 def dates(project, user, first, last):

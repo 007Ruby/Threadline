@@ -318,9 +318,12 @@ def _payment_steps(payment, user):
                        f"{'You won this when the dispute ended' if issue.outcome in DISPUTE_OUTCOMES else 'The Engineer agreed this claim'}. It's only paid once you ask for it in an IPA.",
                        short=f"{month} IPA: include {_money(payment, issue.agreed_amount)}", issue_id=str(issue.pk), event_id=str(issue.event_id), **base)
         for variation in variations.to_ask_for(payment):
-            yield item(f"{variation.pk}-variation", "variation", f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",
-                       f"The Engineer agreed this variation{f' in {variation.order_number}' if variation.order_number else ''}. If you did the work in {month}, ask for the money in this IPA.",
-                       short=f"{month} IPA: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "event_id": str(variation.event_id), "title": variation.title}, **base)
+            before = _listed([_month(earlier) for earlier in variations.parts(variation)]) if variations.parts(variation) else ""
+            yield item(f"{variation.pk}-variation", "variation",
+                       f"Include more of the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?" if before else f"Include the {_money(payment, variation.agreed_amount)} agreed for “{variation.title}”?",
+                       f"Part of it was in the {before} IPA. If more of the work was done in {month}, ask for it in this IPA." if before else
+                       f"The Engineer agreed this variation{f' in {variation.order_number}' if variation.order_number else ''}. If you did the work in {month}, ask for the money in this IPA. If only some of it is done, ask for that part.",
+                       short=f"{month} IPA: include {_money(payment, variation.agreed_amount)}", variation={"id": str(variation.pk), "event_id": str(variation.event_id), "title": variation.title, "part_before": bool(before)}, **base)
         unasked = payments.interest_to_ask_for(payment)
         if unasked:
             yield item(f"{payment.pk}-interest", "interest", "Ask for interest on what was paid late?",

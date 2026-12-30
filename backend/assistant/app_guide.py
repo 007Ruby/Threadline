@@ -160,6 +160,8 @@ A change to the work
 - If the Engineer agrees less, the contractor can claim the rest, send a new price or accept their answer. Agreeing settles the
   notice, and taking the answer back opens it again.
 - Money the Engineer agreed can be paid even while the rest is claimed. Once the work is done, the next IPA asks whether to include it, until the person says "It's in this IPA".
+  "Only part of it" is for work that's partly done: that IPA stops asking, and the next one asks about the rest. Threadline
+  records which IPA it was in, not how much.
 - Due dates come only from the confirmed contract dates. Where the contract gives no number of days, it says so.
 - To correct a price or an answer, open its row under What's happened and choose "Change".
 - A manager is asked about an event that reads like a change, and can say it's a variation. Nothing on it moves.
