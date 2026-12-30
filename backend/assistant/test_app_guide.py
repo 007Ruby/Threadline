@@ -46,3 +46,8 @@ def test_guide_covers_event_types():
 def test_guide_covers_variations_and_disputes():
     for phrase in ["Get this instruction in writing", "send a proposal", "Don't start this work yet", "Protect your right to", "It's in this statement", "Mark as in dispute", "doesn't track dispute deadlines"]:
         assert phrase in APP_GUIDE
+
+
+def test_guide_says_how_to_add_a_contract():
+    for phrase in ["Upload the contract", "Use this contract", "Scans can't be read yet"]:
+        assert phrase in APP_GUIDE

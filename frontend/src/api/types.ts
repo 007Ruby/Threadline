@@ -400,6 +400,22 @@ export interface ContractSummary {
   parts: ContractPart[];
   documents: { title: string; version: number; status: string; error: string }[];
   can_manage: boolean;
+  // An upload a manager still has to check. Nothing uses it yet. Never set for anyone else.
+  to_check?: ContractCheck | null;
+}
+
+/** What was read from an uploaded contract, to check before it's used. */
+export interface ContractCheck {
+  id: string;
+  file: string;
+  uploaded_by: string;
+  replaces: boolean;
+  // Word files have no pages until they're printed.
+  pages: number | null;
+  clauses: number;
+  words: number;
+  warnings: string[];
+  parts: { name: string; sections: number; first: string[] }[];
 }
 
 export interface ContractChunkText {

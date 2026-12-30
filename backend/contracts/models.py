@@ -49,6 +49,7 @@ class ContractDocumentVersion(CompanyOwnedModel):
     class ProcessingStatus(models.TextChoices):
         PENDING = "pending", "Waiting to be processed"
         PROCESSING = "processing", "Processing"
+        CHECKING = "checking", "Read, waiting for someone to check it"
         READY = "ready", "Ready"
         FAILED = "failed", "Could not be read"
         SUPERSEDED = "superseded", "Replaced by a newer version"
@@ -59,6 +60,9 @@ class ContractDocumentVersion(CompanyOwnedModel):
     sha256 = models.CharField(max_length=64)
     processing_status = models.CharField(max_length=12, choices=ProcessingStatus.choices, default=ProcessingStatus.PENDING)
     processing_error = models.TextField(blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # What was read, kept only until someone checks it: the parts and their clauses, and how well it went.
+    reading = models.JSONField(default=dict, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["document", "version"], name="unique_contract_version")]

@@ -7,11 +7,12 @@ which one each new email belongs to.
 """
 from datetime import timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from contracts.models import ContractPart
 from contracts.search import current_chunks
-from contracts.services import ingest_contract
+from contracts.services import ingest_contract, upload
 from core import practice_clinic_claims, practice_clinic_payments, practice_clinic_variations, practice_paths
 from core.simple_pdf import simple_pdf
 from projects.models import MailboxConnection, ProjectMembership
@@ -109,6 +110,9 @@ def seed(user, noor):
     mailbox = MailboxConnection.objects.create(project=project, user=user, address="clinic@buildco.example", connected_at=timezone.now(),
                                                status=MailboxConnection.Status.DISCONNECTED)
     ingest_contract(user, project, simple_pdf([CONTRACT.splitlines()]), "Safa Clinic practice contract")
+    # A newer copy someone uploaded and hasn't checked, with a different notice period and a blank page.
+    revised = CONTRACT.replace("notice of a claim within 28 days", "notice of a claim within 21 days").splitlines()
+    upload(user, project, SimpleUploadedFile("Safa Clinic contract, revision B.pdf", simple_pdf([revised, []])))
     ContractPart.objects.filter(project=project).update(precedence_rank=1, rank_confirmed_by=user)
     _contract_dates(user, noor, project)
     today = timezone.localdate()

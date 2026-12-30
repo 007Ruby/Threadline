@@ -50,3 +50,10 @@ def test_its_added_only_when_asked_and_reset_removes_both(user):
     assert Project.objects.filter(owner=user).count() == 2
     seed(reset=True)
     assert names() == {practice_data.PROJECT["name"]}
+
+
+def test_a_newer_contract_is_waiting_to_be_checked(clinic):
+    from contracts.services import check_data, waiting
+
+    found = check_data(waiting(clinic))
+    assert found["replaces"] and "Page 2 had almost no text" in found["warnings"][0]

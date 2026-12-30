@@ -55,5 +55,5 @@ test("lines broken mid-sentence are joined, and paragraphs kept", () => {
 test("a project without a contract says so", async () => {
   stubApi({ [`GET ${P}/contract/text/`]: { parts: [] } });
   renderInProject(<ContractPage />, "/contract");
-  expect(await screen.findByText("No contract has been added to this project yet.")).toBeInTheDocument();
+  expect(await screen.findByText("No contract has been added to this project yet. A project manager can upload it.")).toBeInTheDocument();
 });
