@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 import type { SuggestionCard as Card } from "../../api/types";
 import { renderInProject } from "../../test/project";
+import { chooseMore } from "../../test/more";
 import { stubApi } from "../../test/stubApi";
 import { SuggestionCard } from "./SuggestionCard";
 
@@ -49,7 +50,7 @@ test("a question is turned down with No", () => {
 test("Change date offers only a date picker, and is saved as chosen", async () => {
   const api = stubApi({ [`POST ${P}/suggestions/s1/edit/`]: { card: card() } });
   renderInProject(<SuggestionCard card={card()} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Change date" }));
+  await chooseMore("Change date");
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   await userEvent.clear(screen.getByLabelText("When you became aware"));
   await userEvent.type(screen.getByLabelText("When you became aware"), "2026-12-10");
@@ -68,7 +69,7 @@ test("an edited card shows the AI's value beside yours, with undo", async () => 
 test("Not needed asks why, and Already done asks for the date", async () => {
   const api = stubApi({ [`POST ${P}/suggestions/s1/dismiss/`]: { card: card() } });
   renderInProject(<SuggestionCard card={card()} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Not needed" }));
+  await chooseMore("Not needed");
   await userEvent.click(screen.getByRole("button", { name: "Already done" }));
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(api.sent(`POST ${P}/suggestions/s1/dismiss/`)[0]).toMatchObject({ reason: "already_done" });
