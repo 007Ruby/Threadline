@@ -45,7 +45,8 @@ def _verbal(variation, user, base):
                short=f"{variation.title}: written instruction", holder="engineer", **chase, **base)
 
 
-HOLD = "Don't start this work yet. Without an order, you may not be paid for it."
+EARLY = "Starting before it arrives may risk time or money."
+HOLD = f"No variation order yet. {EARLY}"
 
 
 def _accepted(variation, user, base):
@@ -61,7 +62,7 @@ def _accepted(variation, user, base):
 
 def _order(variation, base):
     agreed = variations.figures(variation, variation.agreed_amount, variation.agreed_days)
-    yield item(f"{variation.pk}-order", "order", "Ask for the variation order", f"They agreed {agreed}, but there's no variation order yet. The contract only changes once there is one.{' ' + HOLD if variations.on_hold(variation) else ''}",
+    yield item(f"{variation.pk}-order", "order", "Ask for the variation order", f"They agreed {agreed}, but the variation order hasn't arrived. The contract only changes once it does.{' ' + EARLY if variations.on_hold(variation) else ''}",
                short=f"{variation.title}: get the variation order", **base)
 
 

@@ -347,17 +347,15 @@ def _payment_steps(payment, user):
                 yield item(f"{payment.pk}-close", "paid", f"Is {month} fully paid?", f"All {_money(payment, payments.owed(payment))} has arrived.", **base)
             elif stage == "waiting_payment" or late(due["payment"]) or got:
                 text = f"{_money(payment, got)} has arrived. {_money(payment, left)} is still to come." if got else (
-                    f"The Employer had until {day(due['payment'])} to pay." if late(due["payment"])
-                    else f"The Employer has until {day(due['payment'])} to pay." if due["payment"]
+                    f"{payments.owed_words(payment, _money)}The Employer had until {day(due['payment'])} to pay." if late(due["payment"])
+                    else f"{payments.owed_words(payment, _money)}The Employer has until {day(due['payment'])} to pay." if due["payment"]
                     else "The Employer hasn't paid yet.")
                 if sent and not due["payment"]:
                     text += f" Your {'tax invoice' if sent.kind == 'invoice' else 'IPA'} went out {ago(sent.sent_on)}."
-                if late(due["payment"]):
-                    text += " It's already certified, so don't add it to another IPA."
                 chase = _chase(sent, "payment", payments.start_of(payment, "payment"), user, due["payment"], payment=payment)
                 yield item(f"{payment.pk}-money", "money", f"Follow up on {_money(payment, left)}?" if chase["reminded"] else f"Waiting for {_money(payment, left)}", text,
                            subject=_money(payment, left), short=f"{month} payment{': follow up?' if chase['reminded'] else ''}",
-                           due=due["payment"], holder="employer", why=why_date.of_payment(payment, "payment"), can_claim=late(due["payment"]) and payments.claim_event(payment) is None, **chase, **base)
+                           due=due["payment"], holder="employer", why=_overdue_why(payment, late(due["payment"])), can_claim=late(due["payment"]) and payments.claim_event(payment) is None, **chase, **base)
     short_by = payments.unexplained(payment)
     if short_by:
         yield item(f"{payment.pk}-short", "unexplained", f"Why wasn't {_money(payment, short_by)} certified?",
@@ -369,6 +367,19 @@ def _payment_steps(payment, user):
                    ask_why={"item_id": _own_email(payments.statement(payment), user), "text": f"We refer to the IPC for {payment.month:%B %Y}. {_money(payment, line.amount)} of our application was left out.\n\nPlease tell us why, and what you need from us to certify it."}, **base)
 
 
+def _overdue_why(payment, late):
+    """Behind the date the money is due. Once it's late, it also says why it isn't asked for in another IPA."""
+    found = why_date.of_payment(payment, "payment")
+    if found and late:
+        found["note"] = "This money is already certified, so the Employer owes it now. Don't add it to another IPA."
+    return found
+
+
+# What saying the problem is fixed does, so the button needs no explaining.
+IF_FIXED = "If they pay or deal with the problem first, say so here. That closes the notice and stops the countdown, and records no money."
+STILL_OPEN = "If they fix the problem later, say so here and this notice closes."
+
+
 def _warning_steps(payment, user):
     """A notice of suspension or termination someone has started here. Threadline never suggests one."""
     for issue in payment.file.issues.filter(kind__in=issues.WARNING_RULES, outcome="").order_by("created_at"):
@@ -378,16 +389,16 @@ def _warning_steps(payment, user):
             progress = document(payment.file, user, issue.kind)
             if progress["state"] == "new":
                 continue  # A colleague's draft, or one that was deleted. It isn't suggested to anyone else.
-            yield item(f"{issue.pk}-write", "write", f"Send your {name.lower()}", "You started this one. It can have serious consequences, so get legal advice first.",
+            yield item(f"{issue.pk}-write", "write", f"{name} in your drafts" if progress["state"] == "draft" else f"{name}: not marked as sent", "It hasn't been sent. Legal advice recommended." if progress["state"] == "draft" else "It's finished but not marked as sent. Legal advice recommended.",
                        document=issue.kind, progress=progress,
                        decline={"label": "Not needed", "action": "settle", "body": {"outcome": "dropped"}}, **base)
         elif stage == "countdown":
             ends = issues.countdown_end(issue)
             until = f"Its notice period ends on {day(ends)}." if ends else "Its notice period starts once you record when they received it."
-            yield item(f"{issue.pk}-countdown", "fixed", f"{name} sent", until, due=None, waiting=True, holder="employer", ends_on=ends, **base)
+            yield item(f"{issue.pk}-countdown", "fixed", f"{name} sent", f"{until} {IF_FIXED}", due=None, waiting=True, holder="employer", ends_on=ends, **base)
         else:
-            text = issues.NOT_FIXED[issue.kind] if stage == "ended" else "The notice period has ended."
-            yield item(f"{issue.pk}-check", "fixed", f"{name}: has it been put right?", text, ended=True, not_fixed=stage == "ended", **base)
+            text = f"{issues.NOT_FIXED[issue.kind]} {STILL_OPEN}" if stage == "ended" else "The notice period has ended. If they paid or dealt with the problem, this notice closes. No money is recorded."
+            yield item(f"{issue.pk}-check", "fixed", f"{name}: did the Employer fix the problem?", text, ended=True, not_fixed=stage == "ended", **base)
         rule = issues.rule_needed(issue)
         if rule:
             yield item(f"rule-{rule}", "contract_date", "", rule=rule, **base)

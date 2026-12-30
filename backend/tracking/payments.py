@@ -91,6 +91,16 @@ def with_vat(payment):
     return (payment.certified_amount * (1 + VAT_RATES.get(payment.project.currency, ZERO))).quantize(Decimal("0.01"))
 
 
+def owed_words(payment, money):
+    """Why the amount owed isn't the amount certified: the invoice adds VAT. Empty when the two are the same."""
+    certified, total = payment.certified_amount, payment.invoice_amount
+    if certified is None or total is None or total == certified:
+        return ""
+    if total == with_vat(payment):
+        return f"{money(payment, certified)} certified, plus {VAT_RATES[payment.project.currency]:.0%} VAT. "
+    return f"{money(payment, certified)} certified, and the tax invoice says {money(payment, total)}. "
+
+
 def invoice_words(payment):
     """For the chatbot and the drafts: the invoice's number and total, or that there isn't one."""
     if invoice(payment) is None:

@@ -24,8 +24,8 @@ WARNING_STEPS = [("write", "Notice"), ("countdown", "Notice period"), ("check", 
 WARNING_RULES = {"suspension": "suspension_notice", "termination": "termination_notice"}
 # What the app says when the notice period ends and the problem wasn't fixed. It never says "you can terminate".
 NOT_FIXED = {
-    "suspension": "You may now be able to suspend work.",
-    "termination": "The notice period has ended. Get legal advice before going further.",
+    "suspension": "You may now be able to suspend work. Legal advice recommended.",
+    "termination": "The notice period has ended. Legal advice recommended before the next step.",
 }
 
 # Each due date an issue brings: (step, rule, action, what it counts from).
