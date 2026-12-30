@@ -1,9 +1,10 @@
-import { screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
 import { dayLabel, dueWords } from "../../data/dates";
 import { renderInProject } from "../../test/project";
 import { AI_WHY } from "../../test/sources";
-import { NextBox, NextItem, WhyDue } from "./NextBox";
+import { NextBox, NextItem, option, WhyDue } from "./NextBox";
 
 const NOW = new Date(2026, 11, 26, 9);
 
@@ -43,4 +44,40 @@ test("a step in someone else's hands says whose", () => {
   renderInProject(<><NextItem title="Waiting for the IPC" holder="engineer" /><NextItem title="Send the tax invoice" /></>);
   expect(within(screen.getByRole("article", { name: "Waiting for the IPC" })).getByText("With the Engineer")).toBeInTheDocument();
   expect(within(screen.getByRole("article", { name: "Send the tax invoice" })).queryByText(/^With the/)).not.toBeInTheDocument();
+});
+
+const item = (onSelect = vi.fn(), toggle = vi.fn()) => {
+  render(
+    <NextItem title="AED 840,000, 213 days late" text="The Employer had until 31 May to pay." why={{ open: false, toggle }}
+      actions={<button type="button">Record money received</button>}
+      more={[...option(true, "Start a claim", "For when the delay cost you time or money.", onSelect), ...option(false, "Not needed", "Takes this off.", vi.fn())]} />,
+  );
+  return { onSelect, toggle };
+};
+
+test("the rest wait under More, each saying what it does", async () => {
+  const { onSelect } = item();
+  expect(screen.queryByRole("button", { name: "Start a claim" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "More" }));
+  const claim = screen.getByRole("button", { name: "Start a claim" });
+  expect(claim).toHaveAccessibleDescription("For when the delay cost you time or money.");
+  expect(screen.queryByRole("button", { name: "Not needed" })).not.toBeInTheDocument();
+  await userEvent.click(claim);
+  expect(onSelect).toHaveBeenCalledOnce();
+  // It closes behind you, so what the option opens isn't pushed down.
+  expect(screen.queryByRole("button", { name: "Start a claim" })).not.toBeInTheDocument();
+});
+
+test("Why? stands apart from the buttons that do something", async () => {
+  const { toggle } = item();
+  const why = screen.getByRole("button", { name: "Why?" });
+  expect(why.closest(".next-actions")).toBeNull();
+  await userEvent.click(why);
+  expect(toggle).toHaveBeenCalledOnce();
+});
+
+test("with nothing else to offer, there's no More", () => {
+  render(<NextItem title="Send your notice" text="By 3 June." actions={<button type="button">Write the notice</button>} />);
+  expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Why?" })).not.toBeInTheDocument();
 });

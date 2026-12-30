@@ -596,6 +596,18 @@ a.bin-title:hover { color: var(--line); }
 .card-source q { color: var(--ink-soft); }
 .next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .next-item > .next-actions { margin-top: 0.6rem; }
+/* Why? sits in the corner and More at the far end, so the two main buttons stand alone. */
+.next-item { position: relative; }
+.next-item > .next-why { position: absolute; top: -0.35rem; right: -0.65rem; }
+.next-list > * + .next-item > .next-why { top: 1.4rem; }
+.next-item > .next-why ~ .next-title { padding-right: 4rem; }
+.next-more { margin-left: auto; margin-right: -0.65rem; }
+.next-more::after { content: ""; width: 0.45em; height: 0.45em; margin-left: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-25%) rotate(45deg); }
+.next-more[aria-expanded="true"]::after { transform: translateY(25%) rotate(225deg); }
+.more-panel { display: grid; justify-self: end; width: min(26rem, 100%); padding: 6px; border-radius: var(--radius); background: var(--sheet); }
+.more-panel button { display: grid; gap: 2px; padding: 0.65rem 0.8rem; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.more-panel button:hover { background: var(--hover); }
+.more-panel span { color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.4; }
 .whats-next .btn-quiet:hover { background: var(--sky); }
 .next-form.next-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 0.6rem; }
 .why-panel { display: grid; gap: 1rem; margin-top: 0.75rem; padding: 1.4rem; border-radius: var(--radius); background: var(--sheet); }

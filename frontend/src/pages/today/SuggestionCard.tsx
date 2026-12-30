@@ -8,6 +8,7 @@ import { dayLabel, dueWords, formatDate, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { termForCard } from "../glossary/terms";
+import { MoreList, option, WhyCorner } from "../next/NextBox";
 import { IpcForm, MoneyInForm, StatementSentForm, type Checked } from "../payments/PaymentForms";
 import { AnswerForm, PriceForm, type PriceSent } from "../variations/VariationForms";
 import { clauseLink, homeLink } from "../sources/links";
@@ -146,6 +147,7 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
   const navigate = useNavigate();
   const [mode, setMode] = useState<"" | "edit" | "dismiss" | "remind" | "form">("");
   const [why, setWhy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState(card.changes.map((change) => change.field));
   // Awaited rather than passed as onSuccess: an accepted card leaves the page, and its onSuccess would go with it.
   const accept = async () => {
@@ -167,9 +169,14 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
     }
   };
   const term = termForCard(card);
+  const more = [
+    ...option(card.edits.length > 0, editLabel(card), "Corrects what was read from the email before you accept it.", () => setMode("edit")),
+    ...option(card.can_remind, "Remind me later", "Hides this until the day you choose.", () => setMode("remind")),
+  ];
   const edited = card.edits.filter((edit) => edit.value !== null && edit.value !== edit.ai_value);
   return (
     <article className="next-item" aria-label={card.title} id={`suggestion-${card.id}`}>
+      {(card.sources.length > 0 || card.clause || card.due_date) && <WhyCorner open={why} toggle={() => setWhy(!why)} />}
       <div className="next-title"><h3>{card.due_date ? `${card.title}, ${dueWords(card.due_date)}` : card.title}</h3>{term && <Term name={term} />}</div>
       {!here && card.event && <p><Link to={homeLink(card.event)}>{card.event.title}</Link></p>}
       {!here && card.payment && <p><Link to={`/payments?payment=${card.payment.id}`}>{card.payment.month} payment</Link></p>}
@@ -203,12 +210,11 @@ export function SuggestionCard({ card, here = false }: { card: Card; here?: bool
           ) : (
             <button type="button" className="btn btn-primary" disabled={act.isPending || (card.changes.length > 0 && !ticked.length)} onClick={() => void accept()}>{card.action}</button>
           )}
-          {(card.sources.length > 0 || card.clause || card.due_date) && <button type="button" className="btn btn-quiet" aria-expanded={why} onClick={() => setWhy(!why)}>Why?</button>}
-          {card.edits.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => setMode("edit")}>{editLabel(card)}</button>}
-          <button type="button" className="btn btn-quiet" onClick={() => setMode("dismiss")}>{card.document || card.form || YES_OR_NO.includes(card.type) ? "No" : "Not needed"}</button>
-          {card.can_remind && <button type="button" className="btn btn-quiet" onClick={() => setMode("remind")}>Remind me later</button>}
+          <button type="button" className="btn" onClick={() => setMode("dismiss")}>{card.document || card.form || YES_OR_NO.includes(card.type) ? "No" : "Not needed"}</button>
+          {more.length > 0 && <button type="button" className="btn btn-quiet next-more" aria-expanded={open} onClick={() => setOpen(!open)}>More</button>}
         </div>
       )}
+      {(mode === "" || mode === "form") && open && more.length > 0 && <MoreList options={more} onPick={() => setOpen(false)} />}
       {mode === "form" && (FOR_VARIATIONS.includes(card.type) ? <VariationForm card={card} /> : <PaymentForm card={card} />)}
       {mode === "edit" && <Edits card={card} onDone={() => setMode("")} />}
       {mode === "dismiss" && <Dismiss card={card} onDone={() => setMode("")} />}

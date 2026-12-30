@@ -60,6 +60,8 @@ What's next
 Question marks and Why?
 - A question mark says what the word beside it means, and never says anything about the user's contract. Each word has
   one per page, the first time it appears.
+- Each item in What's next shows its one or two main buttons, or every answer when it's a real choice. "Why?" is in the
+  item's top corner. "More" opens the rest, such as "Remind me", "Change date" and "Not needed", each with a line on what it does.
 - "Why?" explains one date or suggestion: the clause or who set it, what started the clock, and how it was counted,
   always with links to open. It's the same on events, payments and the Calendar.
 
@@ -95,7 +97,7 @@ Payments
   what's happened. Its emails belong to the payment itself, not to an event: file them under
   the payment in the Inbox.
 - Due dates count from whatever the contract says, often the day the Engineer received the IPA. If that was
-  later than the day it was sent, "Change date" records it.
+  later than the day it was sent, "Change when the IPA was received" (under "More") records it.
 - When an email looks like an IPA, an IPC or money received, "Check and record it" opens a form filled in from the
   email. Nothing is recorded until the person saves it, and an amount the email doesn't clearly say is left blank.
   An IPC is matched to its month by its number.

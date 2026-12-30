@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { EventDetail, NextStep } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
+import { chooseMore } from "../../test/more";
 import { stubApi } from "../../test/stubApi";
 import { variationStep } from "../../test/variations";
 import { EventNext } from "./EventNext";
@@ -39,7 +40,7 @@ test("the first step is written, or recorded as already sent", async () => {
 
 test("the day you became aware is changed where the notice counts from it", async () => {
   const api = await show([variationStep("protect", { document: "notice", aware_on: "2026-12-03" })]);
-  await press("Change when you became aware");
+  await chooseMore("Change when you became aware");
   expect(screen.getByLabelText("Became aware on")).toHaveValue("2026-12-03");
   await userEvent.clear(screen.getByLabelText("Became aware on"));
   await userEvent.type(screen.getByLabelText("Became aware on"), "2026-12-01");
@@ -49,7 +50,7 @@ test("the day you became aware is changed where the notice counts from it", asyn
 
 test("either can be turned down, then asked again", async () => {
   const api = await show([variationStep("first", { title: "Tell the Engineer you can't get in", document: "rfi" })], { notice_not_needed: true });
-  await press("Not needed");
+  await chooseMore("Not needed");
   await press("Undo");
   await press("Ask me again");
   expect(api.sent(`PATCH ${E}/`)).toEqual([{ first_step_not_needed: true }, { first_step_not_needed: false }, { notice_not_needed: false }]);

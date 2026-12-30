@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { NextStep, TimelineEntry, VariationDetails } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
+import { chooseMore, openMore } from "../../test/more";
 import { stubApi } from "../../test/stubApi";
 import { CHANGE_EVENT, trailRow, VARIATION, variationStep } from "../../test/variations";
 import { EventDetailPage } from "../EventDetailPage";
@@ -69,7 +70,7 @@ test("a notice is started here, or isn't needed", async () => {
   const api = await show({}, [variationStep("protect", { document: "notice" })], { [`POST ${E}/drafts/`]: { id: "d1" }, [`PATCH ${E}/`]: {} });
   const box = within(screen.getByRole("region", { name: "What's next" }));
   expect(box.getByRole("button", { name: "What's a notice?" })).toBeInTheDocument();
-  await userEvent.click(box.getByRole("button", { name: "Not needed" }));
+  await chooseMore("Not needed", box);
   await userEvent.click(box.getByRole("button", { name: "Write the notice" }));
   await screen.findByText("Another page");
   expect(api.sent(`PATCH ${E}/`)).toEqual([{ notice_not_needed: true }]);
@@ -96,7 +97,7 @@ test("a published price is marked as sent with its figures", async () => {
 test("a verbal instruction can be confirmed, or marked as in writing", async () => {
   const api = await show({ in_writing: false }, [variationStep("instruction", { document: "confirmation" })]);
   expect(screen.getByRole("button", { name: "Write the confirmation" })).toBeInTheDocument();
-  await press("It's in writing now");
+  await chooseMore("It's in writing now");
   expect(api.sent(`POST ${V}/in-writing/`)).toEqual([{ in_writing: true }]);
 });
 
@@ -155,14 +156,17 @@ test("a cancelled change asks if it already cost you anything", async () => {
 
 test("while it's still being discussed, you can send a new price", async () => {
   await show({ answer: null, stage: "answer" }, [variationStep("reply", { holder: "engineer", talking: true })]);
-  await press("Send a new price");
+  await chooseMore("Send a new price");
   expect(screen.getByLabelText("Amount (optional)")).toHaveValue(310000);
 });
 
 test("an answer can come before you've sent a price", async () => {
   const api = await show({ answer: null, stage: "price" }, [variationStep("price", { document: "price" }), variationStep("instruction", { document: "confirmation" })]);
-  expect(screen.getAllByRole("button", { name: "They've already answered" })).toHaveLength(1);
-  await press("They've already answered");
+  // Only the price can be answered, so only it offers that.
+  const [price, instruction] = screen.getAllByRole("article").map((item) => within(item));
+  await openMore(instruction!);
+  expect(instruction!.queryByRole("button", { name: "They've already answered" })).not.toBeInTheDocument();
+  await chooseMore("They've already answered", price);
   await userEvent.click(screen.getByRole("radio", { name: /^It's a variation, but don't do it/ }));
   await press("Save");
   expect(api.sent(`POST ${V}/answer/`)).toEqual([{ answer: "cancelled", answered_on: "2026-12-26", amount: "", days: "" }]);

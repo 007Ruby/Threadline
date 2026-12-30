@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { NextStep } from "../../api/types";
 import { ToastProvider } from "../../app/Toast";
 import { renderInProject } from "../../test/project";
+import { chooseMore } from "../../test/more";
 import { stubApi } from "../../test/stubApi";
 import { Step } from "../event/EventNext";
 
@@ -42,7 +43,7 @@ test("your own email is answered instead", () => {
 
 test("you pick the day it comes back, and can clear it", async () => {
   const api = show(rfi());
-  await userEvent.click(screen.getByRole("button", { name: "Remind me" }));
+  await chooseMore("Remind me");
   await userEvent.type(screen.getByLabelText("Bring this up on Today from"), "2027-01-05");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(api.sent(`PATCH ${P}/sent/s1/`)).toEqual([{ chase_on: "2027-01-05" }]);
@@ -51,7 +52,7 @@ test("you pick the day it comes back, and can clear it", async () => {
 test("a reminder already set can be changed or cleared", async () => {
   const api = show(rfi({ chase: { ...rfi().chase!, remind_on: "2027-01-05" } }));
   expect(screen.getByText("Reminder set for 5 January 2027.")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Change reminder" }));
+  await chooseMore("Change reminder");
   await userEvent.click(screen.getByRole("button", { name: "No reminder" }));
   expect(api.sent(`PATCH ${P}/sent/s1/`)).toEqual([{ chase_on: null }]);
 });

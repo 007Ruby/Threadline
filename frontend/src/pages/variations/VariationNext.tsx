@@ -12,8 +12,8 @@ import { nextTitle, useStartDraft } from "../event/EventNext";
 import { MarkSentForm } from "../event/TrailActions";
 import { Term } from "../glossary/Term";
 import { termFor } from "../glossary/terms";
-import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
-import { NextItem, WhyDue } from "../next/NextBox";
+import { ChaseButton, ChasePanels, OwnDates, remindOption, type ChasePanel } from "../next/Chase";
+import { NextItem, option, WhyDue } from "../next/NextBox";
 import { useMoney } from "../payments/money";
 import { AnswerForm, PriceForm, type AnswerGiven, type PriceSent } from "./VariationForms";
 
@@ -49,18 +49,19 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
   // Awaited rather than passed as onSuccess: a finished step leaves the page, and its onSuccess would go with it.
   const decide = (action: string, body: unknown, message: string, undo: { action: string; body?: unknown }) =>
     act.mutateAsync({ action, body }).then(() => toast({ message, onAction: () => act.mutate(undo) }), () => undefined);
+  const nowInWriting = () => void decide("in-writing", { in_writing: true }, "Marked as in writing.", { action: "in-writing", body: { in_writing: false } });
+  // Beside following up it's one of two buttons. Beside writing the confirmation it would be a third, so it goes under More.
+  const inWriting = step.kind === "instruction" && Boolean(step.chase);
   const actions = (
     <>
-      {chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+      {chasing && <ChaseButton step={step} late={late} panel={panel} toggle={toggle} />}
       {((step.kind === "instruction" && !step.chase) || step.kind === "price") && <DocumentButtons step={step} home={home} open={panel === "sent"} toggle={() => toggle("sent")} />}
-      {step.kind === "instruction" && (
-        <button type="button" className="btn" onClick={() => void decide("in-writing", { in_writing: true }, "Marked as in writing.", { action: "in-writing", body: { in_writing: false } })}>It's in writing now</button>
+      {inWriting && (
+        <button type="button" className="btn" onClick={nowInWriting}>It's in writing now</button>
       )}
-      {step.talking && <button type="button" className="btn" aria-expanded={panel === "price"} onClick={() => toggle("price")}>Send a new price</button>}
-      {step.kind === "price" && <button type="button" className="btn btn-quiet" aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've already answered</button>}
       {(step.kind === "accepted" || step.kind === "order") && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>{step.kind === "order" ? "They've sent it" : "They've replied"}</button>}
       {step.kind === "reply" && <button type="button" className={chasing ? "btn" : "btn btn-primary"} aria-expanded={panel === "answer"} onClick={() => toggle("answer")}>They've answered</button>}
-      {!chasing && <ChaseButtons step={step} late={late} panel={panel} toggle={toggle} />}
+      {!chasing && <ChaseButton step={step} late={late} panel={panel} toggle={toggle} />}
       {step.kind === "difference" && (
         <>
           <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ action: "claim" })}>Claim the rest</button>
@@ -82,14 +83,19 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
         </>
       )}
       {step.kind === "in_payments" && <Link className="btn" to="/payments">Open Payments</Link>}
-      {step.why && <button type="button" className="btn btn-quiet" aria-expanded={panel === "why"} onClick={() => toggle("why")}>Why?</button>}
     </>
   );
+  const more = [
+    ...option(step.talking, "Send a new price", "Writes or records a new price. The last answer stays in what's happened.", () => toggle("price")),
+    ...option(step.kind === "price", "They've already answered", "Records their answer, even though no price has gone out.", () => toggle("answer")),
+    ...option(step.kind === "instruction" && !inWriting, "It's in writing now", "Records that a written instruction has arrived.", nowInWriting),
+    ...remindOption(step, toggle),
+  ];
   const savePrice = (price: PriceSent) => act.mutate({
     action: "price", body: { ...priceBody(price), ...(step.kind === "price" && step.progress?.state === "published" ? { publication_id: step.progress.publication_id } : {}) },
   }, { onSuccess: () => setPanel("") });
   return (
-    <NextItem title={nextTitle(step)} text={step.text} late={late} holder={step.holder} help={term && <Term name={term} />} actions={actions}>
+    <NextItem title={nextTitle(step)} text={step.text} late={late} holder={step.holder} help={term && <Term name={term} />} why={step.why && { open: panel === "why", toggle: () => toggle("why") }} actions={actions} more={more}>
       {step.paid_anyway && <p>Whichever you choose, you can still be paid the {money(Number(step.paid_anyway))} they agreed. Payments will remind you to ask for it.</p>}
       <OwnDates step={step} />
       <ChasePanels step={step} panel={panel} onDone={() => setPanel("")} />

@@ -6,7 +6,7 @@ import { useProject } from "../../app/ProjectContext";
 import { useToast } from "../../app/Toast";
 import { dayLabel, parseIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
-import { DateForm } from "./NextBox";
+import { DateForm, option } from "./NextBox";
 
 interface Chased { kind: string; chase?: Chase | null; target?: Target | null; follow_up_item_id?: string | null; reminded?: boolean }
 export type ChasePanel = "follow-up" | "remind";
@@ -19,20 +19,21 @@ export function followUpText(step: Chased) {
   return `We refer to “${title}”, sent on ${parseIso(sent_on).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. We have not yet received ${MISSING[step.kind] ?? "a reply"}.\n\nPlease let us have it, or tell us when we can expect it.`;
 }
 
-/** Follow up, and Remind me. They're always there once something has been sent: no deadline has to pass first. */
-export function ChaseButtons({ step, late, panel, toggle }: { step: Chased; late: boolean; panel: string; toggle: (next: ChasePanel) => void }) {
+/** Follow up. It's always there once something has been sent: no deadline has to pass first. */
+export function ChaseButton({ step, late, panel, toggle }: { step: Chased; late: boolean; panel: string; toggle: (next: ChasePanel) => void }) {
   if (!step.chase) return null;
   const strong = late || step.reminded ? "btn btn-primary" : "btn";
   const ask = step.kind === "money" && late ? "Ask for overdue payment" : "Write a follow-up";
   return (
-    <>
-      {step.follow_up_item_id
-        ? <Link className={strong} to={`/?item=${step.follow_up_item_id}`}>{ask}</Link>
-        : <button type="button" className={strong} aria-expanded={panel === "follow-up"} onClick={() => toggle("follow-up")}>{ask}</button>}
-      <button type="button" className="btn btn-quiet" aria-expanded={panel === "remind"} onClick={() => toggle("remind")}>{step.chase.remind_on ? "Change reminder" : "Remind me"}</button>
-    </>
+    step.follow_up_item_id
+      ? <Link className={strong} to={`/?item=${step.follow_up_item_id}`}>{ask}</Link>
+      : <button type="button" className={strong} aria-expanded={panel === "follow-up"} onClick={() => toggle("follow-up")}>{ask}</button>
   );
 }
+
+/** Remind me, for the list under More. */
+export const remindOption = (step: Chased, toggle: (next: ChasePanel) => void) =>
+  option(step.chase, step.chase?.remind_on ? "Change reminder" : "Remind me", "Brings this back on Today on a day you choose.", () => toggle("remind"));
 
 /** Dates people chose for themselves, in words that never sound like the contract's. */
 export function OwnDates({ step }: { step: Chased }) {
@@ -58,7 +59,7 @@ export function CopyMessage({ start }: { start: string }) {
   );
 }
 
-/** What the two buttons open. */
+/** What following up and Remind me open. */
 export function ChasePanels({ step, panel, onDone }: { step: Chased; panel: string; onDone: () => void }) {
   const project = useProject();
   const save = useProjectMutation(project.id, (on: string | null) => sendJson(projectPath(project.id, `sent/${step.chase!.sent_id}/`), "PATCH", { chase_on: on }));

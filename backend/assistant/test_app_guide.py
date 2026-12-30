@@ -33,6 +33,10 @@ def test_guide_explains_due_date_sources_and_reports():
         assert phrase in APP_GUIDE
 
 
+def test_guide_says_where_the_other_buttons_are():
+    assert '"More" opens the rest' in APP_GUIDE and "Change when the IPA was received" in APP_GUIDE
+
+
 def test_guide_covers_drafting_and_publishing():
     for phrase in ["Write the claim", "Or write your own", "Draft response", "Redraft", "stayed inside your company", "Keep private", "Publish anyway", "Add the sent version", "never sends anything", "Download claim", "Word file"]:
         assert phrase in APP_GUIDE
