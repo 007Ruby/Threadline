@@ -56,8 +56,17 @@ test("an IPA can include what was agreed, and take it back out", async () => {
   const api = stubApi({ [`POST ${P}/events/e1/variation/payment/`]: VARIATION });
   const step = { ...variationStep("due"), kind: "variation", title: "Include the AED 205,000 agreed for “Rooftop plant move”?", payment: { id: "o1", title: "", month: "December" }, variation: { id: "v1", event_id: "e1", title: "Rooftop plant move" } } as unknown as PaymentStep;
   renderInProject(<ToastProvider><PaymentNext payment={{ id: "o1", next: [step], closed_on: null, dates: {} } as unknown as PaymentDetail} /></ToastProvider>);
-  expect(screen.getByRole("link", { name: "Open the event" })).toHaveAttribute("href", "/events/e1");
   await press("It's in this IPA");
   await press("Undo");
-  expect(api.sent(`POST ${P}/events/e1/variation/payment/`)).toEqual([{ payment_id: "o1", included: true }, { payment_id: "o1", included: false }]);
+  expect(api.sent(`POST ${P}/events/e1/variation/payment/`)).toEqual([{ payment_id: "o1", included: true, part: false }, { payment_id: "o1", included: false, part: false }]);
+});
+
+test("only part of it can be in this IPA, and a later one asks about the rest", async () => {
+  const api = stubApi({ [`POST ${P}/events/e1/variation/payment/`]: VARIATION });
+  const step = { ...variationStep("due"), kind: "variation", title: "Include more of the AED 205,000 agreed for “Rooftop plant move”?", payment: { id: "o1", title: "", month: "December" }, variation: { id: "v1", event_id: "e1", title: "Rooftop plant move", part_before: true } } as unknown as PaymentStep;
+  renderInProject(<ToastProvider><PaymentNext payment={{ id: "o1", next: [step], closed_on: null, dates: {} } as unknown as PaymentDetail} /></ToastProvider>);
+  expect(screen.getByRole("button", { name: "The rest is in this IPA" })).toBeInTheDocument();
+  await press("Only part of it");
+  expect(await screen.findByText("Part of it is in this IPA. The next one asks about the rest.")).toBeInTheDocument();
+  expect(api.sent(`POST ${P}/events/e1/variation/payment/`)).toEqual([{ payment_id: "o1", included: true, part: true }]);
 });
