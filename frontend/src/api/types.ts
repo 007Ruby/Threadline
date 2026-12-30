@@ -166,7 +166,7 @@ export interface PaymentStep extends Omit<NextStep, "kind"> {
   short: string;
   payment: { id: string; title: string; month: string };
   // A variation the Engineer agreed, whose money this month's IPA can ask for.
-  variation?: { id: string; event_id: string; title: string };
+  variation?: { id: string; event_id: string; title: string; part_before?: boolean };
   line_id?: string;
   // On the IPA: what belongs in it and what doesn't, each with the payments it came from.
   remember?: { text: string; payments: { id: string; title: string; month: string }[] }[];
@@ -802,6 +802,8 @@ export interface VariationDetails {
   claimed: boolean;
   // The payment whose statement asked for the agreed money.
   payment: { id: string; month: string } | null;
+  // Earlier IPAs that asked for only part of it.
+  part_payments?: { id: string; month: string }[];
 }
 
 /** The top thing on one event or payment, and how many more are waiting there. */

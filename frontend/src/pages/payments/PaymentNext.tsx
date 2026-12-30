@@ -64,9 +64,9 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
     const say = (included: boolean) => act.mutateAsync({ action: "agreed", body: { issue_id: step.issue_id, included } });
     return say(true).then(() => toast({ message: "It's in this IPA.", onAction: () => void say(false) }), () => undefined);
   };
-  const includeVariation = () => {
-    const say = (included: boolean) => sendJson(projectPath(project.id, `events/${step.variation!.event_id}/variation/payment/`), "POST", { payment_id: payment.id, included });
-    return include.mutateAsync(() => say(true)).then(() => toast({ message: "It's in this IPA.", onAction: () => include.mutate(() => say(false)) }), () => undefined);
+  const includeVariation = (part = false) => {
+    const say = (included: boolean) => sendJson(projectPath(project.id, `events/${step.variation!.event_id}/variation/payment/`), "POST", { payment_id: payment.id, included, part });
+    return include.mutateAsync(() => say(true)).then(() => toast({ message: part ? "Part of it is in this IPA. The next one asks about the rest." : "It's in this IPA.", onAction: () => include.mutate(() => say(false)) }), () => undefined);
   };
   const interest = (included: boolean, message: string) => {
     const say = (value: boolean | null) => act.mutateAsync({ action: "interest", body: { late_ids: step.late_ids, included: value } });
@@ -105,8 +105,8 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
           )}
           {step.kind === "variation" && (
             <>
-              <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>It's in this IPA</button>
-              <Link className="btn" to={`/events/${step.variation!.event_id}`}>Open the event</Link>
+              <button type="button" className="btn btn-primary" disabled={include.isPending} onClick={() => void includeVariation()}>{step.variation!.part_before ? "The rest is in this IPA" : "It's in this IPA"}</button>
+              <button type="button" className="btn" disabled={include.isPending} onClick={() => void includeVariation(true)}>Only part of it</button>
             </>
           )}
           {step.kind === "interest" && (
@@ -133,6 +133,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
         ...remindOption(step, toggle),
         ...option(step.can_claim, "Start a claim", "For when the delay cost you time or money. Opens an event linked to this payment, starting with a notice.", () => void claimLate()),
         ...option(countsFromReceipt, "Change when the IPA was received", "The due date is counted from that day, so it moves too.", () => toggle("received")),
+        ...option(step.kind === "variation", "Open the event", "Shows the variation's records and what was agreed.", () => navigate(`/events/${step.variation!.event_id}`)),
         ...option(step.kind === "invoice", "Not needed", "This payment moves on without a tax invoice.", () => void noInvoice()),
       ]}
     >
