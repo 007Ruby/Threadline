@@ -237,7 +237,10 @@ def showable(suggestion, user):
         return False  # Someone already recorded it.
     if suggestion.remind_at and suggestion.remind_at > timezone.localdate() and not KINDS[suggestion.type].deadline:
         return False
-    return bool(visible_sources(suggestion, user)) or not suggestion.sources
+    sources = visible_sources(suggestion, user)
+    if any(item.held_for and item.looked_at is None for _, item in sources):
+        return False  # It's written to an AI, so nothing is suggested from it until someone has read it.
+    return bool(sources) or not suggestion.sources
 
 
 def pending(project, user, event=None):

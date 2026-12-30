@@ -313,6 +313,12 @@ def on_sent(actor, sent):
         return
     issue.save()
     ensure_due_dates(issue, actor)
+    if sent.completed_deadline_id is None:
+        # Sending it can be what started the issue, and with it the due date it meets.
+        from tracking.sending import complete_due_date
+
+        sent.completed_deadline = complete_due_date(sent.event, sent.kind, sent.sent_on)
+        sent.save(update_fields=["completed_deadline", "updated_at"])
 
 
 def on_unsent(sent):

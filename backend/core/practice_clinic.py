@@ -13,7 +13,7 @@ from django.utils import timezone
 from contracts.models import ContractPart
 from contracts.search import current_chunks
 from contracts.services import ingest_contract, upload
-from core import practice_clinic_claims, practice_clinic_payments, practice_clinic_variations, practice_paths
+from core import practice_clinic_claims, practice_clinic_payments, practice_clinic_variations, practice_paths, practice_workflows
 from core.simple_pdf import simple_pdf
 from projects.models import MailboxConnection, ProjectMembership
 from projects.services import create_project
@@ -89,7 +89,7 @@ def _contract_dates(user, noor, project):
         state = "period" if days else "no_fixed_period" if quote else "not_found"
         date = ContractDate(project=project, rule=rule)
         read = {"state": state, "period_days": days, "day_basis": "calendar", "counted_from": start, "quote": quote, "label": label,
-                "chunk_id": str(chunk.pk) if chunk else None, "reason": "Read from the contract."}
+                "chunk_id": str(chunk.pk) if chunk else None, "reason": "Read from the contract." if quote else ""}
         if standing in ("check", "asked"):
             date.suggested = read
         else:
@@ -128,4 +128,5 @@ def seed(user, noor):
     practice_clinic_variations.seed(user, project, ago, paid, mailbox)
     practice_clinic_claims.seed(user, project, ago)
     practice_paths.seed_every_step(user, project, mailbox)
+    practice_workflows.seed(user, project, mailbox)
     return project

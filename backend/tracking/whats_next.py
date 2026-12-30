@@ -287,12 +287,16 @@ def _listed(words):
 
 def _remember(payment):
     """What belongs in this IPA, and what doesn't, each linked to where its amount is recorded. Nothing is added up."""
-    line = lambda other, text: {"text": text, "payment": payment_ref(other)}  # noqa: E731
-    return [
-        *(line(left.payment, f"Include the {_money(payment, left.amount)} left out of {_month(left.payment)}'s IPC, which you chose to ask for again.") for left in payments.left_out(payment)),
-        *(line(p, f"Include {_month(p)}'s work again, as the Engineer hasn't certified it.") for p in payments.not_certified(payment)),
-        *(line(p, f"Leave out the {_money(payment, payments.overdue_amount(p))} overdue for {_month(p)}. It's already certified, so ask the Employer for it instead.") for p in payments.still_owed(payment)),
-    ]
+    if payments.next_to_send(payment.project) != payment:
+        return []  # Everything still to ask for goes in the first IPA to be sent.
+    line = lambda text, *months: {"text": text, "payments": [payment_ref(p) for p in months]}  # noqa: E731
+    found = [line(f"Include the {_money(payment, left.amount)} left out of {_month(left.payment)}'s IPC, which you chose to ask for again.", left.payment) for left in payments.left_out(payment)]
+    found += [line(f"Include {_month(p)}'s work again, as the Engineer hasn't certified it.", p) for p in payments.not_certified(payment)]
+    owed = payments.still_owed(payment)
+    if owed:
+        listed = _listed([f"{_money(payment, late)} for {_month(p)}" for p, late in owed])
+        found.append(line(f"Leave out the overdue {listed}. {'It is' if len(owed) == 1 else 'They are'} already certified, so ask the Employer instead.", *(p for p, _ in owed)))
+    return found
 
 
 def _payment_steps(payment, user):

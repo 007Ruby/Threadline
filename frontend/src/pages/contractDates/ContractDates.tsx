@@ -33,8 +33,8 @@ function AgreeButton({ date }: { date: ContractDate }) {
     <>
       {moves !== null && <MovesList moves={moves} />}
       {(preview.isError || agree.isError) && <Failed error={preview.error ?? agree.error} />}
-      <button type="button" className="btn btn-primary" disabled={preview.isPending || agree.isPending} onClick={start}>
-        {moves !== null ? "Accept and move these dates" : "Accept"}
+      <button type="button" className={date.suggested?.check ? "btn" : "btn btn-primary"} disabled={preview.isPending || agree.isPending} onClick={start}>
+        {moves !== null ? "Accept and move these dates" : date.suggested?.check && date.suggested.state === "not_found" ? "It isn't in the contract" : "Accept"}
       </button>
     </>
   );

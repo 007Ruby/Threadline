@@ -158,10 +158,10 @@ test("asking the Engineer why work was left out gives a message to copy", async 
 });
 
 test("the IPA lists what belongs in it, each with a link", async () => {
-  open(detail({ next: [next({ kind: "statement", title: "Send the IPA", remember: [{ text: "Include the AED 40,000 left out of October's IPC.", payment: { id: "o9", title: "October payment", month: "October" } }] })] }));
+  open(detail({ next: [next({ kind: "statement", title: "Send the IPA", remember: [{ text: "Include the AED 40,000 left out of October's IPC.", payments: [{ id: "o9", title: "October payment", month: "October" }] }] })] }));
   const list = await screen.findByRole("list", { name: "Remember" });
   expect(list).toHaveTextContent("Include the AED 40,000 left out of October's IPC.");
-  expect(within(list).getByRole("link", { name: "Open October" })).toHaveAttribute("href", "/payments?payment=o9");
+  expect(within(list).getByRole("link", { name: "October" })).toHaveAttribute("href", "/payments?payment=o9");
 });
 
 test("interest is put in the IPA or left out, with the clause to read", async () => {
