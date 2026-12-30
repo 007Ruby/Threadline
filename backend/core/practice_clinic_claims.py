@@ -35,12 +35,9 @@ def seed(user, project, ago):
             sending.remind(user, claim, chase)
         return Issue.objects.get(pk=issue.pk)
 
-    def disputed(title, shows, rejected, **steps):
-        """steps are days ago: raised, decided, objected and final."""
+    def disputed(title, shows, rejected, since, note=""):
         issue = claimed(title, shows, rejected + 60, rejected + 25)
-        disputes.start(user, issue, ago(rejected))
-        for name, days in steps.items():
-            disputes.record(user, issue, name, ago(days))
+        disputes.start(user, issue, ago(since), note, rejected_on=ago(rejected))
         return issue
 
     def settled(issue, outcome, days, extra=None, amount=None):
@@ -82,15 +79,14 @@ def seed(user, project, ago):
     settled(claimed("Lift delivered late", "you accepted the rejection.", 90, 50), "rejection_accepted", 8)
     settled(claimed("Noise restrictions", "you dropped the claim.", 90, 50), "dropped", 12)
 
-    # In dispute, at each step this contract sets.
-    disputed("Ground beam clash", "you're disputing the rejection, and haven't raised it yet.", 6)
-    disputed("Heritage wall found", "the dispute board is deciding.", 40, raised=30)
-    disputed("Imported tiles held at port", "the dispute board's decision is late.", 110, raised=95)
-    disputed("Extra fireproofing", "the board has decided, and you can accept or object.", 80, raised=65, decided=5)
-    disputed("Basement flooding", "you objected, and both sides are trying to settle.", 120, raised=100, decided=45, objected=30)
-    disputed("Employer's kitchen supplier", "the time to settle is over, so it can go to arbitration.", 200, raised=180, decided=100, objected=80)
-    disputed("Drainage redesign", "it's in arbitration.", 260, raised=240, decided=160, objected=140, final=30)
-    settled(disputed("Fuel price rise", "the dispute ended, with money to ask for.", 150, raised=130, decided=60), "dispute_ended", 10, 5, "65000")
+    # Challenged. The first contract sets no last day to do it, and this one does, so one of these is nearly out of time.
+    disputes.reject(user, claimed("Ground beam clash", "the last day to challenge the rejection is close.", 85, 50), ago(24))
+    disputed("Heritage wall found", "it's in dispute, so Threadline leaves it alone.", 40, 30, "Referred to the Dispute Board.")
+    disputed("Extra fireproofing", "it's in dispute, and the variation's own record stays here too.", 80, 65)
+    settled(disputed("Fuel price rise", "the dispute was won, with money to ask for.", 150, 130), "dispute_won", 10, 5, "65000")
+    settled(disputed("Drainage redesign", "the dispute was settled for less.", 200, 180), "dispute_settled", 15, 3, "20000")
+    settled(disputed("Imported tiles held at port", "the dispute was lost.", 160, 140), "dispute_lost", 20)
+    settled(disputed("Basement flooding", "the dispute was dropped.", 120, 100), "dispute_dropped", 25)
 
     # Events to tidy up: one that's really a payment, one that's really a variation, one closed, and one in the Bin.
     event("Interim Payment Certificate No. 3 query", "it reads like a payment, so it asks to move.", 7)

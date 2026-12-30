@@ -33,8 +33,7 @@ def test_every_kind_of_step_is_there_to_try(both):  # noqa: F811
 
 def test_every_point_of_a_dispute_is_there(clinic):  # noqa: F811
     found = {disputes.stage(issue) for issue in Issue.objects.filter(project=clinic, kind="notice", outcome="")}
-    assert found >= set(dispute_next.STAGES) - {"unknown"}  # The first project has one whose steps nobody accepted.
-    assert any(step.get("overdue") for step in shown(clinic))
+    assert found >= set(dispute_next.STAGES)
 
 
 def test_every_ending_is_there(both):  # noqa: F811

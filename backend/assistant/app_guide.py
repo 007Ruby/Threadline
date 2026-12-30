@@ -45,7 +45,7 @@ What's next
 - Steps and due dates are worked out from what's been sent and the confirmed contract dates, with no AI. The AI adds
   suggestions from a fixed list. Starting: give notice, ask an RFI, the event's type has changed. Something the user sent:
   their notice, RFI, price, confirmation, claim or an update to it. Something they received: an answer to an RFI, the
-  Engineer's answer on a change, an instruction now in writing, a claim rejected, more asked for on a claim, or a dispute
+  Engineer's answer on a change, an instruction now in writing, a claim rejected, more asked for on a claim, or a claim now in
   moving on. Finishing: effects ended, a claim settled, reopen the event. It also says when a date Threadline holds is wrong.
   Each quotes the email, and the clause where a contract rule applies, and Threadline checks both word for word. The same
   thing in several emails is one suggestion with several sources. The AI never suggests a notice of suspension or termination.
@@ -188,15 +188,12 @@ Events
   the date kept. When everything is settled, it asks "Close this event?".
 - When the Engineer replies to a claim, "They've replied" records the days and amount they agreed, in full or in part, or
   that they rejected it. An email that turns the claim down asks "Did the Engineer reject this claim?".
-- After a rejection, What's next asks "What now?": "Dispute it", keep talking (write a follow-up, or "Remind me"), or
-  "Accept it". A dispute stays on the same event, with the claim and all its records.
-- What a dispute goes through is read from this project's contract, because contracts differ: a written notice, a
-  decision by a dispute board, an adjudicator or the Engineer, talks to settle it, then arbitration or court. The person
-  accepts the steps, or a manager changes them, there or under Settings, Contract dates, "How a dispute is settled".
-  Nothing is assumed from a standard form.
-- A person records each step as it happens ("I've raised it", "They've decided", "Object to it", "It's gone to
-  arbitration"), and its due dates come from the confirmed contract dates. "We've settled it" can be used at any time, and any
-  money is suggested for the next monthly statement. Threadline doesn't write dispute documents, and says to get legal advice before each step.
+- After a rejection, What's next asks "What now?": "Accept it", keep talking (write a follow-up, or "Remind me"), or
+  "Mark as in dispute". If the contract sets a last day to challenge a rejection, it's shown there.
+- "In dispute" is a state, not a set of steps. The event keeps the claim and all its records together, says since when, and
+  stays quiet until someone presses "It's ended" and says how: settled, won, lost or dropped. Anything won is suggested for the next
+  monthly statement. Threadline doesn't track dispute deadlines or write dispute documents, so those need a lawyer.
+  Other work on the same event carries on.
 - An event that reads like a monthly payment asks managers "Is this a payment, not an event?". Moving it takes its
   records to that month and puts the empty event in the Bin.
 - "What's happened" holds only things that happened, newest first, tied together by the orange thread: emails, notes,

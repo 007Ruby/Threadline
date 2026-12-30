@@ -15,7 +15,7 @@ FOR_PAYMENTS = {*suggestions.PAYMENT_STEPS}
 def of_card(card, event):
     """A card's name in the list, such as "card:variation_answered:less"."""
     found = AISuggestion.objects.get(pk=card["id"])
-    detail = {"mark_sent": "kind", "dispute_step": "step", "type_change": "to"}.get(found.type)
+    detail = {"mark_sent": "kind", "type_change": "to"}.get(found.type)
     if detail:
         return f"card:{found.type}:{found.payload[detail]}"
     if found.type == "settled_check":

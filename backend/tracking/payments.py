@@ -158,13 +158,13 @@ def unexplained(payment):
 
 def agreed_to_ask_for(payment):
     """Claims agreed, or won in a dispute, for money that no statement has asked for yet. They go in the next statement due, and only there."""
-    from tracking.models import Issue
+    from tracking.models import DISPUTE_OUTCOMES, Issue
 
     waiting = Payment.objects.filter(project=payment.project, closed_on__isnull=True).exclude(sent_records__kind=SentRecord.Kind.STATEMENT)
     if waiting.order_by("month").first() != payment:
         return []
     return list(Issue.objects.filter(project=payment.project, agreed_amount__gt=0, asked_for_in__isnull=True, event__binned_at__isnull=True)
-                .filter(Q(outcome__in=[Issue.Outcome.CLAIM_AGREED, Issue.Outcome.DISPUTE_ENDED]) | Q(rejection_disputed=True, outcome="")).select_related("event").order_by("created_at"))
+                .filter(Q(outcome__in=[Issue.Outcome.CLAIM_AGREED, *DISPUTE_OUTCOMES]) | Q(rejection_disputed=True, outcome="")).select_related("event").order_by("created_at"))
 
 
 def refused_amount(payment):

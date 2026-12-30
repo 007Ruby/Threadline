@@ -12,8 +12,7 @@ import { dayLabel, daysUntil, dueWords, toIso } from "../../data/dates";
 import { sendJson } from "../../lib/api";
 import { ContractDateCheck } from "../contractDates/ContractDateCheck";
 import { KIND_NOUN } from "../drafting/DraftPage";
-import { DisputeRouteCheck } from "../disputes/DisputeRoute";
-import { DisputeStep, DisputeThread } from "../disputes/DisputeStep";
+import { DisputeStep } from "../disputes/DisputeStep";
 import { ChaseButtons, ChasePanels, OwnDates, type ChasePanel } from "../next/Chase";
 import { ChangeDate, DateForm, NextBox, NextItem, WhyDue } from "../next/NextBox";
 import { sendReport } from "../reports/ReportForm";
@@ -116,8 +115,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
   if (step.kind === "card") return <SuggestionCard card={step.card!} here />;
   if (step.kind === "is_payment") return <IsPayment step={step} home={home} />;
   if (step.kind === "is_variation") return <IsVariation step={step} home={home} />;
-  if (step.kind === "rejected" || step.kind === "dispute") return <DisputeStep step={step} />;
-  if (step.kind === "dispute_route") return <DisputeRouteCheck />;
+  if (step.kind === "rejected" || step.kind === "in_dispute") return <DisputeStep step={step} />;
   if (step.kind === "contract_date") return <ContractDateCheck rule={step.rule!} />;
 
   const today = toIso(new Date());
@@ -223,7 +221,6 @@ export function EventNext({ event, onClose }: { event: EventDetail; onClose: () 
   const settled = found.data?.settled ?? [];
   return (
     <div className="stack">
-      {found.data?.dispute && <DisputeThread dispute={found.data.dispute} />}
       <NextBox empty={found.isPending ? "Checking what this event needs…" : NOTHING_NEXT}>
         {(found.data?.items ?? []).map((step) => isEarlyStep(step) ? <EarlyStep key={step.id} step={step} eventId={eventId} /> : variation && isVariationStep(step)
           ? <VariationNextStep key={step.id} step={step} eventId={eventId} variation={variation} />

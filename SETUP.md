@@ -198,7 +198,7 @@ To show the app without sending anything, deliver the 27 practice emails (18 to 
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails waiting
 ```
 
-Add `--every-step` for a second practice project, "Safa Clinic", which has one record at every step: each point of a payment, a variation, a claim and a dispute, everything the Engineer can answer, and every suggestion the AI can make. All of it works with the AI off. Each event says which step it shows. Leave it out when you're practising with your own Gmail, because someone in two projects is asked which one each new email belongs to:
+Add `--every-step` for a second practice project, "Safa Clinic", which has one record at every step: each point of a payment, a variation and a claim, one in dispute, everything the Engineer can answer, and every suggestion the AI can make. All of it works with the AI off. Each event says which step it shows. Leave it out when you're practising with your own Gmail, because someone in two projects is asked which one each new email belongs to:
 
 ```bash
 .venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com --reset --emails filed --every-step

@@ -14,7 +14,7 @@ from tracking.models import Issue
 
 T = AISuggestion.Type
 FIRST_EVENTS = ["Loading bay locked by the Employer's contractor", "Façade bracket drawing missing", "Old pipe found under Building A", "Stair nosing colour",
-                "Noise limits near the hospital, more asked for", "Late delivery slots, dispute being raised"]
+                "Noise limits near the hospital, more asked for", "Late delivery slots, now in dispute"]
 
 ANSWER_WORDS = {"agreed": "agreed", "less": "agreed for less", "not_variation": "not a variation, but do it anyway", "cancelled": "not going ahead",
                 "discussing": "still discussing it", "other": "something else", "": "not clear"}
@@ -102,10 +102,10 @@ def seed_first(user, project, mailbox):
     p.card(claim.event, T.DETAILS_ASKED, more, "Please send your daily labour records", "They need these before they can assess your claim.", issue=claim, key=f"details-{more.pk}")
 
     late = p.claimed(slots, "The Employer cut the delivery slots, and the claim was rejected.", 90, 50, type_name="Delivery limits")
-    disputes.start(user, late, p.ago(12))
+    disputes.reject(user, late, p.ago(12))
     raised = p.email("Notice of dispute: delivery slots", "We dispute your rejection of our claim for the reduced delivery slots.", 1, sent=True, event=late.event)
-    p.card(late.event, T.DISPUTE_STEP, raised, "We dispute your rejection of our claim", "You sent this after the claim was rejected.", issue=late,
-           payload={"step": "raised"}, key="raised", ai_values={"happened_on": raised.occurred_at.date().isoformat()})
+    p.card(late.event, T.IN_DISPUTE, raised, "We dispute your rejection of our claim", "You sent this after the claim was rejected.", issue=late,
+           ai_values={"disputed_on": raised.occurred_at.date().isoformat()})
 
 
 def seed_every_step(user, project, mailbox):
@@ -143,24 +143,11 @@ def seed_every_step(user, project, mailbox):
     milestones.add(user, scaffold.event, "effects_ended", p.ago(10))
     p.sent_card(scaffold.event, p.email("Final claim: neighbour's scaffold", "Our final claim is attached, now that the scaffold is down.", 1, sent=True, event=scaffold.event), "final_claim", "Our final claim is attached", "The effects have ended, and this is the final claim.")
 
-    # A dispute moving on.
-    for title, step, subject, body, quote, sent, steps in (
-        ("Site fence moved", "decided", "Dispute board decision: site fence", "The board has decided that the Contractor is entitled to 4 days.", "The board has decided", False, {"raised": 40}),
-        ("Shared crane hours", "objected", "Notice of dissatisfaction: crane hours", "We are dissatisfied with the board's decision on the crane hours.", "We are dissatisfied with the board's decision", True, {"raised": 60, "decided": 9}),
-        ("Early opening of the pharmacy", "final", "Request for arbitration: pharmacy opening", "The request for arbitration has been filed.", "request for arbitration has been filed", True, {"raised": 190, "decided": 110, "objected": 90}),
-        ("Weekend working ban", "ended", "Settlement of the weekend working dispute", "Both sides agree to settle the weekend working dispute for AED 40,000.", "agree to settle the weekend working dispute", False, {"raised": 190, "decided": 110, "objected": 90, "final": 30}),
-    ):
-        rejected = steps["raised"] + 10
-        issue = p.claimed(title, "an email shows the dispute has moved on.", rejected + 60, rejected + 25, type_name="Employer's limits")
-        disputes.start(user, issue, p.ago(rejected))
-        for name, days in steps.items():
-            disputes.record(user, issue, name, p.ago(days))
-        item = p.email(subject, body, 1, sent=sent, event=issue.event)
-        if step == "ended":
-            p.card(issue.event, T.SETTLED_CHECK, item, quote, "It says both sides have settled.", issue=issue, ai_values={"outcome": "dispute_ended"})
-        else:
-            p.card(issue.event, T.DISPUTE_STEP, item, quote, "This is the step your dispute was waiting for.", issue=issue, payload={"step": step}, key=step,
-                   ai_values={"happened_on": item.occurred_at.date().isoformat()})
+    # A dispute ending.
+    ban = p.claimed("Weekend working ban", "an email shows the dispute was settled.", 220, 185, type_name="Employer's limits")
+    disputes.start(user, ban, p.ago(150), rejected_on=p.ago(160))
+    deal = p.email("Settlement of the weekend working dispute", "Both sides agree to settle the weekend working dispute for AED 40,000.", 1, event=ban.event)
+    p.card(ban.event, T.SETTLED_CHECK, deal, "agree to settle the weekend working dispute", "It says both sides have settled.", issue=ban, ai_values={"outcome": "dispute_settled"})
 
     # You knew earlier than the date held, before any notice has gone out.
     ramp = p.event("Ramp closed by the utility company", "an email shows you knew sooner, which moves your notice date.", 6, "access_delay")

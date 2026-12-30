@@ -1,13 +1,11 @@
 from django.urls import path
 
-from tracking import api, dispute_api, issue_api, payment_api, suggestion_api, trail_api, variation_api
+from tracking import api, issue_api, payment_api, suggestion_api, trail_api, variation_api
 
 urlpatterns = [
     path("contract-dates/", api.ContractDatesView.as_view()),
     path("contract-dates/agree-all/", api.AgreeAllView.as_view()),
     path("contract-dates/check/", api.CheckContractView.as_view()),
-    path("dispute-route/", dispute_api.DisputeRouteView.as_view()),
-    path("dispute-route/agree/", dispute_api.AgreeRouteView.as_view()),
     path("contract-dates/<str:rule>/", api.ContractDateView.as_view()),
     path("contract-dates/<str:rule>/agree/", api.AgreeView.as_view()),
     path("contract-dates/<str:rule>/ask/", api.AskManagerView.as_view()),

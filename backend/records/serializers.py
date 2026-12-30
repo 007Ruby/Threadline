@@ -29,7 +29,9 @@ class EventSummarySerializer(EventSerializer):
     where = serializers.SerializerMethodField()
 
     def get_where(self, event):
-        """Where a variation is at, such as "Not agreed". Other events have no such steps."""
+        """"In dispute" for any event, or where a variation is at, such as "Not agreed"."""
+        if getattr(event, "in_dispute", False):
+            return "In dispute"
         if event.type != Event.Type.VARIATION:
             return ""
         from tracking import variations  # Imported here: tracking builds on records.
