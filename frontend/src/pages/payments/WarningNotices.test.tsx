@@ -43,7 +43,7 @@ test("you pick the reason, and the draft starts with it", async () => {
   });
   renderInProject(<WarningNotices paymentId="o1" />);
   await userEvent.click(screen.getByRole("button", { name: "Notice of suspension" }));
-  expect(screen.getByText("This can have serious consequences. Get legal advice before sending.")).toBeInTheDocument();
+  expect(screen.getByText("Legal advice recommended before you send this.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "The Employer hasn't paid an amount certified on time" }));
   expect(api.sent(`POST ${P}/payments/o1/drafts/`)).toEqual([{ kind: "suspension", reason: "late_payment" }]);
 });

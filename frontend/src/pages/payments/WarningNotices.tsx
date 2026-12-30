@@ -7,7 +7,7 @@ import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
 import { Term } from "../glossary/Term";
 import { periodWords } from "../contractDates/words";
-import { SERIOUS } from "../drafting/DraftPage";
+import { LEGAL_ADVICE } from "../drafting/DraftPage";
 import { clauseLink } from "../sources/links";
 
 type Kind = "suspension" | "termination";
@@ -82,7 +82,7 @@ export function WarningNotices({ paymentId, standing = "" }: { paymentId: string
               <button key={key} type="button" className="btn" disabled={start.isPending} onClick={() => start.mutate(key, { onSuccess: (draft) => navigate(`/drafts/${draft.id}`) })}>{label}</button>
             ))}
           </div>
-          <p className="small">{SERIOUS}</p>
+          <p className="small">{LEGAL_ADVICE}</p>
         </div>
       )}
       {start.isError && <Failed error={start.error} />}

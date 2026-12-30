@@ -121,6 +121,7 @@ export function WhyDue({ why, deadlineId }: { why: DueWhy; deadlineId?: string |
           </dd>
         </div>
       </dl>
+      {why.note && <p className="small">{why.note}</p>}
       {why.accepted_by && <p className="small quiet">Suggested by the AI and accepted by {why.accepted_by}.{why.reason && ` ${why.reason}`}</p>}
       {/* Only the AI's own reading can be wrong in a way worth reporting. */}
       {why.origin === "ai" && deadlineId && !reporting && (

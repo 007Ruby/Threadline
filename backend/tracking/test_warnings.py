@@ -60,7 +60,7 @@ def test_termination_never_says_you_can_terminate(payment, user, monkeypatch):
     issue = Issue.objects.get(kind="termination")
     monkeypatch.setattr(timezone, "localdate", lambda: date(2026, 12, 20))
     data = api_client(user).post(f"/api/projects/{payment.project_id}/issues/{issue.pk}/not-fixed/").json()
-    assert data["next_step"] == "The notice period has ended. Get legal advice before going further."
+    assert data["next_step"] == "The notice period has ended. Legal advice recommended before the next step."
     assert "you can terminate" not in data["next_step"].lower()
 
 
@@ -68,7 +68,7 @@ def test_suspension_not_fixed_says_you_may_be_able_to_suspend(payment, user, mon
     send(user, payment, "suspension")
     issue = Issue.objects.get(kind="suspension")
     issues.not_fixed(user, issue)
-    assert issues.data(issue)["next_step"] == "You may now be able to suspend work."
+    assert issues.data(issue)["next_step"] == "You may now be able to suspend work. Legal advice recommended."
 
 
 def test_fixed_settles_it(payment, user):

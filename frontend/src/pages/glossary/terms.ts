@@ -23,8 +23,8 @@ export const TERMS = {
   amendment: { ask: "What's an amendment?", means: "A document both sides sign to change the contract's own terms, such as a payment time. A variation order changes the work, not the terms." },
   answer: { ask: "What can the Engineer answer?", means: "They can agree your price and time, give their own figures, or say it isn't a variation at all." },
   dispute: { ask: "What's a dispute?", means: "A formal disagreement after a claim is rejected. Each contract has its own steps for settling one, so get legal advice. Threadline only keeps the records together." },
-  suspension: { ask: "What's a notice of suspension?", means: "A warning that you'll stop or slow the work if you still aren't paid when its notice period ends. Stopping without the right to can put you in breach, so get advice first." },
-  termination: { ask: "What's a notice of termination?", means: "A warning that you'll end the contract if the problem isn't put right in time. It's the last step, so get legal advice before you send one." },
+  suspension: { ask: "What's a notice of suspension?", means: "A warning that you'll stop or slow the work if you still aren't paid when its notice period ends. Stopping without the right to can put you in breach, so legal advice is recommended." },
+  termination: { ask: "What's a notice of termination?", means: "A warning that you'll end the contract if the problem isn't fixed in time. It's the last step, so legal advice is recommended before you send one." },
 } satisfies Record<string, { ask: string; means: string }>;
 
 export type TermName = keyof typeof TERMS;

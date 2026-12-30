@@ -28,7 +28,7 @@ export const KIND_NOUN = {
 } as const;
 
 /** Shown on the drafting pages of the two notices that can end a working relationship. */
-export const SERIOUS = "This can have serious consequences. Get legal advice before sending.";
+export const LEGAL_ADVICE = "Legal advice recommended before you send this.";
 
 /** Where a document belongs: its event or payment. */
 export function homeOf(home: EventRef) {
@@ -130,7 +130,7 @@ export function DraftPage() {
       <header className="page-head row">
         <div className="stack">
           <span className="tag">{KIND_LABEL[draft.kind]}</span>
-          {(draft.kind === "suspension" || draft.kind === "termination") && <p className="phishing-banner" role="alert">{SERIOUS}</p>}
+          {(draft.kind === "suspension" || draft.kind === "termination") && <p className="small">{LEGAL_ADVICE}</p>}
           <h1>{draft.title || `New ${KIND_NOUN[draft.kind]}`}</h1>
         </div>
         {draft.versions.length > 1 && (

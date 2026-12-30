@@ -118,7 +118,7 @@ GROUPS = {
         Path("The Employer paid late, paid part, or hasn't paid", "Ask for the overdue payment, or claim what the delay cost you", "code", "pay:money"),
         Path("An email says money was paid", "Check the amount and record it", "code", "pay:card:payment_received"),
         Path("All the money is in", "Close the payment", "code", "pay:paid"),
-        Path("A notice of suspension or termination you sent", "Say whether it's been put right", "code", "pay:fixed"),
+        Path("A notice of suspension or termination you sent", "Say whether the Employer fixed the problem", "code", "pay:fixed"),
     ],
     "Finishing": [
         Path("Everything is settled, or its effects ended with nothing open", "Close the event", "code", "step:close"),

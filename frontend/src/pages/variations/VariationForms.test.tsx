@@ -79,7 +79,7 @@ test("before a price has gone out, there are three replies and three other ways 
   expect(screen.getAllByRole("radio").map((choice) => choice.closest("label")!.querySelector("strong")!.textContent)).toEqual([
     "Not a variation", "It's a variation, but don't do it", "Yes, send a proposal", "They sent a variation order", "Still discussing price or time", "Something else",
   ]);
-  await userEvent.click(screen.getByRole("radio", { name: /^Yes, send a proposal.*Don't start until it's ordered/ }));
+  await userEvent.click(screen.getByRole("radio", { name: /^Yes, send a proposal.*Starting before a variation order arrives/ }));
   await save();
   expect(onSave).toHaveBeenCalledWith({ answer: "proposal", on: "2026-12-24", amount: "", days: "" });
 });

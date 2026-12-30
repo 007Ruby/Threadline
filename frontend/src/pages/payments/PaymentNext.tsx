@@ -125,7 +125,7 @@ function MoneyStep({ step, payment }: { step: PaymentStep; payment: PaymentDetai
               <button type="button" className="btn btn-quiet" onClick={() => refused("accepted", "Accepted.")}>Accept it</button>
             </>
           )}
-          {step.kind === "fixed" && <button type="button" className="btn" onClick={() => issue.mutate({ action: "fixed" })}>{step.ended ? "Yes, it's been put right" : "It's been put right"}</button>}
+          {step.kind === "fixed" && <button type="button" className="btn" onClick={() => issue.mutate({ action: "fixed" })}>{step.ended && !step.not_fixed ? "Yes, they fixed it" : "The Employer fixed the problem"}</button>}
           {step.kind === "fixed" && step.ended && !step.not_fixed && <button type="button" className="btn" onClick={() => issue.mutate({ action: "not-fixed" })}>No</button>}
         </>
       }

@@ -90,6 +90,8 @@ export interface SentAs {
 export interface DueWhy {
   clause: { chunk_id: string | null; label: string; quote: string } | null;
   record: { item_id: string; title: string; date: string; link: string } | null;
+  // Something else worth knowing about it, such as why late money isn't added to another IPA.
+  note?: string;
   // What started the clock, in words, for when there's no record to open.
   started: string;
   start: string | null;

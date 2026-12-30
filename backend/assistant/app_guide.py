@@ -119,7 +119,7 @@ Payments
 - Any other notice or claim is on an event, never on a payment, so it always has its next steps and due dates.
 - "Notice of suspension" and "Notice of termination" are always on a payment, under "If you aren't paid", and only
   there. They're never suggested. Picking one shows where this payment stands, the notice the contract asks for, or that
-  it has no such clause, with a link, and that the clause can set other conditions first. Both drafting pages say "This can have serious consequences. Get legal advice before sending." After you
+  it has no such clause, with a link, and that the clause can set other conditions first. Both drafting pages say "Legal advice recommended before you send this." After you
   mark one sent, a countdown runs from the confirmed notice period; a reply isn't a fix. If it isn't fixed by the end, a
   suspension says "You may now be able to suspend work" and a termination says to get legal advice. Threadline never says you
   can terminate.
@@ -148,7 +148,7 @@ A change to the work
   asked for a proposal. If you think it's a change, the notice goes first, then "Do they accept it's a variation?".
 - Before a price goes out they can say: not a variation; not going ahead; send a proposal; a variation order, straight away; still
   discussing; or something else. After it, they can also agree, agree less or ask for changes to the proposal.
-- While they want a proposal, every step says "Don't start this work yet", until a variation order is recorded.
+- While they want a proposal, every step says "No variation order yet. Starting before it arrives may risk time or money.", until an order is recorded.
 - A variation order has its own number, and can't be recorded on two events. With a price it's also their answer. Without one, the work can
   start and its price is still to be agreed. If they agree but send no order, "Ask for the variation order" shows,
   because only an order changes the contract.
