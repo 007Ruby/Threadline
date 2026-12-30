@@ -124,6 +124,13 @@ test("decisions made earlier can be taken back", async () => {
   expect(api.sent(`POST ${V}/payment/`)).toEqual([{ payment_id: "o1", included: false }]);
 });
 
+test("an IPA that asked for part of it can be taken back by itself", async () => {
+  const api = await show({ part_payments: [{ id: "o9", month: "October 2026" }], payment: { id: "o1", month: "November 2026" } });
+  expect(screen.getByText(/^The rest of its money is in/)).toHaveTextContent("November 2026's IPA");
+  await userEvent.click(within(screen.getByText(/^Part of its money was in/)).getByRole("button", { name: "Take it out" }));
+  expect(api.sent(`POST ${V}/payment/`)).toEqual([{ payment_id: "o9", included: false }]);
+});
+
 test("its details can be changed, and in writing is saved only when it changed", async () => {
   const api = await show({}, [], { [`PATCH ${V}/`]: VARIATION });
   await press("Change details");

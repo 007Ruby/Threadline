@@ -109,6 +109,7 @@ GROUPS = {
         Path("An email looks like your IPA", "Check the figures and record it", "code", "pay:card:statement_sent"),
         Path("A claim was agreed", "Include its money in the IPA", "code", "pay:agreed"),
         Path("A variation was agreed", "Include its money in the IPA once the work is done", "code", "pay:variation"),
+        Path("Only part of a variation's money was in an earlier IPA", "Include more of it, or the rest", "code", "pay:variation:part"),
         Path("An earlier month was paid late, and your contract allows interest", "Ask for the interest in the IPA", "code", "pay:interest"),
         Path("The IPC hasn't come", "Follow up on it, put the work in your next IPA, or claim what the delay cost you", "code", "pay:ipc"),
         Path("An email looks like the IPC", "Check the figures and record it", "code", "pay:card:ipc_received"),

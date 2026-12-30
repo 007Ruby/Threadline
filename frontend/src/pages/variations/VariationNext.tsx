@@ -124,16 +124,17 @@ export function VariationNextStep({ step, eventId, variation }: { step: NextStep
 /** What was decided about the change, and the way back. */
 export function Decided({ eventId, variation }: { eventId: string; variation: VariationDetails }) {
   const act = useVariationAction(eventId);
-  const { stage, answer, payment } = variation;
+  const { stage, answer, payment, part_payments: parts = [] } = variation;
   const closed = stage === "closed";
   const rows = [
-    ...(answer && answer !== "agreed" && variation.rest_accepted && !closed ? [{ words: answer === "cancelled" ? "You said the cancelled change cost you nothing." : "You accepted the Engineer's answer.", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
-    ...(payment ? [{ words: <>Its money is in <Link to={`/payments?payment=${payment.id}`}>{payment.month}'s IPA</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: payment.id, included: false } }] : []),
+    ...(answer && answer !== "agreed" && variation.rest_accepted && !closed ? [{ words: answer === "cancelled" ? "You said the cancelled change cost you nothing." : "You accepted the Engineer's answer.", key: "rest", undo: "Change your mind", action: "accept-rest", body: { accepted: false } }] : []),
+    ...parts.map((part) => ({ key: part.id, words: <>Part of its money was in <Link to={`/payments?payment=${part.id}`}>{part.month}'s IPA</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: part.id, included: false } })),
+    ...(payment ? [{ key: payment.id, words: <>{parts.length ? "The rest of its" : "Its"} money is in <Link to={`/payments?payment=${payment.id}`}>{payment.month}'s IPA</Link>.</>, undo: "Take it out", action: "payment", body: { payment_id: payment.id, included: false } }] : []),
   ];
   return (
     <>
       {rows.map((row) => (
-        <div key={row.action} className="small quiet settled-line">
+        <div key={row.key} className="small quiet settled-line">
           {row.words} <button type="button" className="linklike" disabled={act.isPending} onClick={() => act.mutate({ action: row.action, body: row.body })}>{row.undo}</button>
         </div>
       ))}

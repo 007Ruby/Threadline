@@ -11,7 +11,7 @@ from tracking.models import SentRecord
 ENGINEER = "Omar Saleh, Resident Engineer <o.saleh@dune.example>"
 
 
-def seed(user, project, ago, paid, mailbox):
+def seed(user, project, ago, paid, part, mailbox):
     def add(title, reference, days, **more):
         return variations.add(user, project, title, reference=reference, instructed_on=ago(days), **more)
 
@@ -51,6 +51,11 @@ def seed(user, project, ago, paid, mailbox):
     variations.accept_rest(user, floor, True)
     door = priced("Night access door", "SI-06", 40, "", 2, 36)
     variations.record_answer(user, door, "agreed", ago(18))
+
+    # Agreed, and half built: part of its money was in an IPA already sent, so the next one asks about the rest.
+    canteen = priced("Staff canteen fit-out", "SI-19", 95, "64000", 6, 90)
+    variations.record_answer(user, canteen, "agreed", ago(80))
+    variations.ask_for(user, part, canteen, True, part=True)
 
     # The other things the Engineer can say: it isn't a variation, it isn't going ahead, or they're still talking.
     sockets = priced("Consulting room sockets", "SI-13", 20, "27000", 3, 16)

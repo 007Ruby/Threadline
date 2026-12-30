@@ -35,7 +35,7 @@ def shown(project):
             names |= {of_card(step["card"], event)} if step["kind"] == "card" else {f"step:{step['kind']}{f':{detail}' if detail else ''}"}
     for payment in Payment.objects.filter(project=project):
         for step in whats_next.for_payment(payment, project.owner)["items"]:
-            names.add(f"pay:card:{AISuggestion.objects.get(pk=step['card']['id']).type}" if step["kind"] == "card" else f"pay:{step['kind']}")
+            names.add(f"pay:card:{AISuggestion.objects.get(pk=step['card']['id']).type}" if step["kind"] == "card" else f"pay:{step['kind']}{':part' if (step.get('variation') or {}).get('part_before') else ''}")
     for found in AISuggestion.objects.filter(project=project, type="new_event", status="pending"):
         told = {"requested": ":asked", "noticed": ":noticed"}.get(found.payload.get("began"), ":written" if found.payload.get("in_writing", True) else ":verbal") if found.payload.get("type") == "variation" else ""
         names.add(f"inbox:new_event:{found.payload.get('type') or 'unclear'}{told}")

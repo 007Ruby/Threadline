@@ -284,6 +284,8 @@ class Variation(ProjectOwnedModel):
     settled_notice = models.ForeignKey("Issue", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # The payment whose statement asked for what was agreed.
     asked_for_in = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="variations")
+    # Earlier IPAs that asked for only part of it, for work done so far. The rest is still to ask for, so the next IPA asks again.
+    part_asked_in = models.ManyToManyField(Payment, blank=True, related_name="+")
 
     @property
     def title(self):

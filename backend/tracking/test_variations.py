@@ -94,6 +94,25 @@ def test_agreed_money_goes_in_the_next_statement_only(user, project, variation):
     assert variations.stage(variation) == "statement"
 
 
+def test_part_of_it_in_one_ipa_leaves_the_rest_for_the_next(user, project, variation):
+    answered(user, variation, "agreed", None, None)
+    november, december = (Payment.objects.create(project=project, month=date(2026, month, 1)) for month in (11, 12))
+    variations.ask_for(user, november, variation, True, part=True)
+    assert variations.to_ask_for(november) == [] and variations.stage(variation) == "statement"
+    assert variations.data(variation)["part_payments"] == [{"id": str(november.pk), "month": "November 2026"}]
+    with pytest.raises(ValidationError):
+        variations.clear_answer(user, variation)
+    payments.record_statement(user, november, date(2026, 12, 2))
+    assert variations.to_ask_for(december) == [variation]
+    variations.ask_for(user, december, variation, True)
+    assert variations.stage(variation) == "finish" and "The rest of its money is in" in variations.words(variation)
+    # Taking one month back leaves the other alone.
+    variations.ask_for(user, november, variation, False)
+    assert variations.stage(variation) == "finish" and variations.parts(variation) == []
+    variations.ask_for(user, december, variation, True, part=True)  # Changed from all of it to part of it.
+    assert variations.parts(variation) == [december]
+
+
 def test_what_was_recorded_can_be_corrected(user, variation):
     answered(user, variation)
     variations.change_price(user, variation, date(2026, 11, 13), "300000", "8")

@@ -124,8 +124,8 @@ def seed(user, noor):
     _contract_dates(user, noor, project)
     today = timezone.localdate()
     ago = lambda days: today - timedelta(days=days)  # noqa: E731
-    paid = practice_clinic_payments.seed(user, project, ago)
-    practice_clinic_variations.seed(user, project, ago, paid, mailbox)
+    paid, part = practice_clinic_payments.seed(user, project, ago)
+    practice_clinic_variations.seed(user, project, ago, paid, part, mailbox)
     practice_clinic_claims.seed(user, project, ago)
     practice_paths.seed_every_step(user, project, mailbox)
     practice_workflows.seed(user, project, mailbox)

@@ -7,7 +7,7 @@ from tracking.models import Issue
 
 
 def seed(user, project, ago):
-    """Returns the paid month, so a finished variation can point to its statement."""
+    """Returns the paid month and one with its IPC, so a finished variation and a half-built one can point to their IPAs."""
     months, month = [], payments.month_start(ago(0))
     for _ in range(10):
         month = payments.month_start(month - timedelta(days=1))
@@ -59,4 +59,4 @@ def seed(user, project, ago):
     late = sending.mark_sent(user, project, kind="suspension", title="Notice of suspension", sent_on=payments.statement(ten).sent_on + timedelta(days=30), event=ten.file)
     issues.fixed(user, Issue.objects.get(warning=late))
     payments.close(user, ten)
-    return ten
+    return ten, two

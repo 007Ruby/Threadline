@@ -147,7 +147,7 @@ export function Step({ step, home, onClose }: { step: NextStep; home: string; on
       {step.kind === "write" && progress === "new" && (
         <LoadingButton type="button" className="btn btn-primary" pending={start.isPending} onClick={() => write(step.document!)}>Write the {noun}</LoadingButton>
       )}
-      {step.kind === "write" && progress === "draft" && <Link className="btn btn-primary" to={`/drafts/${step.progress!.draft_id}`}>Continue the {noun}</Link>}
+      {step.kind === "write" && progress === "draft" && <Link className="btn btn-primary" to={`/drafts/${step.progress!.draft_id}`}>Continue the {step.document === "suspension" || step.document === "termination" ? "draft" : noun}</Link>}
       {step.kind === "write" && progress === "published" && (
         <>
           {main("I've sent it")}
