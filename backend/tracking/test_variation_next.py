@@ -105,6 +105,20 @@ def test_agreed_money_is_offered_on_the_next_statement(variation, user, project)
     assert payments.stage(december) == "statement_due"
 
 
+def test_the_next_ipa_asks_about_the_rest(variation, user, project):
+    variations.record_price(user, variation, date(2026, 12, 18), "90000", 0)
+    variations.record_answer(user, variation, "agreed", date(2026, 12, 20))
+    november, december = (Payment.objects.create(project=project, month=date(2026, month, 1)) for month in (11, 12))
+    asked = lambda payment: [s for s in whats_next.for_payment(payment, user)["items"] if s["kind"] == "variation"]  # noqa: E731
+    variations.ask_for(user, november, variation, True, part=True)
+    assert asked(november) == []
+    payments.record_statement(user, november, date(2026, 12, 21))
+    [step] = asked(december)
+    assert step["title"] == "Include more of the AED 90,000 agreed for “Podium waterproofing”?" and step["text"].startswith("Part of it was in the November IPA.")
+    assert steps(variation, user)["in_payments"]["title"] == "The rest of the AED 90,000 is still to ask for"
+    assert steps(variation, user)["in_payments"]["text"].startswith("Part of it was in the November 2026 IPA.")
+
+
 def test_today_leaves_out_what_is_only_waiting(variation, user, project):
     variations.record_price(user, variation, date(2026, 12, 18), "90000", 0)
     here = lambda: [row for row in today_for(project, user)["items"] if "event" in row]  # noqa: E731
