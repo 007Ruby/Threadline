@@ -57,5 +57,6 @@ def test_guide_says_how_to_add_a_contract():
         assert phrase in APP_GUIDE
 
 
-def test_guide_says_how_to_start_a_project():
-    assert '"New project"' in APP_GUIDE
+def test_guide_says_how_to_start_and_delete_a_project():
+    for phrase in ['"New project"', '"Delete project"', '"Deleted projects"']:
+        assert phrase in APP_GUIDE
