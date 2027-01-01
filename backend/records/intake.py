@@ -64,7 +64,9 @@ def receive_email(mailbox, raw, graph_message_id=None, project=None):
         return EmailDetail.objects.filter(same, mailbox__user=mailbox.user).first().item, False
     _keep_attachments(item, parsed.attachment_files)
     refresh_references(item)
-    if sure:
+    if project.deleted_at:
+        pass  # Their only project was deleted. The email is kept there in case it's restored, and no AI reads it.
+    elif sure:
         _suggest(item)
     else:
         # Event suggestions wait until the email has a project.

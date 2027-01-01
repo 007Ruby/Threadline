@@ -27,7 +27,22 @@ MAX_PEOPLE = 12
 
 
 def member_projects(user):
-    return Project.objects.filter(memberships__user=user).order_by("name")
+    return Project.objects.live().filter(memberships__user=user).order_by("name")
+
+
+def rehome_waiting(deleted):
+    """Emails still waiting in "Choose a project" were only kept in this project. They wait in another of their owner's."""
+    for item in _waiting().filter(project=deleted).select_related("owner"):
+        home = member_projects(item.owner).first()
+        if home is None:
+            continue  # Nowhere else to wait, so they're kept with the project.
+        item.project = home
+        if item.responds_to_id and item.responds_to.project_id != home.pk:
+            item.responds_to = None  # A thread doesn't cross projects.
+        item.save()
+        item.email.save()  # Takes the new project's company, as attachments do below.
+        for attachment in Attachment.objects.filter(item=item):
+            attachment.save()
 
 
 def _thread_project(user, projects, message_ids):

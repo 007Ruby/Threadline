@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,9 +13,9 @@ from projects.serializers import AddMemberSerializer, MembershipSerializer, Proj
 class ProjectListView(APIView):
     def get(self, request):
         # Projects the user belongs to, from any company. Administrators also see their company's.
-        projects = Project.objects.filter(memberships__user=request.user)
+        projects = Project.objects.live().filter(memberships__user=request.user)
         if request.user.role == User.Role.ADMIN:
-            projects = projects | Project.objects.for_company(request.user.company)
+            projects = projects | Project.objects.live().for_company(request.user.company)
         projects = projects.distinct()
         serializer = ProjectSerializer(projects.order_by("name"), many=True, context={"request": request})
         return Response(serializer.data)
@@ -36,6 +37,33 @@ class ProjectDetailView(APIView):
         serializer = ProjectSerializer(project, data=request.data, partial=True, context={"request": request})
         serializer.is_valid(raise_exception=True)
         project = services.update_project(request.user, project, **serializer.validated_data)
+        return Response(ProjectSerializer(project, context={"request": request}).data)
+
+    def delete(self, request, project_id):
+        services.delete_project(request.user, get_manageable_project(request.user, project_id))
+        return Response(status=204)
+
+
+class DeletedProjectListView(APIView):
+    """Deleted projects the person could restore: ones they manage, or any of their company's for an administrator."""
+
+    def get(self, request):
+        mine = Q(memberships__user=request.user, memberships__role=ProjectMembership.Role.MANAGER)
+        if request.user.role == User.Role.ADMIN:
+            mine |= Q(company=request.user.company)
+        projects = Project.objects.filter(mine, deleted_at__isnull=False).select_related("deleted_by").distinct()
+        return Response([
+            {
+                "id": str(project.pk), "name": project.name, "deleted_at": project.deleted_at,
+                "deleted_by": (project.deleted_by.display_name or project.deleted_by.username) if project.deleted_by else "",
+            }
+            for project in projects.order_by("-deleted_at")
+        ])
+
+
+class RestoreProjectView(APIView):
+    def post(self, request, project_id):
+        project = services.restore_project(request.user, get_manageable_project(request.user, project_id, deleted=True))
         return Response(ProjectSerializer(project, context={"request": request}).data)
 
 
