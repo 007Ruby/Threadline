@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ExplainOnce } from "../pages/glossary/TermsOnPage";
 import { useBrief, useEvents, useProjects } from "../api/queries";
 import type { Project } from "../api/types";
@@ -10,6 +10,9 @@ import { ProjectProvider } from "./ProjectContext";
 import { Failed, Loading } from "./Status";
 
 const STORAGE_KEY = "selected-project";
+const NEW_PROJECT = "new";
+// Pages about one record. It isn't in another project, so switching goes to Today instead.
+const ONE_RECORD = /^\/(events|drafts|published|projects)\/./;
 
 // Remembering the project is only a convenience, so blocked storage must not break the app.
 function readSelected(): string | null {
@@ -58,7 +61,24 @@ export function AppShell() {
   const session = useSession();
   const signOut = useSignOut();
   const projects = useProjects();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [selectedId, setSelectedId] = useState(readSelected);
+
+  const select = (id: string) => {
+    saveSelected(id);
+    setSelectedId(id);
+  };
+  const switchTo = (id: string) => {
+    if (id === NEW_PROJECT) return navigate("/projects/new");
+    select(id);
+    if (ONE_RECORD.test(pathname)) navigate("/");
+  };
+  // A new project starts with its contract, which everything else is worked out from.
+  const openNew = (id: string) => {
+    select(id);
+    navigate("/contract");
+  };
 
   // An administrator also lists projects they aren't in, but records need membership.
   const memberProjects = projects.data?.filter((project) => project.my_role !== null) ?? [];
@@ -67,11 +87,11 @@ export function AppShell() {
 
   let content = <Loading />;
   if (projects.isError) content = <Failed error={projects.error} />;
-  else if (projects.isSuccess && !project) content = <CreateProjectPage />;
+  else if (projects.isSuccess && !project) content = <CreateProjectPage first onCreated={openNew} />;
   else if (project) {
     content = (
       <ProjectProvider key={project.id} project={project}>
-        <ExplainOnce><Outlet /></ExplainOnce>
+        <ExplainOnce><Outlet context={openNew} /></ExplainOnce>
       </ProjectProvider>
     );
   }
@@ -80,17 +100,14 @@ export function AppShell() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">{PRODUCT_NAME}</div>
-        {memberProjects.length > 1 && project && (
+        {project && (
           <label className="project-select">
             Project
-            <select
-              value={project.id}
-              onChange={(event) => {
-                saveSelected(event.target.value);
-                setSelectedId(event.target.value);
-              }}
-            >
+            {/* While the form is open the list says New project, so choosing any project leaves it. */}
+            <select value={pathname === "/projects/new" ? NEW_PROJECT : project.id} onChange={(event) => switchTo(event.target.value)}>
               {memberProjects.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+              <hr />
+              <option value={NEW_PROJECT}>New project…</option>
             </select>
           </label>
         )}
