@@ -10,6 +10,7 @@ import { AiFeedback } from "./AiFeedback";
 import { CompanyDomains } from "./CompanyDomains";
 import { MicrosoftConnect } from "./MicrosoftConnect";
 import { ContractPriority } from "./ContractPriority";
+import { DeleteProject, DeletedProjects } from "./DeleteProject";
 import { EmailForwarding } from "./EmailForwarding";
 import { HoldButton } from "../app/HoldButton";
 import { Segmented } from "../app/Segmented";
@@ -176,6 +177,8 @@ export function SettingsPage() {
           </section>
           <AiFeedback projectId={project.id} />
           <AiChecks projectId={project.id} />
+          {project.can_manage && <DeleteProject project={project} />}
+          <DeletedProjects />
         </>
       )}
     </div>

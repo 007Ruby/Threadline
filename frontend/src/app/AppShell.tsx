@@ -5,7 +5,7 @@ import { useBrief, useEvents, useProjects } from "../api/queries";
 import type { Project } from "../api/types";
 import { useSession, useSignOut } from "../auth/session";
 import { PRODUCT_NAME } from "../brand";
-import { CreateProjectPage } from "../pages/CreateProjectPage";
+import { NoProjectPage } from "../pages/CreateProjectPage";
 import { ProjectProvider } from "./ProjectContext";
 import { Failed, Loading } from "./Status";
 
@@ -87,7 +87,7 @@ export function AppShell() {
 
   let content = <Loading />;
   if (projects.isError) content = <Failed error={projects.error} />;
-  else if (projects.isSuccess && !project) content = <CreateProjectPage first onCreated={openNew} />;
+  else if (projects.isSuccess && !project) content = <NoProjectPage onCreated={openNew} />;
   else if (project) {
     content = (
       <ProjectProvider key={project.id} project={project}>

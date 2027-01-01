@@ -13,6 +13,14 @@ export interface Project {
   can_manage: boolean;
 }
 
+/** A project someone deleted, which its managers can restore. */
+export interface DeletedProject {
+  id: string;
+  name: string;
+  deleted_at: string;
+  deleted_by: string;
+}
+
 export interface Member {
   id: string;
   user_id: string;
