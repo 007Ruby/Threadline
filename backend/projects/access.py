@@ -13,15 +13,18 @@ def get_member_project(user, project_id):
 
     Membership alone decides access, because members may come from other companies.
     """
-    project = Project.objects.filter(pk=project_id, memberships__user=user).first()
+    project = Project.objects.live().filter(pk=project_id, memberships__user=user).first()
     if project is None:
         raise NotFound
     return project
 
 
-def get_manageable_project(user, project_id):
-    """Return the project if the user can manage it: a project manager or company administrator."""
-    project = Project.objects.filter(pk=project_id).filter(
+def get_manageable_project(user, project_id, deleted=False):
+    """Return the project if the user can manage it: a project manager or company administrator.
+
+    A deleted project is "not found" too, unless it's being restored.
+    """
+    project = Project.objects.filter(pk=project_id, deleted_at__isnull=not deleted).filter(
         models.Q(company=user.company) | models.Q(memberships__user=user)
     ).distinct().first()
     if project is None:

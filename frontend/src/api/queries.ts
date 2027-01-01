@@ -9,6 +9,7 @@ import type { AiProblems,
   ChatThreadSummary,
   ContractPartText,
   CompanyDomains,
+  DeletedProject,
   ContractDates,
   ContractSummary,
   Draft,
@@ -42,6 +43,8 @@ function useProjectQuery<T>(projectId: string, suffix: string, enabled = true) {
 }
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/api/projects/") });
+// Starts with "projects", so deleting or restoring one refreshes both lists.
+export const useDeletedProjects = () => useQuery({ queryKey: ["projects", "deleted"], queryFn: () => api<DeletedProject[]>("/api/projects/deleted/") });
 export const useMembers = (projectId: string) => useProjectQuery<Member[]>(projectId, "members/");
 export const useEvents = (projectId: string, enabled = true) => useProjectQuery<EventSummary[]>(projectId, "events/", enabled);
 export const useEvent = (projectId: string, eventId: string) => useProjectQuery<EventDetail>(projectId, `events/${eventId}/`);

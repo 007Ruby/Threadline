@@ -2,7 +2,13 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
-from core.models import CompanyOwnedModel, ProjectOwnedModel
+from core.models import CompanyOwnedModel, CompanyQuerySet, ProjectOwnedModel
+
+
+class ProjectQuerySet(CompanyQuerySet):
+    def live(self):
+        """Every project except deleted ones. Anything a person sees or an email is sorted into starts here."""
+        return self.filter(deleted_at__isnull=True)
 
 
 class Project(CompanyOwnedModel):
@@ -15,6 +21,11 @@ class Project(CompanyOwnedModel):
     mail_references = ArrayField(models.CharField(max_length=60), default=list, blank=True)
     # Payments are shown in this currency. One per project.
     currency = models.CharField(max_length=3, default="AED")
+    # Set when a manager deletes the project: closed to everyone, but kept with all its records until restored.
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    objects = ProjectQuerySet.as_manager()
 
     def save(self, *args, **kwargs):
         self.company_id = self.owner.company_id

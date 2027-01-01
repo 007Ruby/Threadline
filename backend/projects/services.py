@@ -1,5 +1,6 @@
 """All changes to projects and members, each recorded in the audit history."""
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
@@ -21,6 +22,26 @@ def update_project(actor, project, **fields):
         setattr(project, key, value)
     project.save()
     record_audit(actor, "project.updated", project, **changes)
+    return project
+
+
+@transaction.atomic
+def delete_project(actor, project):
+    """Close the project to everyone. Every record is kept, so a manager can restore it."""
+    from records.project_placement import rehome_waiting
+
+    project.deleted_at, project.deleted_by = timezone.now(), actor
+    project.save(update_fields=["deleted_at", "deleted_by", "updated_at"])
+    rehome_waiting(project)
+    record_audit(actor, "project.deleted", project)
+    return project
+
+
+@transaction.atomic
+def restore_project(actor, project):
+    project.deleted_at, project.deleted_by = None, None
+    project.save(update_fields=["deleted_at", "deleted_by", "updated_at"])
+    record_audit(actor, "project.restored", project)
     return project
 
 

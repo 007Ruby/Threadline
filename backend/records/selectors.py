@@ -113,7 +113,7 @@ def inbox_items(project, user):
     Two lists span all of the person's projects, so they appear in every project's inbox: emails waiting for a
     project, and their Not relevant list.
     """
-    projects = Q(project=project) | Q(project__memberships__user=user)
+    projects = Q(project=project) | Q(project__memberships__user=user, project__deleted_at__isnull=True)
     here = Q(project=project, project_unsure=False, not_relevant=False)
     everywhere = Q(project_unsure=True) | Q(not_relevant=True)
     mine = Item.objects.filter(owner=user).filter(pk__in=Item.objects.filter(projects).values("pk"))

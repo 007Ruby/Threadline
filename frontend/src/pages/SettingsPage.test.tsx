@@ -29,6 +29,7 @@ test("a member can't edit details or see member management", () => {
   expect(screen.getByLabelText("Project name")).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Save details" })).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Project members" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Delete project" })).not.toBeInTheDocument();
 });
 
 test("removing the last manager shows the server's message", async () => {

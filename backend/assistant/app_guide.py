@@ -10,6 +10,8 @@ doesn't do that yet rather than guessing.
 The menu
 - The project you're in is at the top. Choose another there to switch to it, or "New project" to start one: you name it,
   become its manager, and go to its Contract page to upload the contract.
+- A manager can delete a project with "Delete project", held for two seconds. It closes for everyone on it, and new emails
+  are sorted into the other projects. Its records are kept: a manager restores it from "Deleted projects" in Settings.
 - A count beside Inbox shows how many items wait to be sorted, and a count beside Events shows how many suggested due
   dates wait for review.
 
