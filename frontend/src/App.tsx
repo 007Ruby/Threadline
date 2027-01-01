@@ -4,6 +4,7 @@ import { RequireAuth } from "./auth/RequireAuth";
 import { CalendarPage } from "./pages/CalendarPage";
 import { ChatbotPage } from "./pages/ChatbotPage";
 import { ContractPage } from "./pages/ContractPage";
+import { NewProjectPage } from "./pages/CreateProjectPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
 import { EventsPage } from "./pages/EventsPage";
 import { InboxPage } from "./pages/InboxPage";
@@ -44,6 +45,7 @@ export function App() {
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="chatbot" element={<ChatbotPage />} />
           <Route path="contract" element={<ContractPage />} />
+          <Route path="projects/new" element={<NewProjectPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="bin" element={<BinPage />} />
           <Route path="review" element={<ReviewPage />} />

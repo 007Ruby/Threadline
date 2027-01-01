@@ -8,6 +8,8 @@ Use this to answer questions about how Threadline itself works. If something isn
 doesn't do that yet rather than guessing.
 
 The menu
+- The project you're in is at the top. Choose another there to switch to it, or "New project" to start one: you name it,
+  become its manager, and go to its Contract page to upload the contract.
 - A count beside Inbox shows how many items wait to be sorted, and a count beside Events shows how many suggested due
   dates wait for review.
 
