@@ -1,70 +1,59 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { PROJECT, renderInProject } from "../test/project";
-import { stubApi } from "../test/stubApi";
+import { App } from "../App";
 import { HOLD_TIMERS, hold } from "../test/hold";
+import { renderInProject } from "../test/project";
+import { renderApp } from "../test/render";
+import { stubApi } from "../test/stubApi";
 import { SettingsPage } from "./SettingsPage";
 
 const P = "/api/projects/p1";
+const USER = { id: "1", email: "a@b.test", display_name: "A", role: "admin", company_name: "Co" };
 const BASE = {
-  [`GET ${P}/members/`]: [{ id: "m1", user_id: "u1", username: "ruby", display_name: "Ruby", email: "", role: "manager" }],
-  [`GET ${P}/notes/`]: [{ id: "n1", note_type: "preference", text: "Be brief" }],
+  [`GET ${P}/notes/`]: [{ id: "n1", note_type: "preference", text: "Be brief" }, { id: "n2", note_type: "contract_statement", text: "The site opens at 7" }],
+  [`GET ${P}/forwarding/`]: { active: false, address: "" },
+  "GET /api/auth/company/domains/": { domains: [], suggested: [], can_edit: true },
 };
 
-afterEach(() => vi.unstubAllGlobals());
-
-test("a manager saves project details", async () => {
-  const api = stubApi({ ...BASE, [`PATCH ${P}/`]: {} });
-  renderInProject(<SettingsPage />);
-  await userEvent.type(screen.getByLabelText("Employer"), "Marina Bay");
-  await userEvent.click(screen.getByRole("button", { name: "Save details" }));
-  expect(api.sent(`PATCH ${P}/`)[0]).toMatchObject({ employer_name: "Marina Bay" });
-  expect(await screen.findByRole("status")).toHaveTextContent("Details saved.");
-});
-
-test("a member can't edit details or see member management", () => {
-  stubApi(BASE);
-  renderInProject(<SettingsPage />, "/", { ...PROJECT, my_role: "member", can_manage: false });
-  expect(screen.getByLabelText("Project name")).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "Save details" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Project members" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Delete project" })).not.toBeInTheDocument();
-});
-
-test("removing the last manager shows the server's message", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (path: string, init?: RequestInit) => {
-      if (init?.method === "DELETE") return new Response(JSON.stringify({ detail: "A project needs at least one manager." }), { status: 400 });
-      const data = (BASE as Record<string, unknown>)[`GET ${path}`];
-      const found = data;
-      return found === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(found));
-    }),
-  );
-  renderInProject(<SettingsPage />);
-  const remove = await screen.findByRole("button", { name: "Hold to remove ruby" });
-  vi.useFakeTimers(HOLD_TIMERS);
-  hold(remove);
+afterEach(() => {
   vi.useRealTimers();
-  expect(await screen.findByText("A project needs at least one manager.")).toBeInTheDocument();
+  vi.unstubAllGlobals();
 });
 
-test("preferences and contract statements are saved separately", async () => {
-  const api = stubApi({ ...BASE, [`POST ${P}/notes/`]: {} });
+test("Settings holds only what's the same in every project", async () => {
+  stubApi(BASE);
   renderInProject(<SettingsPage />);
-  await userEvent.type(screen.getByLabelText(/Contract statements/), "Period is 14 days");
-  await userEvent.click(screen.getByRole("button", { name: "Add to contract statements" }));
-  expect(api.sent(`POST ${P}/notes/`)).toEqual([{ note_type: "contract_statement", text: "Period is 14 days" }]);
   expect(await screen.findByText("Be brief")).toBeInTheDocument();
+  for (const name of ["Email forwarding", "Chatbot preferences", "Company email domains"]) {
+    expect(screen.getByRole("region", { name })).toBeInTheDocument();
+  }
+  for (const name of ["Project details", "Project members", "Contract dates", "Delete project"]) {
+    expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+  }
+  expect(screen.queryByText("The site opens at 7")).not.toBeInTheDocument();
 });
 
-test("a note can be deleted", async () => {
-  const api = stubApi({ ...BASE, [`DELETE ${P}/notes/n1/`]: undefined });
+test("a preference can be added and deleted", async () => {
+  const api = stubApi({ ...BASE, [`POST ${P}/notes/`]: {}, [`DELETE ${P}/notes/n1/`]: undefined });
   renderInProject(<SettingsPage />);
+  await userEvent.type(screen.getByLabelText(/Preferences/), "Use tables");
+  await userEvent.click(screen.getByRole("button", { name: "Add to preferences" }));
+  expect(api.sent(`POST ${P}/notes/`)).toEqual([{ note_type: "preference", text: "Use tables" }]);
   const remove = await screen.findByRole("button", { name: "Hold to delete note: Be brief" });
   vi.useFakeTimers(HOLD_TIMERS);
   hold(remove);
   vi.useRealTimers();
   await vi.waitFor(() => expect(api.sent(`DELETE ${P}/notes/n1/`)).toHaveLength(1));
+});
+
+test("Settings sits with the account, apart from the project's pages, and opens with no project", async () => {
+  stubApi({ ...BASE, "GET /api/auth/me/": USER, "GET /api/projects/": [], "GET /api/projects/deleted/": [] });
+  renderApp(<App />);
+  const account = await screen.findByRole("navigation", { name: "Account" });
+  expect(within(screen.getByRole("navigation", { name: "Main" })).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+  await screen.findByRole("button", { name: "Create project" });
+  await userEvent.click(within(account).getByRole("link", { name: "Settings" }));
+  expect(await screen.findByRole("region", { name: "Company email domains" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Email forwarding" })).not.toBeInTheDocument();
 });

@@ -239,5 +239,6 @@ class ContextBuilder:
         return "<contract_statements>\n" + "\n".join(lines) + "\n</contract_statements>"
 
     def _preferences(self):
-        notes = Note.objects.filter(project=self.project, note_type=Note.NoteType.PREFERENCE, user=self.user)
+        # Theirs in every project, whichever one they were added from.
+        notes = Note.objects.filter(note_type=Note.NoteType.PREFERENCE, user=self.user).order_by("created_at")
         return [note.text for note in notes]

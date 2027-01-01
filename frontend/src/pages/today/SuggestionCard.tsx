@@ -55,7 +55,7 @@ function Why({ card }: { card: Card }) {
       {card.entitlement && <Clause name="What may entitle you" clause={card.entitlement} />}
       {card.clause && <Clause name={card.entitlement ? "The time for giving notice" : "Your contract"} clause={card.clause} />}
       {card.sources.map((source) => <CardSource key={source.item_id} source={source} />)}
-      {card.due_date && <p>Due {formatDate(card.due_date)}, counted from an accepted contract date. <Link to="/settings?tab=contract-dates">Open Contract dates</Link></p>}
+      {card.due_date && <p>Due {formatDate(card.due_date)}, counted from an accepted contract date. <Link to="/contract?tab=dates">Open Contract dates</Link></p>}
     </div>
   );
 }

@@ -20,9 +20,9 @@ class NoteUpdateSerializer(serializers.Serializer):
 
 
 def visible_notes(project, user):
-    """Project statements, plus only this user's own preferences."""
+    """This project's statements, plus only this user's own preferences, which are the same in all their projects."""
     return Note.objects.filter(
-        Q(note_type=Note.NoteType.CONTRACT_STATEMENT) | Q(user=user), project=project
+        Q(note_type=Note.NoteType.CONTRACT_STATEMENT, project=project) | Q(note_type=Note.NoteType.PREFERENCE, user=user)
     )
 
 

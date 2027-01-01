@@ -79,3 +79,10 @@ def test_statements_are_shared_and_preferences_are_private(project, user, collea
 def test_a_project_without_a_contract_says_so(project, user):
     text = build(project, user, "x").text
     assert "No contract has been added" in text and "No matching contract text" in text
+
+
+def test_preferences_from_another_project_still_reach_the_chatbot(project, user, records):
+    from projects.services import create_project
+
+    create_note(user, create_project(user, name="Second"), "preference", "Be brief")
+    assert build(project, user, "x").preferences == ["Be brief"]

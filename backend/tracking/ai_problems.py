@@ -66,6 +66,6 @@ def retry(project):
 
 
 def counts(project):
-    """The last 30 days, for Settings: [{"area", "problem", "count"}], most first."""
+    """The last 30 days, for Project details: [{"area", "problem", "count"}], most first."""
     rows = AIProblem.objects.filter(project=project, created_at__gte=timezone.now() - SHOWN_FOR).values("area", "problem").annotate(count=Count("id")).order_by("-count", "area")
     return [{"area": Area(r["area"]).label, "problem": Problem(r["problem"]).label, "count": r["count"]} for r in rows]

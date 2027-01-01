@@ -20,7 +20,7 @@ export function ContractDateCheck({ rule }: { rule: string }) {
   // A reading someone has to check first is settled in Settings, beside the clauses.
   const suggestion = date.suggested?.check ? null : date.suggested;
   const clause = suggestion?.clause?.chunk_id && <Link to={clauseLink(suggestion.clause.chunk_id, suggestion.clause.quote)}>See clause</Link>;
-  const settings = <Link to="/settings?tab=contract-dates">Contract dates</Link>;
+  const page = <Link to="/contract?tab=dates">Contract dates</Link>;
   return (
     <div className="contract-date-check" role="group" aria-label={`Check the ${date.label.toLowerCase()} period`}>
       {suggestion?.question ? (
@@ -30,15 +30,15 @@ export function ContractDateCheck({ rule }: { rule: string }) {
       ) : suggestion?.state === "not_found" ? (
         <p><strong>{date.label}:</strong> Threadline couldn't find a time for this in your contract. Right?</p>
       ) : (
-        date.suggested?.check ? <p><strong>{date.label}:</strong> {date.suggested.check.why} Check it in {settings}.</p> :
-        <p><strong>{date.label}:</strong> Threadline doesn't know how long your contract gives for this yet. {canEdit ? <>Enter it in {settings}.</> : "Ask a manager to enter it."}</p>
+        date.suggested?.check ? <p><strong>{date.label}:</strong> {date.suggested.check.why} Check it in {page}.</p> :
+        <p><strong>{date.label}:</strong> Threadline doesn't know how long your contract gives for this yet. {canEdit ? <>Enter it in {page}.</> : "Ask a manager to enter it."}</p>
       )}
       {(agree.isError || ask.isError) && <Failed error={agree.error ?? ask.error} />}
       {ask.isSuccess && <p className="small" role="status">A manager will see this on their Today page.</p>}
       <div className="row">
         {suggestion && <button type="button" className="btn btn-primary" onClick={() => agree.mutate(undefined)}>Yes</button>}
         {canEdit ? (
-          suggestion && <Link className="btn" to="/settings?tab=contract-dates">Change it</Link>
+          suggestion && <Link className="btn" to="/contract?tab=dates">Change it</Link>
         ) : (
           !ask.isSuccess && <button type="button" className="btn" onClick={() => ask.mutate(undefined)}>Ask a manager</button>
         )}

@@ -86,7 +86,7 @@ Checks
 - Before a draft is published, "Check before you publish" lists figures with no source, wording that may take the blame
   or give up a right, and a notice that names no clause. It can still be published.
 - An answer in this chat says "Not written in your records" under any figure that isn't in what it was given.
-- In Settings, "AI checks" counts the AI's answers that failed a check in the last 30 days. Contract dates shows "Check
+- In Contract, Project details, "AI checks" counts the AI's answers that failed a check in the last 30 days. Contract dates shows "Check
   this" with the closest clauses when the AI couldn't find one, or when a higher-ranked part says something else.
 - When the AI didn't answer, the event says so. Threadline tries again by itself a few times, and "Try again" does it now.
 
@@ -309,6 +309,7 @@ Chatbot
 - Chats are private to the person who wrote them.
 
 Contract
+- Three tabs: "Full contract", "Contract dates" and "Project details".
 - A project manager uploads the contract here as a PDF or a Word file: "Upload the contract", or "Upload a new version" to replace it.
   Threadline shows what it read first: the parts, the first clauses, and anything that looks wrong, such as blank pages or
   skipped clause numbers. Nothing uses it until the manager presses "Use this contract". Scans can't be read yet.
@@ -317,24 +318,10 @@ Contract
   signed, then each change with "Why?", which quotes the document and links to its event. The contract's own text is never edited.
 - "Work, price and time" lists variation orders and agreed claims. Something only agreed in an email isn't listed until an order
   arrives. "Terms" lists signed amendments: a manager chooses "Add a signed amendment" and confirms both sides signed it. New
-  times in it are suggested, and change due dates only once a manager accepts them in Settings, Contract dates.
+  times in it are suggested, and change due dates only once a manager accepts them in Contract dates.
 - The contract's full text, part by part, with a contents list. Links from due dates and chatbot answers open
   the exact clause and highlight the quoted words for a few seconds.
-
-Reporting AI mistakes
-- People can report an AI due date that doesn't apply, a dismissed suggestion, a wrong source, or a chat answer.
-  Use "This source is wrong" in a Why? popup, or "Not helpful" under a chat answer. Each has optional comments.
-- Reports are kept for the person and listed under Settings. They're shared with the Threadline team only when the
-  person ticks "Escalate".
-
-Settings
-- Project details: the project's name and its employer, contractor and engineer.
-- Project members: managers add people by username, from any company.
-- Your email forwarding: you connect one mailbox for all your projects, to get a secret URL for an inbound email
-  service such as Postmark. Each email goes to the project of its thread, or the one project whose reference it
-  quotes, or the project the AI is sure of; otherwise it waits in "Choose a project" in your Inbox. Emails belong
-  to the person whose mailbox they arrive in.
-- Project references in emails, and the currency for payments, are in Project details.
+- Contract priority, below the text: the order of the contract's parts when they conflict. The chatbot follows it.
 - Contract dates (a tab): one row per time limit, already filled in with what the AI read in the contract, why, and a
   link to the clause. "Accept" takes one, and "Accept all" takes the rest; anyone can accept the first time. Only a
   project manager can change one, and others can "Ask a manager", which goes to the managers' Today page. "Read the
@@ -343,11 +330,28 @@ Settings
   the open due dates that will move; done dates and dates changed by hand stay.
 - Where the contract gives no number of days, a manager can add their own target. It's shown as theirs, never the
   contract's, and is never late. If the contract does give a number Threadline missed, choose "A fixed period".
-- Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
+- Project details (a tab): the project's name, its employer, contractor and engineer, the references its emails quote, and
+  the currency for payments. Below them are project members (managers add people by username, from any company),
+  contract statements the whole project shares with the chatbot, your AI reports, AI checks, and "Delete project".
+
+Reporting AI mistakes
+- People can report an AI due date that doesn't apply, a dismissed suggestion, a wrong source, or a chat answer.
+  Use "This source is wrong" in a Why? popup, or "Not helpful" under a chat answer. Each has optional comments.
+- Reports are kept for the person and listed in Contract, Project details. They're shared with the Threadline team only when the
+  person ticks "Escalate".
+
+Settings
+- At the bottom of the menu, beside Sign out. It's for you and your company, and is the same in every project. A project's
+  own details are in the Contract page's tabs instead.
+- Your email forwarding: you connect one mailbox for all your projects, to get a secret URL for an inbound email
+  service such as Postmark. Each email goes to the project of its thread, or the one project whose reference it
+  quotes, or the project the AI is sure of; otherwise it waits in "Choose a project" in your Inbox. Emails belong
+  to the person whose mailbox they arrive in.
+- Chatbot preferences: how you like answers written. Private to you, and used in all your projects.
 - Company email domains: your company's own domains, suggested from your team's addresses (public providers such
   as gmail.com are never suggested or accepted). Threadline uses them to tell which emails stayed inside the
   company. Company administrators change them.
-- Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
+- Deleted projects: shown when there's one you can restore.
 - Microsoft sign-in, when it's set up: "Connect Microsoft" lets a username account also sign in with Microsoft.
   "Sign in with Microsoft" is on the sign-in page; someone new chooses a username, and people from the same
   Microsoft organisation join the same company. Threadline never reads email through it.

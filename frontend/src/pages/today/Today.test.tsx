@@ -44,7 +44,7 @@ test("a quiet day says so, and a colleague's question still shows", async () => 
   renderInProject(<TodayPage />);
   expect(await screen.findByText("Nothing needs you right now.")).toBeInTheDocument();
   expect(screen.getByText("Notice, asked by Noor")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open Contract dates" })).toHaveAttribute("href", "/settings?tab=contract-dates");
+  expect(screen.getByRole("link", { name: "Open Contract dates" })).toHaveAttribute("href", "/contract?tab=dates");
 });
 
 test("an email to file names the email and the event, and files on yes", async () => {

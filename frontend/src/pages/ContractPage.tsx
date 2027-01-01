@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useContract, useContractChanges, useContractText } from "../api/queries";
 import type { ContractChunkText } from "../api/types";
 import { useProject } from "../app/ProjectContext";
+import { Segmented } from "../app/Segmented";
 import { Failed, Loading } from "../app/Status";
 import { findQuote } from "../data/quote";
+import { ContractDates } from "./contractDates/ContractDates";
+import { ContractPriority } from "./ContractPriority";
 import { ContractChanges, useStanding } from "./contract/ContractChanges";
 import { CheckUpload, UploadButton } from "./contract/ContractUpload";
+import { ProjectDetails } from "./contract/ProjectDetails";
 
 const HIGHLIGHT_MS = 2000;
 
@@ -27,7 +31,7 @@ function ClauseText({ chunk, quote, flashing }: { chunk: ContractChunkText; quot
 }
 
 /** The contract's text. ?chunk=<id>&quote=<words> scrolls to a clause and highlights the quoted words. */
-export function ContractPage() {
+function FullContract() {
   const project = useProject();
   const contract = useContractText(project.id);
   const about = useContract(project.id);
@@ -58,12 +62,10 @@ export function ContractPage() {
   const manages = about.data?.can_manage ?? false;
   if (parts.length === 0) {
     return (
-      <div className="page record-page">
-        <header className="record-header">
-          <h1>Contract</h1>
-          <p className="purpose">{manages ? "Upload it as a PDF or Word file, and Threadline reads its clauses and dates. Scanned copies can't be read yet." : "No contract has been added to this project yet. A project manager can upload it."}</p>
-        </header>
+      <div className="stack-wide">
+        <p className="purpose">{manages ? "Upload it as a PDF or Word file, and Threadline reads its clauses and dates. Scanned copies can't be read yet." : "No contract has been added to this project yet. A project manager can upload it."}</p>
         {check ? <CheckUpload check={check} /> : manages && <div className="row"><UploadButton label="Upload the contract" main /></div>}
+        {about.data && about.data.documents.length > 0 && <ContractPriority projectId={project.id} />}
       </div>
     );
   }
@@ -76,12 +78,12 @@ export function ContractPage() {
           <a key={part.id ?? part.name} href={`#part-${part.id}`}>{part.name}</a>
         ))}
         <a href="#changes"><strong>Changes to the contract</strong></a>
+        <a href="#priority"><strong>Priority when parts conflict</strong></a>
       </nav>
       <article className="contract-text">
-        <div className="section-head"><h1>Contract</h1>{manages && !check && <div className="row"><UploadButton label="Upload a new version" /></div>}</div>
+        {manages && !check && <div className="row"><UploadButton label="Upload a new version" /></div>}
         {check && <CheckUpload check={check} />}
         {standing.length > 0 && <p>{standing.map((row) => `${row.name}: ${row.now}`).join(". ")}. <a href="#changes">See what changed</a></p>}
-        <p><Link to="/settings?tab=contract-dates">Dates read from this contract, and reading it again</Link></p>
         {parts.map((part) => (
           <section key={part.id ?? part.name} id={`part-${part.id}`} aria-label={part.name}>
             <h2>{part.name}</h2>
@@ -94,7 +96,33 @@ export function ContractPage() {
           </section>
         ))}
         <ContractChanges eventId={params.get("amendment")} />
+        <div id="priority"><ContractPriority projectId={project.id} /></div>
       </article>
+    </div>
+  );
+}
+
+type Tab = "text" | "dates" | "project";
+
+/** Everything agreed about this project: its contract, the time limits read from it, and who's on it. */
+export function ContractPage() {
+  // The tab is in the address, so other pages can link straight to it.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab");
+  const tab: Tab = asked === "dates" || asked === "project" ? asked : "text";
+  return (
+    <div className="contract-tabs">
+      <h1>Contract</h1>
+      <Segmented<Tab>
+        kind="tabs"
+        label="Contract sections"
+        value={tab}
+        onChange={(next) => setParams(next === "text" ? {} : { tab: next })}
+        options={[{ id: "text", label: "Full contract" }, { id: "dates", label: "Contract dates" }, { id: "project", label: "Project details" }]}
+      />
+      {tab === "text" && <FullContract />}
+      {tab === "dates" && <div className="contract-tab"><ContractDates /></div>}
+      {tab === "project" && <div className="contract-tab"><ProjectDetails /></div>}
     </div>
   );
 }

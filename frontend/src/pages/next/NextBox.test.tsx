@@ -28,7 +28,7 @@ test("Why? always has somewhere to go, even with no clause and no record", () =>
   expect(links()).toEqual([["Open the contract", "/contract"], ["Open Late drawings", "/events/e1"]]);
   first.unmount();
   const second = renderInProject(<WhyDue why={{ ...bare, origin: "contract", entered_by: "Ruby" }} />);
-  expect(links()).toEqual([["Open Contract dates", "/settings?tab=contract-dates"], ["Open Late drawings", "/events/e1"]]);
+  expect(links()).toEqual([["Open Contract dates", "/contract?tab=dates"], ["Open Late drawings", "/events/e1"]]);
   expect(screen.queryByText("Your contract")).not.toBeInTheDocument();
   second.unmount();
   renderInProject(<WhyDue why={{ ...bare, origin: "target", target_by: "Ruby" }} />);

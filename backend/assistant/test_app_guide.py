@@ -60,3 +60,9 @@ def test_guide_says_how_to_add_a_contract():
 def test_guide_says_how_to_start_and_delete_a_project():
     for phrase in ['"New project"', '"Delete project"', '"Deleted projects"']:
         assert phrase in APP_GUIDE
+
+
+def test_guide_keeps_project_details_out_of_settings():
+    settings = APP_GUIDE.split("\nSettings\n")[1]
+    assert "Project details (a tab)" in APP_GUIDE.split("\nContract\n")[1].split("\nSettings\n")[0]
+    assert "project members" not in settings and "Deleted projects" in settings

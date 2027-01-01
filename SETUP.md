@@ -243,9 +243,9 @@ A project manager opens **Contract** and chooses **Upload the contract**, as a P
 
 ## Due date sources and AI reports
 
-Due dates come from the contract's own time limits. Threadline reads them from the contract and lists them in **Settings → Contract dates**, each with the clause behind it, ready to accept. This needs `OPENAI_API_KEY`. **Read the contract again** on that page reads it afresh, for a contract added before this existed or read badly. Threadline then counts each due date itself, from the record that starts the clock, and shows it in **What's next** on the event or payment. Its **Why?** button shows the clause, the record and the count, each with a link.
+Due dates come from the contract's own time limits. Threadline reads them from the contract and lists them in **Contract → Contract dates**, each with the clause behind it, ready to accept. This needs `OPENAI_API_KEY`. **Read the contract again** on that page reads it afresh, for a contract added before this existed or read badly. Threadline then counts each due date itself, from the record that starts the clock, and shows it in **What's next** on the event or payment. Its **Why?** button shows the clause, the record and the count, each with a link.
 
-To report the AI getting something wrong, use **This source is wrong** in a Why? popup, or **Not helpful** under a chat answer. Each report is kept for the person who made it, under **Settings → Your AI reports**. Ticking **Escalate** also shares it with the Threadline team.
+To report the AI getting something wrong, use **This source is wrong** in a Why? popup, or **Not helpful** under a chat answer. Each report is kept for the person who made it, under **Contract → Project details**. Ticking **Escalate** also shares it with the Threadline team.
 
 ### The Review page, for the Threadline team
 
@@ -262,7 +262,7 @@ A **Review** link appears in the menu. It lists escalated reports from every com
 
 Threadline asks before saving something that looks wrong, such as a date in the future, more certified than you asked for, or closing an event with a contract date still running. Nothing is ever blocked. "Carry on" saves it, and the question and any reason stay in the history. The checks are in `backend/tracking/guards.py` and `backend/drafting/checks.py`.
 
-The AI's own answers are checked first, in `backend/records/quotes.py`: a quote has to be in the source word for word, and a number of days has to be the one the quote gives. Settings shows how many answers failed in the last 30 days, and why. An email that seems to be written to an AI is held until someone has read it.
+The AI's own answers are checked first, in `backend/records/quotes.py`: a quote has to be in the source word for word, and a number of days has to be the one the quote gives. **Contract → Project details** shows how many answers failed in the last 30 days, and why. An email that seems to be written to an AI is held until someone has read it.
 
 ## Sign in with Microsoft (optional)
 

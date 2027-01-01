@@ -46,7 +46,7 @@ function InThisContract({ kind, standing }: { kind: Kind; standing: string }) {
     <p>
       {standing && <strong>{standing} </strong>}
       {text}{values && !confirmed && " Nobody has accepted this date yet."}{" "}
-      {clause?.chunk_id ? <Link to={clauseLink(clause.chunk_id, clause.quote)}>Open {clause.label || "the clause"}</Link> : <Link to="/settings?tab=contract-dates">Open Contract dates</Link>}
+      {clause?.chunk_id ? <Link to={clauseLink(clause.chunk_id, clause.quote)}>Open {clause.label || "the clause"}</Link> : <Link to="/contract?tab=dates">Open Contract dates</Link>}
     </p>
   );
 }

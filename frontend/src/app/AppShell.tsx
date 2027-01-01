@@ -87,6 +87,7 @@ export function AppShell() {
 
   let content = <Loading />;
   if (projects.isError) content = <Failed error={projects.error} />;
+  else if (projects.isSuccess && !project && pathname === "/settings") content = <Outlet />;
   else if (projects.isSuccess && !project) content = <NoProjectPage onCreated={openNew} />;
   else if (project) {
     content = (
@@ -119,13 +120,16 @@ export function AppShell() {
           <NavLink to="/calendar">Calendar</NavLink>
           <NavLink to="/chatbot">Chatbot</NavLink>
           <NavLink to="/contract">Contract</NavLink>
-          <NavLink to="/settings">Settings</NavLink>
           <NavLink to="/bin">Bin</NavLink>
-          {session.data?.is_staff && <NavLink to="/review">Review</NavLink>}
         </nav>
+        {/* Everything above belongs to the open project. Everything here belongs to the person. */}
         <div className="account">
-          <div>{session.data?.display_name || session.data?.username}</div>
-          <div>{session.data?.company_name}</div>
+          <nav className="nav" aria-label="Account">
+            <NavLink to="/settings">Settings</NavLink>
+            {session.data?.is_staff && <NavLink to="/review">Review</NavLink>}
+          </nav>
+          <div className="account-name">{session.data?.display_name || session.data?.username}</div>
+          <div className="account-name">{session.data?.company_name}</div>
           <button type="button" onClick={() => signOut.mutate()}>Sign out</button>
         </div>
       </aside>

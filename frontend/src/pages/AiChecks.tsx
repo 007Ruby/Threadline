@@ -1,7 +1,7 @@
 import { useAiProblems } from "../api/queries";
 import { Failed } from "../app/Status";
 
-/** Settings → what the AI got wrong. Each answer here was thrown away before anyone saw it. */
+/** What the AI got wrong in this project. Each answer here was thrown away before anyone saw it. */
 export function AiChecks({ projectId }: { projectId: string }) {
   const found = useAiProblems(projectId);
   if (found.isError) return <Failed error={found.error} />;
