@@ -44,7 +44,7 @@ function TermsRow({ amendment }: { amendment: ContractAmendment }) {
         {amendment.dates.length === 0 && <p className="small">It hasn't changed any contract dates.</p>}
         <ul className="small">
           {amendment.dates.map((date) => (
-            <li key={date.rule}>{date.label}: {date.from} → {date.to}{date.status === "suggested" && <> (<Link to="/settings?tab=contract-dates">waiting for a manager to accept</Link>)</>}</li>
+            <li key={date.rule}>{date.label}: {date.from} → {date.to}{date.status === "suggested" && <> (<Link to="/contract?tab=dates">waiting for a manager to accept</Link>)</>}</li>
           ))}
         </ul>
       </div>

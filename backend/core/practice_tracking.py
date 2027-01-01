@@ -98,7 +98,7 @@ def contract_dates(user, project):
             date.suggested = {**values, "reason": "Read from the contract.", "quote": quote,
                               "chunk_id": str(chunk.pk) if chunk else None, "label": date.source_label}
         date.save()
-    # The dates are filled in here, so the contract isn't also waiting to be read. Settings can still read it again.
+    # The dates are filled in here, so the contract isn't also waiting to be read. Contract dates can still read it again.
     ContractReading.objects.update_or_create(project=project, defaults={"state": ContractReading.State.DONE, "started_at": timezone.now(), "rules": list(BY_KEY)})
 
 

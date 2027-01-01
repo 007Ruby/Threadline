@@ -119,7 +119,7 @@ class ContractReading(ProjectOwnedModel):
 
 
 class AIProblem(ProjectOwnedModel):
-    """An AI answer that failed a check and was thrown away, or a time the AI didn't answer. Counted in Settings."""
+    """An AI answer that failed a check and was thrown away, or a time the AI didn't answer. Counted in Project details."""
 
     class Area(models.TextChoices):
         SUGGESTION = "suggestion", "Suggestions on events"

@@ -109,7 +109,7 @@ export function TodayPage() {
         <section className="today-extra" aria-label="Contract dates to check">
           <h2>Colleagues asked you to check</h2>
           <ul>{asked.map((date) => <li key={date.rule}>{date.label}, asked by {date.asked_by}</li>)}</ul>
-          <div><Link className="btn" to="/settings?tab=contract-dates">Open Contract dates</Link></div>
+          <div><Link className="btn" to="/contract?tab=dates">Open Contract dates</Link></div>
         </section>
       )}
     </div>

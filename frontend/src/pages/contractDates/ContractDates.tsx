@@ -142,7 +142,7 @@ function Reading({ reading, canEdit }: { reading: ContractReading; canEdit: bool
   );
 }
 
-/** Settings → Contract dates: suggested dates first, each with why, so accepting is the only step. */
+/** Contract → Contract dates: suggested dates first, each with why, so accepting is the only step. */
 export function ContractDates() {
   const project = useProject();
   const dates = useContractDates(project.id);

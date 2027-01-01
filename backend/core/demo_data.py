@@ -15,7 +15,7 @@ PROJECT = {
     "engineer_name": "AECOM Middle East Ltd.",
 }
 
-# The order in Clause 2 of the Contract Agreement. Users can change it in Settings.
+# The order in Clause 2 of the Contract Agreement. Managers can change it on the Contract page.
 PART_PRIORITY = [
     "Contract Agreement",
     "Part II — Particular Conditions of Contract",

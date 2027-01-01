@@ -28,8 +28,8 @@ export function ContractPriority({ projectId }: { projectId: string }) {
   };
 
   return (
-    <section className="panel" aria-label="Contract">
-      <h2>Contract</h2>
+    <section className="panel" aria-label="Contract file and priority">
+      <h2>Contract file and priority</h2>
       {contract.data.documents.length === 0 && <p className="quiet">No contract has been added to this project yet.</p>}
       {contract.data.documents.map((document) => (
         <p key={document.title} className="small">

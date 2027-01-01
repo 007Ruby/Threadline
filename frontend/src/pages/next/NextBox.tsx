@@ -86,7 +86,7 @@ function Period({ why }: { why: DueWhy }) {
       {clause.chunk_id ? <Link to={clauseLink(clause.chunk_id, clause.quote)}>Open {clause.label || "the clause"}</Link> : <>{clause.label && `${clause.label}. `}<Link to="/contract">Open the contract</Link></>}
     </>
   );
-  const dates = <Link to="/settings?tab=contract-dates">Open Contract dates</Link>;
+  const dates = <Link to="/contract?tab=dates">Open Contract dates</Link>;
   if (why.target_by) return <>{why.target_by} set this target. The contract gives no number of days{words ? <>: {words}</> : <>. {dates}</>}</>;
   if (why.entered_by && why.origin === "contract") return <>{why.entered_by} entered it by hand. {words ? <>Compare it with the clause: {words}</> : <>It isn't linked to a clause. {dates}</>}</>;
   if (words) return why.entered_by ? <>{why.entered_by} added this date, using: {words}</> : words;

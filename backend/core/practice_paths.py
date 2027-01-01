@@ -167,7 +167,7 @@ def seed_every_step(user, project, mailbox):
     services.update_event(user, lift, notice_not_needed=True, first_step_not_needed=True)
     milestones.add(user, lift, "effects_ended", p.ago(11))
 
-    # The AI didn't answer when this came in, and a few of its other answers failed a check. Settings counts them.
+    # The AI didn't answer when this came in, and a few of its other answers failed a check. Project details counts them.
     unread = p.event("Fire door hinges", "the AI service was down when its email arrived.", 4, "information_delay")
     p.email("Fire door hinges", "The hinge schedule doesn't match the door schedule for the fire doors.", 4, sent=True, event=unread)
     AIProblem.objects.create(project=project, area="suggestion", problem="no_answer", event=unread, tries=3)
