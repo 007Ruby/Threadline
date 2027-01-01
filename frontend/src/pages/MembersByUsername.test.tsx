@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { renderInProject } from "../test/project";
 import { stubApi } from "../test/stubApi";
-import { SettingsPage } from "./SettingsPage";
+import { ProjectDetails } from "./contract/ProjectDetails";
 
 const P = "/api/projects/p1";
 const BASE = {
@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("a manager adds a member by username and role", async () => {
   const api = stubApi({ ...BASE, [`POST ${P}/members/`]: {} });
-  renderInProject(<SettingsPage />);
+  renderInProject(<ProjectDetails />);
   await userEvent.type(screen.getByLabelText("Username to add"), " sam.k ");
   await userEvent.selectOptions(screen.getByLabelText("Role"), "Manager");
   await userEvent.click(screen.getByRole("button", { name: "Add member" }));
@@ -33,7 +33,7 @@ test("an unknown username shows the server's message", async () => {
       return found === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(found));
     }),
   );
-  renderInProject(<SettingsPage />);
+  renderInProject(<ProjectDetails />);
   await userEvent.type(screen.getByLabelText("Username to add"), "nobody");
   await userEvent.click(screen.getByRole("button", { name: "Add member" }));
   expect(await screen.findByText("No account with this username can be added.")).toBeInTheDocument();
@@ -41,6 +41,6 @@ test("an unknown username shows the server's message", async () => {
 
 test("members are listed by username", async () => {
   stubApi(BASE);
-  renderInProject(<SettingsPage />);
+  renderInProject(<ProjectDetails />);
   expect(await screen.findByText("ruby (manager)")).toBeInTheDocument();
 });

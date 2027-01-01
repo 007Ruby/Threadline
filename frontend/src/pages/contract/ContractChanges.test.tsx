@@ -45,7 +45,7 @@ test("an amendment shows the times it would change, until a manager accepts them
   const { section } = await show();
   const row = within(section.getByText("Amendment No. 1").closest("li")!);
   expect(row.getByText(/Payment: 56 days → 45 days/)).toBeInTheDocument();
-  expect(row.getByRole("link", { name: "waiting for a manager to accept" })).toHaveAttribute("href", "/settings?tab=contract-dates");
+  expect(row.getByRole("link", { name: "waiting for a manager to accept" })).toHaveAttribute("href", "/contract?tab=dates");
 });
 
 test("what the contract says about its price is checked before anything is shown against it", async () => {

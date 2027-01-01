@@ -1,4 +1,5 @@
 import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { renderInProject } from "../test/project";
 import { stubApi } from "../test/stubApi";
@@ -56,4 +57,24 @@ test("a project without a contract says so", async () => {
   stubApi({ [`GET ${P}/contract/text/`]: { parts: [] } });
   renderInProject(<ContractPage />, "/contract");
   expect(await screen.findByText("No contract has been added to this project yet. A project manager can upload it.")).toBeInTheDocument();
+});
+
+test("the tabs switch between the contract, its dates and the project's details", async () => {
+  stubApi({ [`GET ${P}/contract/text/`]: TEXT, [`GET ${P}/contract-dates/`]: { can_edit: true, dates: [], reading: null }, [`GET ${P}/members/`]: [], [`GET ${P}/notes/`]: [] });
+  renderInProject(<ContractPage />, "/contract?chunk=k2&quote=28%20days");
+  await screen.findByText("The parties agree.");
+  await userEvent.click(screen.getByRole("tab", { name: "Contract dates" }));
+  expect(await screen.findByRole("region", { name: "Contract dates" })).toBeInTheDocument();
+  expect(screen.queryByText("The parties agree.")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: "Project details" }));
+  expect(screen.getByRole("region", { name: "Project details" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: "Full contract" }));
+  expect(await screen.findByText("The parties agree.")).toBeInTheDocument();
+});
+
+test("a link can open the dates tab directly", async () => {
+  stubApi({ [`GET ${P}/contract-dates/`]: { can_edit: true, dates: [], reading: null } });
+  renderInProject(<ContractPage />, "/contract?tab=dates");
+  expect(await screen.findByRole("region", { name: "Contract dates" })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Contract dates" })).toHaveAttribute("aria-selected", "true");
 });

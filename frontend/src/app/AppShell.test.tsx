@@ -20,7 +20,7 @@ afterEach(() => vi.unstubAllGlobals());
 test("shows every main page in the menu", async () => {
   renderApp(<App />);
   const nav = await screen.findByRole("navigation", { name: "Main" });
-  for (const name of ["Inbox", "Events", "Calendar", "Chatbot", "Contract", "Settings"]) {
+  for (const name of ["Inbox", "Events", "Calendar", "Chatbot", "Contract", "Bin"]) {
     expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
   }
 });
